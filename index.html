@@ -83,6 +83,28 @@
   body:not(.playing) #trickBtn { display:none !important; }
   .round.wide { width:auto; padding:0 14px; border-radius:22px; font-size:16px; }
   body.touch.moving #stickHint { display:none; }
+  /* talking */
+  #talk { position:fixed; left:50%; bottom:calc(18px + env(safe-area-inset-bottom)); transform:translateX(-50%) translateY(20px); width:min(760px, 94vw); background:#fffaf0; color:#3b2a1e;
+          border-radius:24px; padding:14px 22px 14px 14px; display:flex; gap:16px; align-items:center; box-shadow:0 8px 0 rgba(0,0,0,.18), 0 10px 40px rgba(0,0,0,.25); opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; z-index:9; }
+  #talk.on { opacity:1; transform:translateX(-50%); pointer-events:auto; }
+  #talkPic { flex:none; width:86px; height:86px; border-radius:50%; display:flex; align-items:center; justify-content:center; overflow:hidden; border:4px solid #fff; box-shadow:0 3px 0 rgba(0,0,0,.15); }
+  #talkPic img { width:118%; height:118%; } #talkPic span { font-size:50px; line-height:1; }
+  #talk .tx { flex:1; min-width:0; } #talkName { display:block; font-size:16px; color:#8a5a34; margin-bottom:2px; }
+  #talkText { margin:0; font-size:21px; line-height:1.3; min-height:2.6em; }
+  #talkNext { position:absolute; right:16px; bottom:10px; font-size:14px; color:#b09070; animation:nudge 1s infinite; }
+  @keyframes nudge { 50% { transform:translateX(4px); } }
+  body.talking .hud, body.talking #jumpBtn, body.talking #trickBtn, body.talking #stickHint, body.talking #quest { visibility:hidden; }
+  /* the quest list */
+  #quest { position:fixed; right:calc(14px + env(safe-area-inset-right)); top:calc(66px + env(safe-area-inset-top)); width:min(290px, 46vw); background:rgba(255,250,240,.9); color:#3b2a1e; border-radius:18px; padding:10px 14px; box-shadow:0 3px 0 rgba(0,0,0,.12); pointer-events:none; }
+  #quest b { display:block; font-size:15px; color:#2f7a3a; margin-bottom:4px; }
+  #quest ul { list-style:none; margin:0; padding:0; font-size:15px; line-height:1.35; font-weight:600; }
+  #quest li { padding-left:22px; position:relative; margin:2px 0; } #quest li::before { content:'○'; position:absolute; left:2px; color:#b09070; }
+  #quest li.done { color:#8a9a80; text-decoration:line-through; } #quest li.done::before { content:'✓'; color:#3f9a4a; }
+  #quest li.side { font-weight:400; font-size:14px; color:#6a5a4a; }
+  body:not(.playing) #quest { display:none; }
+  @media (max-width:700px) { #quest { top:auto; bottom:calc(170px + env(safe-area-inset-bottom)); width:min(240px, 60vw); font-size:13px; } }
+  #flash { position:fixed; inset:0; background:#fff; opacity:0; pointer-events:none; z-index:7; transition:opacity .5s; }
+  #flash.on { opacity:.95; transition:none; }
   body.touch #meter { bottom:calc(160px + env(safe-area-inset-bottom)); }
 </style>
 </head>
@@ -104,6 +126,9 @@
 <div id="banner"><b id="bannerT"></b><span id="bannerS"></span></div>
 <div id="meter"><span id="meterL">Rocket</span><i></i><i></i><i></i></div>
 <div id="fade"></div>
+<div id="flash"></div>
+<div id="quest"><b id="questT"></b><ul id="questL"></ul></div>
+<div id="talk"><div id="talkPic"></div><div class="tx"><b id="talkName"></b><p id="talkText"></p></div><span id="talkNext">tap ▶</span></div>
 
 <div id="stickHint">move</div>
 <div id="stick"><div id="knob"></div></div>
@@ -112,7 +137,7 @@
 
 <div id="mapScreen">
   <canvas id="mapC"></canvas>
-  <button id="mapBack">‹ Game Clubhouse</button>
+  <button id="mapBack">‹ Back to the valley</button>
   <button class="round" id="mapMute" aria-label="Sound">♪</button>
   <div id="placeCard">
     <div class="txt">
@@ -127,18 +152,18 @@
 
 <div class="overlay" id="title"><div class="card">
   <h1>Squatchy's Adventures</h1>
-  <h2>A big 3D trip across Squatch Valley</h2>
-  <p>It's <b>Mama's birthday</b> tomorrow! Squatchy sets off to find <b>8 presents</b>: from the salmon falls and the ranger camp to the Snake River Canyon and the yetis' mountain.</p>
-  <p>Every place has <b>3 stars</b>: find the present, find the 3 golden pinecones, and beat that place's special challenge.</p>
+  <h2>Keep the Secret!</h2>
+  <p>A photographer called <b>Penny Flash</b> has come to Squatch Valley with a bag full of trail cameras. If she gets one clear photo, folks will come looking for squatches forever!</p>
+  <p>Explore the valley, help your woodland friends, and knock Penny's cameras over <b>from behind</b>. From the salmon falls to the Snake River Canyon and the yetis' mountain, <b>keep the squatch secret safe</b>.</p>
   <p class="keys" id="titleKeys"></p>
-  <div class="btns"><button class="big" id="titleGo">Open the map</button></div>
+  <div class="btns"><button class="big" id="titleGo">Start the adventure</button><button class="big home" id="titleClub">‹ Game Clubhouse</button></div>
 </div></div>
 
 <div class="overlay" id="pause"><div class="card">
   <h1>Paused</h1>
   <h2 id="pauseSub"></h2>
   <div class="goals" id="pauseGoals"></div>
-  <div class="btns"><button class="big" id="resumeBtn">Resume</button><button class="big alt" id="restartBtn">Start this place over</button><button class="big home" id="toMapBtn">Back to the map</button></div>
+  <div class="btns"><button class="big" id="resumeBtn">Resume</button><button class="big alt" id="restartBtn">Start this place over</button><button class="big home" id="toMapBtn">Back to Squatch Valley</button><button class="big home" id="travelBtn">Map (fast travel)</button></div>
   <p class="keys" id="pauseKeys"></p>
 </div></div>
 
@@ -926,7 +951,7 @@ function growGrass() {
   src.thinInstanceSetBuffer('matrix', buf, 16, true);
   src.alwaysSelectAsActiveMesh = true;
 }
-const keepClearGrass = (x, z) => !LV.goal || Math.hypot(x - LV.goal.x, z - LV.goal.z) > 1.5;
+const keepClearGrass = (x, z) => (!LV.goal || Math.hypot(x - LV.goal.x, z - LV.goal.z) > 1.5) && !(LV.paths.length && onPath(x, z));
 
 /* ----- ambient life: drifting motes, fireflies and butterflies ----- */
 function ambientPS(name, n, c1, c2, add) {
@@ -975,14 +1000,15 @@ function berries(pts, step = 1.8, y = .7) {
 }
 const coneMat = mat('#e8a42c', { emit:'#7a4a08', spec:.5 }), coneRing = mat('#c07a18', { emit:'#5a3406' });
 const beamMat = mat('#ffd76a', { unlit:true, alpha:.16 });
-function pinecone(x, y, z, beam = true) {
+function pinecone(x, y, z, beam = true, id) {
+  if (LV.hub && SAVE.hub.cones[id]) return;
   const n = new BABYLON.TransformNode('cone', scene); n.parent = LV.root; n.position.set(x, y + 1.1, z); markDyn(n);
   const body = BABYLON.MeshBuilder.CreateIcoSphere('pc', { radius:.42, subdivisions:2, flat:true }, scene); body.parent = n; body.scaling.set(.85, 1.25, .85); body.material = coneMat; body.isPickable = false;
   for (let k = 0; k < 3; k++) { const r = BABYLON.MeshBuilder.CreateTorus('ring', { diameter:.74 - k * .16, thickness:.11, tessellation:12 }, scene); r.parent = n; r.position.y = .25 - k * .26; r.material = coneRing; r.isPickable = false; }
   const leaf = sphere(.3, 6); leaf.parent = n; at(leaf, .08, .6, 0); leaf.scaling.set(1.6, .5, .8); leaf.rotation.z = .5; leaf.material = M.leaf2; leaf.isPickable = false;
   let bm = null;
   if (beam) { bm = own(at(cylT(.7, .7, 40, 12, beamMat), x, y + 20, z)); glow.addExcludedMesh(bm); }
-  LV.cones.push({ n, beam:bm, x, y:y + 1.1, z, got:false, ph:LV.cones.length * .8 });
+  LV.cones.push({ n, beam:bm, x, y:y + 1.1, z, got:false, ph:LV.cones.length * .8, id });
 }
 
 /* ----- campsites: the checkpoints ----- */
@@ -1058,6 +1084,15 @@ function makeItem(kind) {
     p(sphere(1.5, 20), 0, .1, 0, mat('#dff3ff', { alpha:.3, spec:.9 }));
     for (let i = 0; i < 8; i++) p(sphere(.08, 4), (R() - .5) * .9, (R() - .3) * .9, (R() - .5) * .9, M.dot);
     tr.scaling.setAll(1);
+  } else if (kind === 'photo') {
+    const t = new BABYLON.DynamicTexture('blur', { width:128, height:96 }, scene, false), c = t.getContext();
+    c.fillStyle = '#8ab87a'; c.fillRect(0, 0, 128, 96); c.filter = 'blur(6px)'; c.fillStyle = '#7a5030'; c.beginPath(); c.ellipse(64, 54, 22, 32, 0, 0, 7); c.fill(); c.fillStyle = '#3f7a3a'; c.fillRect(0, 70, 128, 30); t.update();
+    const pm = new BABYLON.StandardMaterial('photoM', scene); pm.diffuseTexture = t; pm.emissiveColor = hex('#555555');
+    p(box(1.5, 1.15, .1, mat('#8a5a34')), 0, 0, 0, mat('#8a5a34')); const ph = p(BABYLON.MeshBuilder.CreatePlane('ph', { width:1.25, height:.9, sideOrientation:BABYLON.Mesh.DOUBLESIDE }, scene), 0, 0, .06, pm);
+  } else if (kind === 'film') {
+    p(cylT(.5, .5, .8, 16, mat('#2a2a2e', { spec:.5 })), 0, 0, 0, mat('#2a2a2e', { spec:.5 }));
+    p(cylT(.52, .52, .3, 16, mat('#f4c430')), 0, 0, 0, mat('#f4c430'));
+    p(box(.5, .4, .04, mat('#6a4a2a')), .45, -.1, 0, mat('#6a4a2a')).rotation.y = Math.PI / 2;
   } else if (kind === 'scarf') {
     const a = mat('#e05a5a'), b = mat('#fff4e0');
     for (let i = 0; i < 6; i++) { const t = p(BABYLON.MeshBuilder.CreateTorus('sc', { diameter:1.1, thickness:.24, tessellation:20 }, scene), 0, -.3 + i * .12, 0, i % 2 ? a : b); t.scaling.y = .8; }
@@ -1200,6 +1235,7 @@ function watcher(o) {
   w.fan = fanMesh(w.N);
   w.mark = own(BABYLON.MeshBuilder.CreatePlane('mark', { size:1 }, scene)); w.mark.billboardMode = BABYLON.Mesh.BILLBOARDMODE_ALL; w.mark.setEnabled(false); markDyn(w.mark);
   if (w.kind === 'ranger') w.model = buildRanger();
+  if (w.kind === 'penny') { w.model = buildPenny(); w.model.root.parent = LV.root; markDyn(w.model.root); }
   LV.watchers.push(w); return w;
 }
 const ranger = (path, o = {}) => watcher({ ...o, path:path.length > 1 ? path : null, x:path[0][0], z:path[0][1], kind:'ranger' });
@@ -1270,6 +1306,221 @@ function getYeti(i) {
   return YETIS[i];
 }
 
+
+/* =========================================================
+   STORY KIT: friends, Penny the photographer, trail cameras, quest pickups
+   ========================================================= */
+const CM = {
+  owl:mat('#8a5a34'), owlBelly:mat('#e8d2a8'), white:mat('#ffffff'), black:mat('#1a1410', { spec:.6 }), beak:mat('#f2a33a'), eyeRing:mat('#f4d04a'),
+  bunny:mat('#d9d2e2'), bunnyIn:mat('#ffb6c8'), otter:mat('#6b4a30'), otterFace:mat('#e8d6b8'), beaver:mat('#7a4a2a'), tail:mat('#3a2a20'), tooth:mat('#fff8e0'),
+  jacket:mat('#7a4fc4'), jeans:mat('#3b4a6b'), beanie:mat('#e05a5a'), hair:mat('#c0602a'), camBody:mat('#2a2a2e', { spec:.4 }), lens:mat('#6ab4ff', { spec:.9, emit:'#123050' }),
+  flash:mat('#ffffff', { emit:'#ffffff' }), camo:mat('#5a6a3a'), camoDk:mat('#3e4a28'), led:mat('#ff3030', { emit:'#ff2020' }), carrot:mat('#ff8a2a', { emit:'#5a2400' }), carrotTop:mat('#4fa84a'),
+};
+function nodeAt(parent, x = 0, y = 0, z = 0) { const n = new BABYLON.TransformNode('n', scene); n.parent = parent; n.position.set(x, y, z); return n; }
+function prt(m, parent, x, y, z, material, sx = 1, sy = 1, sz = 1) { m.parent = parent; at(m, x, y, z); m.scaling.set(sx, sy, sz); m.material = material; m.isPickable = false; shadows.addShadowCaster(m); m.receiveShadows = true; return m; }
+const capsule = (r, h) => BABYLON.MeshBuilder.CreateCapsule('cap', { radius:r, height:h, tessellation:12 }, scene);
+const eyesOn = (parent, x, y, z, r = .09, gap = .13) => [-1, 1].map(s => { const e = prt(sphere(r * 2, 10), parent, s * gap + x, y, z, CM.black); prt(sphere(r * .7, 6), parent, s * gap + x - r * .3, y + r * .35, z + r * .8, CM.white); return e; });
+
+// the woodland friends, built from soft shapes
+function buildCritter(kind) {
+  const root = new BABYLON.TransformNode(kind, scene), body = nodeAt(root), head = nodeAt(body);
+  if (kind === 'owl') {
+    prt(sphere(1, 18), body, 0, .7, 0, CM.owl, 1.05, 1.25, .95);
+    prt(sphere(1, 16), body, 0, .62, .16, CM.owlBelly, .78, 1, .7);
+    head.position.set(0, 1.42, 0);
+    prt(sphere(.95, 18), head, 0, 0, 0, CM.owl, 1.1, .9, 1);
+    [-1, 1].forEach(s => { prt(sphere(.4, 14), head, s * .2, .02, .38, CM.white); prt(BABYLON.MeshBuilder.CreateTorus('ring', { diameter:.38, thickness:.06, tessellation:16 }, scene), head, s * .2, .02, .41, CM.eyeRing).rotation.x = Math.PI / 2; prt(sphere(.2, 10), head, s * .2, .02, .54, CM.black); prt(sphere(.06, 6), head, s * .2 - .03, .07, .62, CM.white); });
+    prt(cylT(0, .16, .26, 8, CM.beak), head, 0, -.14, .5, CM.beak).rotation.x = Math.PI / 2 + .4;
+    [-1, 1].forEach(s => { const t = prt(cylT(0, .2, .4, 6, CM.owl), head, s * .3, .45, -.02, CM.owl); t.rotation.z = -s * .35; });
+    [-1, 1].forEach(s => { const w = prt(sphere(1, 12), body, s * .5, .72, -.05, CM.owl, .28, .8, .6); w.rotation.z = s * .15; });
+    [-1, 1].forEach(s => prt(sphere(.2, 8), body, s * .18, .08, .18, CM.beak, 1, .45, 1.3));
+    // a tiny pair of spectacles, he is a professor after all
+    [-1, 1].forEach(s => prt(BABYLON.MeshBuilder.CreateTorus('spec', { diameter:.42, thickness:.03, tessellation:16 }, scene), head, s * .2, .02, .6, CM.black).rotation.x = Math.PI / 2);
+  } else if (kind === 'bunny') {
+    prt(sphere(1, 18), body, 0, .45, 0, CM.bunny, .8, .85, .95);
+    prt(sphere(.36, 10), body, 0, .4, -.48, CM.white);
+    head.position.set(0, 1, .22);
+    prt(sphere(.7, 18), head, 0, 0, 0, CM.bunny, 1, .92, 1);
+    [-1, 1].forEach(s => { const e = prt(capsule(.11, .8), head, s * .14, .55, -.05, CM.bunny); e.rotation.z = -s * .18; prt(capsule(.06, .6), head, s * .14, .55, .02, CM.bunnyIn).rotation.z = -s * .18; });
+    eyesOn(head, 0, .06, .3, .065, .15);
+    prt(sphere(.1, 8), head, 0, -.06, .35, CM.bunnyIn);
+    [-1, 1].forEach(s => prt(sphere(.26, 10), body, s * .25, .1, .28, CM.bunny, 1, .6, 1.3));
+  } else if (kind === 'otter') {
+    prt(capsule(.34, 1.4), body, 0, .7, 0, CM.otter);
+    prt(sphere(.55, 14), body, 0, .72, .2, CM.otterFace, .9, 1.4, .5);
+    head.position.set(0, 1.42, .05);
+    prt(sphere(.62, 16), head, 0, 0, 0, CM.otter, 1.05, .92, 1);
+    prt(sphere(.38, 12), head, 0, -.08, .22, CM.otterFace, 1.1, .75, .8);
+    eyesOn(head, 0, .07, .27, .055, .14);
+    prt(sphere(.1, 8), head, 0, -.02, .38, CM.black);
+    [-1, 1].forEach(s => prt(sphere(.14, 8), head, s * .26, .2, -.02, CM.otter));
+    const tail = prt(capsule(.12, .9), body, 0, .2, -.5, CM.otter); tail.rotation.x = 1.2;
+    [-1, 1].forEach(s => prt(sphere(.2, 8), body, s * .2, .85, .32, CM.otter, 1, .7, 1));
+  } else if (kind === 'beaver') {
+    prt(sphere(1, 18), body, 0, .62, 0, CM.beaver, .95, 1.15, .9);
+    head.position.set(0, 1.35, .1);
+    prt(sphere(.72, 16), head, 0, 0, 0, CM.beaver);
+    prt(sphere(.36, 12), head, 0, -.1, .26, CM.otterFace, 1.1, .8, .8);
+    eyesOn(head, 0, .1, .28, .055, .14);
+    prt(sphere(.12, 8), head, 0, -.02, .42, CM.black);
+    [-1, 1].forEach(s => prt(box(.08, .14, .03, CM.tooth), head, s * .045, -.22, .4, CM.tooth));
+    [-1, 1].forEach(s => prt(sphere(.16, 8), head, s * .28, .28, -.02, CM.beaver));
+    const tail = prt(box(.55, .1, .9, CM.tail), body, 0, .08, -.7, CM.tail); tail.rotation.x = -.25;
+  }
+  return { root, body, head, kind };
+}
+// Penny Flash, the photographer who wants a picture of a real squatch
+function buildPenny() {
+  const root = new BABYLON.TransformNode('penny', scene);
+  const legs = [-1, 1].map(s => { const hip = nodeAt(root, s * .17, 1.02, 0); prt(capsule(.14, 1.05), hip, 0, -.5, 0, CM.jeans); prt(sphere(1, 8), hip, 0, -.98, .07, RM.boot, .3, .18, .44); return hip; });
+  prt(capsule(.36, 1.1), root, 0, 1.55, 0, CM.jacket, 1, 1, .78);
+  prt(BABYLON.MeshBuilder.CreateTorus('scarf', { diameter:.5, thickness:.14, tessellation:16 }, scene), root, 0, 2.05, 0, CM.beanie).scaling.y = .7;
+  const head = nodeAt(root, 0, 2.42, 0);
+  prt(sphere(.66, 16), head, 0, 0, 0, RM.skin);
+  prt(sphere(.72, 16), head, 0, .08, -.06, CM.hair, 1, .92, 1);
+  prt(capsule(.12, .6), head, 0, -.1, -.38, CM.hair).rotation.x = .5;
+  eyesOn(head, 0, .02, .29, .045, .11);
+  prt(sphere(.7, 16), head, 0, .2, 0, CM.beanie, 1, .62, 1);
+  prt(sphere(.2, 8), head, 0, .45, 0, CM.white);
+  const arms = [-1, 1].map(s => { const sh = nodeAt(root, s * .42, 1.95, 0); prt(capsule(.11, .8), sh, 0, -.36, 0, CM.jacket); prt(sphere(.2, 8), sh, 0, -.76, 0, RM.skin); sh.rotation.x = -1.15; sh.rotation.z = s * -.35; return sh; });
+  const cam = nodeAt(root, 0, 2.2, .62);
+  prt(box(.62, .4, .3, CM.camBody), cam, 0, 0, 0, CM.camBody);
+  prt(cylT(.28, .3, .32, 16, CM.camBody), cam, 0, 0, .28, CM.camBody).rotation.x = Math.PI / 2;
+  prt(cylT(.22, .22, .04, 16, CM.lens), cam, 0, 0, .45, CM.lens).rotation.x = Math.PI / 2;
+  const flash = prt(box(.2, .12, .1, CM.flash), cam, .18, .28, .05, CM.flash);
+  return { root, legs, arms, head, flash, cam };
+}
+// one of Penny's trail cameras: on a little tripod, with a blinking red light
+function buildTrailCam(s = 1) {
+  const root = new BABYLON.TransformNode('tcam', scene), tip = nodeAt(root);
+  [0, 2.1, 4.2].forEach(a => { const l = prt(cylT(.06, .06, 1.25, 5, CM.camBody), tip, Math.sin(a) * .25, .58, Math.cos(a) * .25 - .05, CM.camBody); l.rotation.x = Math.cos(a) * .35; l.rotation.z = -Math.sin(a) * .35; });
+  const head = nodeAt(tip, 0, 1.25, 0);
+  prt(box(.5, .62, .36, CM.camo), head, 0, 0, 0, CM.camo);
+  prt(box(.52, .12, .38, CM.camoDk), head, 0, .26, 0, CM.camoDk);
+  prt(cylT(.22, .24, .16, 14, CM.camBody), head, 0, .03, .22, CM.camBody).rotation.x = Math.PI / 2;
+  prt(cylT(.16, .16, .03, 14, CM.lens), head, 0, .03, .31, CM.lens).rotation.x = Math.PI / 2;
+  const led = prt(sphere(.07, 6), head, .17, .2, .19, CM.led);
+  root.scaling.setAll(s);
+  return { root, tip, head, led };
+}
+// a trail camera watching one spot: knock it over from behind!
+function trailCam(x, z, top, face, o = {}) {
+  const s = o.scale || 1;
+  const w = watcher({ x, z, gy:top, face, fov:o.fov || .42, range:(o.range || 6.5) * (s > 1 ? 1.6 : 1), maxY:o.maxY ?? 3.2, kind:'cam', sweep:o.sweep ?? .35, speed:o.speed || .6, pause:0 });
+  w.base = face; w.camModel = buildTrailCam(s); w.camModel.root.parent = LV.root; w.camModel.root.position.set(x, top, z); markDyn(w.camModel.root);
+  w.task = o.task || 'cams'; w.scale = s;
+  addCyl(x, z, .4 * s, top + 1.6 * s, top - 1, {});
+  LV.keep.push([x, z, 2]);
+  return w;
+}
+function knockCam(w) {
+  w.dead = true; w.fan.setEnabled(false); w.mark.setEnabled(false); w.tipT = 0;
+  const c = COL.find(k => k.type === 'cyl' && Math.abs(k.x - w.x) < .01 && Math.abs(k.z - w.z) < .01); if (c) c.off = true;
+  sfx.bonk(); noise(.2, .1, .1); squatchy.cheer = .8;
+  if (LV.hub) { SAVE.hub.cams[w.id] = true; persist(); toast(`Camera down! ${Object.keys(SAVE.hub.cams).length} of ${LV.hubCams} in the valley`, 2); }
+  else { const n = questAdd(w.task); if (w.task === 'cams') toast(`Camera down! ${n} of ${questNeed('cams')}`, 2); }
+}
+// things to find for friends (carrots...) and story items
+function pickup(kind, x, y, z) {
+  const n = new BABYLON.TransformNode('item', scene); n.parent = LV.root; n.position.set(x, y + .9, z); markDyn(n);
+  if (kind === 'carrot') {
+    const c = prt(cylT(.26, 0, .8, 10, CM.carrot), n, 0, 0, 0, CM.carrot); c.rotation.z = .4;
+    [-.1, 0, .1].forEach((dx, i) => { const l = prt(sphere(.16, 6), n, dx * 1.6 - .15, .45, 0, CM.carrotTop, .5, 1.6, .5); l.rotation.z = .4 + (i - 1) * .4; });
+  }
+  LV.items.push({ kind, n, x, y:y + .9, z, got:false, ph:R() * 6 });
+}
+
+/* ----- quests: each place has a short list of jobs ----- */
+function questInit(list) { LV.quest = list.map(t => ({ ...t, n:0, need:t.need || 1, done:false })); LV.questDirty = true; }
+const questTask = id => LV.quest && LV.quest.find(t => t.id === id);
+const questNeed = id => (questTask(id) || {}).need || 0;
+function questAdd(id, k = 1) {
+  const t = questTask(id); if (!t || t.done) return t ? t.n : 0;
+  t.n = Math.min(t.need, t.n + k); LV.questDirty = true;
+  if (t.n >= t.need) { t.done = true; sfx.check(); if (!LV.quest.every(q => q.done)) toast('✓ ' + (t.doneText || t.text), 2.2); }
+  if (LV.quest.every(q => q.done) && !LV.won) setTimeout(() => { if (LV && !LV.won) completeArea(); }, 600);
+  return t.n;
+}
+
+/* ----- talking: a speech card with a portrait ----- */
+const faceURL = o => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(faceSvg({ tan:'#e6c49b', tanDk:'#cfa679', muzzle:'#e9cfaa', line:'#9a7650', ...o }, false));
+const CAST = {
+  squatchy:{ name:'Squatchy', bg:'#d0913a', img:faceURL({}) },
+  mama:{ name:'Mama', bg:'#9a5f2c', img:faceURL({ tan:'#e3c39c', tanDk:'#c9a27a', muzzle:'#eed6b4' }) },
+  yuki:{ name:'Yuki the Yeti', bg:'#cfe0ec', img:faceURL({ tan:'#bcd8ea', tanDk:'#97bcd4', muzzle:'#d8eaf5', line:'#7f9db4' }) },
+  grumbo:{ name:'Grumbo the Yeti', bg:'#9db4c6', img:faceURL({ tan:'#a8c4d8', tanDk:'#86a8c0', muzzle:'#c8dcea', line:'#6f8da4' }) },
+  hoot:{ name:'Professor Hoot', bg:'#8a5a34', emoji:'🦉' },
+  clover:{ name:'Clover', bg:'#cfc3d8', emoji:'🐰' },
+  ollie:{ name:'Ollie', bg:'#6b4a30', emoji:'🦦' },
+  bram:{ name:'Bram', bg:'#7a4a2a', emoji:'🦫' },
+  penny:{ name:'Penny Flash', bg:'#7a4fc4', emoji:'📸' },
+  radio:{ name:'Penny (on her walkie-talkie)', bg:'#7a4fc4', emoji:'📻' },
+  ranger:{ name:'Ranger Rosa', bg:'#4f6b3f', emoji:'🧢' },
+};
+let TALK = null;
+function say(lines, done) {
+  if (!lines || !lines.length) { if (done) done(); return; }
+  TALK = { lines, i:-1, done, prev:state, chars:0 };
+  state = 'talk'; P.vx = P.vz = 0; input.jumpPressed = false;
+  $('talk').classList.add('on'); nextLine();
+}
+function nextLine() {
+  TALK.i++;
+  if (TALK.i >= TALK.lines.length) { const d = TALK.done; $('talk').classList.remove('on'); state = TALK.prev === 'talk' ? 'play' : TALK.prev; TALK = null; input.jumpPressed = false; if (d) d(); return; }
+  const [who, text] = TALK.lines[TALK.i], c = CAST[who] || CAST.squatchy;
+  $('talkName').textContent = c.name; $('talkPic').style.background = c.bg;
+  $('talkPic').innerHTML = c.img ? `<img src="${c.img}" alt="">` : `<span>${c.emoji}</span>`;
+  TALK.text = typeof text === 'function' ? text() : text; TALK.chars = 0; $('talkText').textContent = '';
+  tone(who === 'penny' || who === 'radio' ? 660 : who === 'grumbo' ? 180 : who === 'hoot' ? 440 : 520, .06, 'triangle', .04);
+}
+function advanceTalk() {
+  if (!TALK) return;
+  if (TALK.chars < TALK.text.length) { TALK.chars = TALK.text.length; $('talkText').textContent = TALK.text; return; }
+  sfx.click(); nextLine();
+}
+function stepTalk(dt) {
+  if (!TALK || TALK.chars >= TALK.text.length) return;
+  const before = Math.floor(TALK.chars); TALK.chars = Math.min(TALK.text.length, TALK.chars + dt * 48);
+  if (Math.floor(TALK.chars) !== before) $('talkText').textContent = TALK.text.slice(0, Math.floor(TALK.chars));
+}
+// friends standing about in a place: walk up to them to talk
+function friend(kind, x, z, top, face, lines, o = {}) {
+  let m;
+  if (kind === 'mama') { m = { root:mama.root, head:mama.head, body:mama.torso, sq:mama }; mama.root.setEnabled(true); }
+  else if (kind === 'yuki' || kind === 'grumbo') { const y = getYeti(kind === 'yuki' ? 1 : 0); m = { root:y.root, head:y.head, body:y.torso, sq:y }; }
+  else if (kind === 'penny') m = buildPenny();
+  else m = buildCritter(kind);
+  if (!m.sq) { m.root.parent = LV.root; markDyn(m.root); }
+  m.root.position.set(x, top, z); m.root.rotation.y = face;
+  const f = { kind, who:o.who || kind, m, x, z, top, face, lines, r:o.r || 3.2, near:false, ph:R() * 6, once:o.once, onTalk:o.onTalk, look:o.look !== false };
+  if (!o.ghost) addCyl(x, z, o.cr || .6, top + 1.6, top - 1, {});
+  LV.npcs.push(f);
+  return f;
+}
+function stepFriends(dt) {
+  for (const f of LV.npcs) {
+    const d = Math.hypot(P.x - f.x, P.z - f.z);
+    if (state === 'play' && f.lines && d < f.r && Math.abs(P.y - f.top) < 3 && !f.near) {
+      f.near = true; const L = typeof f.lines === 'function' ? f.lines() : f.lines;
+      if (L && L.length) say(L, f.onTalk);
+      if (f.once) f.lines = null;
+    }
+    if (d > f.r + 2) f.near = false;
+  }
+}
+function renderFriends(t, dt) {
+  for (const f of LV.npcs) {
+    const m = f.m, d = Math.hypot(P.x - f.x, P.z - f.z), talking = TALK && TALK.lines[TALK.i] && TALK.lines[TALK.i][0] === f.who;
+    if (f.look && d < 12) m.root.rotation.y += angDiff(m.root.rotation.y, Math.atan2(P.x - f.x, P.z - f.z)) * Math.min(1, dt * 3);
+    if (m.sq) { poseSquatch(m.sq, dt, t + f.ph, 0, false, 0); if (talking) m.sq.cheer = .2; continue; }
+    const bob = Math.sin(t * 2.2 + f.ph);
+    if (m.body) m.body.scaling.y = 1 + bob * .02;
+    if (m.head) { m.head.rotation.z = Math.sin(t * 1.3 + f.ph) * .08; m.head.rotation.x = talking ? Math.sin(t * 14) * .08 : 0; }
+    if (f.kind === 'bunny') m.root.position.y = f.top + Math.max(0, Math.sin(t * 3 + f.ph)) * (d < 6 ? .25 : .05);
+    if (m.flash) m.flash.material = CM.flash;
+  }
+}
+
 /* =========================================================
    THE PLACES
    ========================================================= */
@@ -1281,37 +1532,330 @@ const THEMES = {
   desert:{ sky:['#4d9ede', '#f0c48a', '#fbe3bd'], fog:'#efd2a6', fogS:90, fogE:330, exposure:1.05, hemi:.8, hemiCol:'#fff0d8', ground:'#8a7050', sun:.95, sunCol:'#ffe2b8', water:'#3d8fae', clouds:true },
   snow:  { sky:['#7fb8e6', '#cfe6f5', '#eef6fb'], fog:'#e3eef6', fogS:70, fogE:260, exposure:.88, hemi:.62, hemiCol:'#f4f8ff', ground:'#8aa0b0', sun:.85, sunCol:'#fff8ee', water:'#5aa0c8', clouds:true, snowfall:true },
 };
+
+/* =========================================================
+   THE STORY: Keep the Secret
+   Penny Flash has come to Squatch Valley with a bag full of trail cameras.
+   If she gets one clear photo of a squatch, folks will come looking forever.
+   ========================================================= */
+const STORY = {
+  meadow:{
+    goalText:'Help Clover and pick flowers on Flower Hill',
+    intro:[['clover', 'Squatchy! Thank goodness. A lady with a camera tromped through my meadow this morning.'], ['clover', 'She set up trail cameras everywhere, and she scared my carrots right out of my basket!'], ['squatchy', 'Penny Flash! I\'ll knock her cameras over and find your carrots.'], ['clover', 'Sneak up BEHIND each camera. If you walk in front of the lens... SNAP!']],
+    tasks:[{ id:'cams', text:'Knock over Penny\'s trail cameras', need:3 }, { id:'carrot', text:'Find Clover\'s lost carrots', need:5 }, { id:'goal', text:'Pick flowers on top of Flower Hill' }],
+    talk:[['clover', 'Two carrots rolled over to Bramble Hollow, across the water to the west. Bunnies don\'t do swimming.']],
+    outro:[['clover', 'My carrots! And not one camera left standing. You\'re a hero, Squatchy!'], ['squatchy', 'These wildflowers are for Mama. Let\'s go show her!']],
+    extra() {
+      friend('bunny', -1.5, 3.5, 0, Math.PI * .8, () => STORY.meadow.talk, { who:'clover' });
+      trailCam(-10, 12, 0, Math.PI / 2); trailCam(13, 55, 0, -Math.PI / 2); trailCam(-28, 63.5, 0, .15);
+      // Bramble Hollow: a quiet side meadow across the water
+      slab(-29, 72, 18, 28, 0); logBar(-18.5, 69, 4.5, .45, true, .55);
+      [[-33, 66], [-24, 75], [-34, 79], [-21, 83], [-30, 84]].forEach(([x, z]) => bush(x, z, 1.4));
+      rock(-36, 71, 1.4); rock(-22, 60, 1.1);
+      pickup('carrot', -6, 6, 30); pickup('carrot', 4, 6.5, 70.5); pickup('carrot', -24.5, 0, 79); pickup('carrot', -35, 0, 84.5); pickup('carrot', 8.5, 1.6, 132);
+      berries([[-17, 69, .45], [-24, 69], [-30, 76]], 1.8);
+      sideTrees([-36.5], 60, 85); flora(-37, -21, 59, 85, 0, 60);
+    },
+  },
+  salmon:{
+    goalText:'Help the otters and catch the giant salmon',
+    intro:[['ollie', 'Squatchy! Penny\'s cameras are watching our fishing pool, so the salmon are too shy to jump!'], ['bram', 'And her big boots knocked a hole in my dam. Hmph.'], ['ollie', 'Knock those cameras over and catch 8 salmon for our family feast. The biggest one lives by the falls!']],
+    tasks:[{ id:'cams', text:'Knock over Penny\'s trail cameras', need:3 }, { id:'salmon', text:'Catch leaping salmon for the otters', need:8 }, { id:'goal', text:'Catch the giant salmon by the falls' }],
+    talk:[['bram', 'One of Penny\'s cameras is up on top of the waterfall. There\'s a bouncy mushroom on the ledge behind the falls!']],
+    outro:[['ollie', 'What a feast! The salmon are leaping again.'], ['bram', 'And no cameras pointing at my dam. Thank you, Squatchy!']],
+    extra() {
+      friend('otter', 3, 7, 0, Math.PI, () => STORY.salmon.talk, { who:'ollie' }); friend('beaver', -3.5, 7.5, 0, Math.PI, null, { who:'bram' });
+      trailCam(9, 30.5, 0, -Math.PI / 2); trailCam(13, 63, 0, -Math.PI / 2); trailCam(-6, 104, 6, Math.PI / 2);
+      shroom(8.8, 94.2, 2.6, .7);
+      berries([[-14, 98, 6], [-14, 110, 6], [12, 110, 6]], 2);
+    },
+  },
+  camp:{
+    goalText:'Take back Penny\'s blurry photo',
+    intro:[['hoot', 'Hoo-hoo! Penny took her best blurry photo to the rangers. It\'s in the ranger cabin, at the far end of the campground.'], ['squatchy', 'Then I\'ll sneak in and take it back!'], ['hoot', 'Rangers carry flashlights. Hide in the bushes, and remember: rangers never look up. Penny left cameras here too!']],
+    tasks:[{ id:'cams', text:'Knock over Penny\'s trail cameras', need:2 }, { id:'goal', text:'Sneak into the cabin and take the photo' }],
+    talk:[['hoot', 'The crates along the left fence are a fine high road. Rangers never look up!']],
+    outro:[['squatchy', 'Got it! It\'s just a brown blur. It could be anything.'], ['hoot', 'Hoo! Now it\'s nothing at all. Well done.']],
+    extra() {
+      friend('owl', -18, 7, 1.2, Math.PI * .7, () => STORY.camp.talk, { who:'hoot' }); stump(-18, 7, .6, 1.2);
+      trailCam(17, 26, 0, -Math.PI / 2); trailCam(-15, 88, 0, Math.PI / 2);
+    },
+  },
+  cave:{
+    goalText:'Save the family hideaway in Glowcap Cave',
+    intro:[['mama', 'Squatchy, listen. Glowcap Cave is where our family hides when trouble comes.'], ['mama', 'Penny found the entrance! Light every crystal so we can find our way, and clear out her cameras.'], ['squatchy', 'I\'m on it, Mama!']],
+    tasks:[{ id:'crystal', text:'Light the glow crystals', need:6 }, { id:'cams', text:'Knock over Penny\'s trail cameras', need:2 }, { id:'goal', text:'Reach the hidden grotto' }],
+    outro:[['mama', 'The hideaway is safe, and it\'s never looked so pretty. Thank you, sweetheart.']],
+    extra() { trailCam(6, 47, 0, -Math.PI / 2, { range:5.5 }); trailCam(-7, 99.5, 3.6, Math.PI / 2, { range:5.5 }); },
+  },
+  knievel:{
+    goalText:'Jump the canyon and topple Penny\'s giant camera',
+    intro:[['hoot', 'Big trouble! Penny set up a GIANT camera on the far side of the Snake River Canyon, pointing at our valley.'], ['squatchy', 'Then I\'ll jump the canyon on this rocket skateboard and knock it over!'], ['hoot', 'Hit the orange boost pads, and press Jump in the air for rocket boosts. Then sneak up behind that camera!']],
+    tasks:[{ id:'land', text:'Jump the Snake River Canyon' }, { id:'bigcam', text:'Knock over the giant camera from behind' }, { id:'goal', text:'Grab the gold stunt medal' }],
+    outro:[['squatchy', 'TIMBER! One giant camera, flat on its face.'], ['hoot', 'Hoo-hoo! What a jump! Twin Falls will be talking about that one.']],
+    extra() { friend('owl', -4, -6.5, 12, .4, null, { who:'hoot', ghost:true }); trailCam(10, 186, 0, Math.PI, { scale:2.4, task:'bigcam', fov:.36 }); },
+  },
+  perrine:{
+    goalText:'Find Penny\'s lost roll of film',
+    intro:[['hoot', 'Penny dropped a roll of film off the Perrine Bridge. It might have a blurry squatch on it!'], ['hoot', 'It landed on the sandbar, way down by the river. The quickest way down is... a BASE jump!'], ['squatchy', 'Good thing I packed my parachute!']],
+    tasks:[{ id:'jump', text:'BASE jump off the bridge' }, { id:'goal', text:'Grab Penny\'s film on the sandbar' }],
+    outro:[['squatchy', 'Got the film! Nobody\'s developing THIS.'], ['hoot', 'Hoo! You flew like an owl. Almost.']],
+    extra() { friend('owl', -24, -4, 0, Math.PI / 2, null, { who:'hoot', ghost:true }); },
+  },
+  yeti:{
+    goalText:'Reach Yuki the yeti at the summit',
+    intro:[['mama', 'Penny is heading up the yetis\' mountain. Yetis are our snowy cousins, and Yuki is your friend.'], ['mama', 'Get to the top and warn her. Watch out for grumpy old Grumbo!']],
+    tasks:[{ id:'cams', text:'Knock over Penny\'s trail cameras', need:3 }, { id:'goal', text:'Climb up and warn Yuki' }],
+    grumbo:[['grumbo', 'GRRR! Another one of that photographer\'s helpers! Nobody takes pictures on MY mountain!'], ['squatchy', 'I\'m not her helper! I\'m knocking her cameras OVER!'], ['grumbo', 'Hmph. Prove it, little squatch. Dodge THESE!']],
+    talk:[['yuki', 'Squatchy! I knew it was you. Grumbo is all bark. Mostly.']],
+    outro:[['yuki', 'Penny is riding a snowmobile up Frosty Peak right now!'], ['yuki', 'Race me down the mountain and we\'ll lead her on the wildest goose chase ever.'], ['squatchy', 'Let\'s go!']],
+    extra() {
+      trailCam(9, 5, 0, -Math.PI / 2); trailCam(8, 75, 3.6, -Math.PI / 2); trailCam(8, 148, 13.6, Math.PI);
+      talkSpot(0, 41, 4, STORY.yeti.grumbo);
+      LV.npcs.push({ kind:'grumbo', who:'grumbo', m:{ root:LV.grump.root, sq:LV.grump }, x:0, z:66.5, top:3.6, lines:null, r:0, near:false, ph:0, look:true });
+      LV.npcs.push({ kind:'yuki', who:'yuki', m:{ root:LV.pal.root, sq:LV.pal }, x:-3, z:146, top:13.6, lines:() => STORY.yeti.talk, r:3.5, near:false, ph:1, look:true });
+    },
+  },
+  frosty:{
+    goalText:'Lead Penny on a wild goose chase',
+    intro:[['yuki', 'Ready, Squatchy? Penny\'s snowmobile is right behind us!'], ['yuki', 'Race me to the bottom and grab the scarf at the lodge. I have a plan...']],
+    tasks:[{ id:'finish', text:'Race Yuki down to the bottom' }, { id:'goal', text:'Grab the cozy scarf by the lodge' }],
+    outro:[['yuki', 'Quick, wrap the scarf round our snowman and hide!'], ['radio', 'I SEE IT! Something big and white and... wait. It\'s a snowman. In a scarf.'], ['radio', 'Penny Flash, signing off. There\'s no such thing as squatches!'], ['squatchy', 'Hee hee. Our secret is safe!']],
+  },
+};
+function talkSpot(x, z, r, lines) { LV.talks.push({ x, z, r, lines, done:false }); }
+
+/* ---------- what's said back home in the valley ---------- */
+const VALLEY_INTRO = [
+  ['mama', 'Squatchy! Wake up, little one. We have a problem.'],
+  ['mama', 'A photographer called Penny Flash has set up camp in our valley. She wants a picture of a real squatch!'],
+  ['squatchy', 'A picture of US? Uh-oh.'],
+  ['mama', 'If she gets one clear photo, people will come looking for our family forever. Our secret must stay secret.'],
+  ['hoot', 'Hoo-hoo! I\'ll help. Penny hides trail cameras everywhere. Sneak up from BEHIND and give them a gentle push.'],
+  ['hoot', 'And whatever you do, don\'t let Penny herself see you. Her camp is over by the river.'],
+  ['mama', 'Start at Wildflower Meadow, down the west trail. Clover the bunny is in a terrible flap.'],
+];
+const VALLEY_BEATS = [
+  null,
+  [['radio', 'Penny Flash here. Somebody knocked over all my meadow cameras! Must have been a very strong bunny.'], ['mama', 'Well done, Squatchy! Clover came for tea. Now Ollie and Bram need you at Salmon Falls, through the southwest trail.']],
+  [['radio', 'My cameras at the falls are soggy and upside down. Fine! I\'ll take my best blurry photo to the rangers.'], ['hoot', 'Uh-oh. The Ranger Camp trail is due south. Get that photo back tonight!']],
+  [['radio', 'My photo is gone?! Never mind. I found a cave with very big footprints...'], ['mama', 'Our hideaway! Glowcap Cave is up the northwest trail. Hurry!']],
+  [['radio', 'Nothing in that cave but glowing mushrooms. Time for my GIANT camera, over by the canyon in Twin Falls.'], ['hoot', 'Knievel Hill is the fastest way across. Southeast trail!']],
+  [['radio', 'My giant camera fell over AND I dropped my film off the Perrine Bridge. Oh, bother.'], ['hoot', 'That film might show a squatch! The bridge is down the east trail.']],
+  [['radio', 'Off to the yetis\' mountain next. Yetis are basically squatches in winter coats, right?'], ['mama', 'Yuki is our friend up there. Go warn her! Northeast trail.']],
+  [['mama', 'Frosty Peak is up the north trail. Go, go, go!']],
+  [['radio', 'Penny Flash here, packing up. All I got was a snowman in a scarf. There\'s no such thing as squatches!'], ['mama', 'You did it, Squatchy! Our secret is safe, all thanks to you.'], ['hoot', 'Hoo-hoo! I believe this calls for a PARTY!'], ['clover', 'Party! Party! Party!']],
+];
+const PENNY_OVERHEAR = [
+  [['penny', '(to herself) Three cameras in the meadow, check. Those squatches won\'t know what hit them!']],
+  [['penny', '(to herself) Fish love squatches, everybody knows that. My cameras at Salmon Falls will catch one for sure.']],
+  [['penny', '(to herself) Ranger Rosa says she has never seen a squatch. Well, she will when she sees my photo!']],
+  [['penny', '(to herself) Big footprints, a cave, and a funny smell of berries. I\'m close, I can feel it!']],
+  [['penny', '(to herself) A camera so big it can see across the whole canyon. Genius, Penny. Genius.']],
+  [['penny', '(to herself) Where did my roll of film go? I had it right here on the bridge...']],
+  [['penny', '(to herself) Snowmobile: fuelled. Camera: ready. Yetis: here I come!']],
+  [['penny', '(to herself) Frosty Peak. One last chance for the photo of the century!']],
+];
+const TRAILS = [   // trailhead spots round the valley, in story order
+  { x:-76, z:4, dir:'west' }, { x:-54, z:-62, dir:'southwest' }, { x:0, z:-78, dir:'south' }, { x:-56, z:58, dir:'northwest' },
+  { x:54, z:-62, dir:'southeast' }, { x:78, z:4, dir:'east' }, { x:60, z:56, dir:'northeast' }, { x:30, z:80, dir:'north' },
+];
+const chapter = () => PLACES.filter(p => SAVE.done[p.id]).length;
+function mainObjective() {
+  const ch = chapter();
+  if (ch >= PLACES.length) return SAVE.party ? 'Our secret is safe! Explore, or replay any place.' : 'Go home to Mama\'s Den for the party!';
+  const p = PLACES.findIndex(q => !SAVE.done[q.id]);
+  return `Take the ${TRAILS[p].dir} trail to ${PLACES[p].name}`;
+}
+
+/* ---------- Squatch Valley: the hub you walk around ---------- */
+function signTex(text, sub, bg = '#6b4423') {
+  const t = new BABYLON.DynamicTexture('sign', { width:512, height:160 }, scene, false), c = t.getContext();
+  c.fillStyle = bg; c.fillRect(0, 0, 512, 160); c.strokeStyle = '#3e2412'; c.lineWidth = 10; c.strokeRect(5, 5, 502, 150);
+  c.fillStyle = '#fff6e0'; c.font = '700 54px Fredoka, sans-serif'; c.textAlign = 'center'; c.fillText(text, 256, sub ? 82 : 98);
+  if (sub) { c.font = '600 30px Fredoka, sans-serif'; c.fillStyle = '#ffd88a'; c.fillText(sub, 256, 128); }
+  t.update(); const m = new BABYLON.StandardMaterial('signM', scene); m.diffuseTexture = t; m.emissiveColor = hex('#141414'); m.specularColor = C3.Black();
+  LV.disposables.push(m, t); return m;
+}
+function trailhead(i) {
+  const T = TRAILS[i], p = PLACES[i], open = unlocked(i), face = Math.atan2(-T.x, -T.z);   // faces the den
+  const n = new BABYLON.TransformNode('arch', scene); n.parent = LV.root; n.position.set(T.x, 0, T.z); n.rotation.y = face;
+  const P_ = (m, x, y, z, material) => { m.parent = n; at(m, x, y, z); m.material = material; m.isPickable = false; shadows.addShadowCaster(m); m.receiveShadows = true; return m; };
+  [-1, 1].forEach(s => { P_(cylT(.5, .65, 5, 10, M.bark), s * 2.6, 2.5, 0, M.bark); P_(sphere(.5, 10), s * 2.6, 5.15, 0, open ? mat('#ffd86a', { emit:'#ffb020' }) : mat('#666666')); });
+  const beam = P_(cylT(.45, .45, 6.4, 10, M.bark), 0, 4.6, 0, M.bark); beam.rotation.z = Math.PI / 2;
+  P_(box(4.4, 1.3, .16, M.wood), 0, 3.6, .1, M.wood);
+  const sm = signTex(p.name, open ? (SAVE.done[p.id] ? '★'.repeat(starsOf(p.id).filter(Boolean).length) + ' ' + '☆'.repeat(3 - starsOf(p.id).filter(Boolean).length) : 'Open!') : 'Closed');
+  [0, Math.PI].forEach(r => { const pl = P_(BABYLON.MeshBuilder.CreatePlane('signP', { width:4.3, height:1.25 }, scene), 0, 3.6, .1 + (r ? .09 : -.09), sm); pl.rotation.y = r; });
+  [-1, 1].forEach(s => { const cx = T.x + Math.cos(face) * s * 2.6, cz = T.z - Math.sin(face) * s * 2.6; addCyl(cx, cz, .6, 40, -1); });
+  if (!open) {   // a fallen log and a boulder block the trail until the story gets here
+    const lg = P_(cylT(1.2, 1.2, 6, 12, M.bark), 0, .9, -.6, M.bark); lg.rotation.z = Math.PI / 2;
+    addCyl(T.x, T.z, 2.6, 2.2, -1);
+  } else {
+    const glowRing = P_(BABYLON.MeshBuilder.CreateTorus('ring', { diameter:4, thickness:.12, tessellation:32 }, scene), 0, .1, 0, mat('#8fe0ff', { emit:'#40a8e0' }));
+    markDyn(glowRing); LV.rings2.push(glowRing);
+  }
+  LV.trailheads.push({ x:T.x, z:T.z, i, open, face });
+  LV.keep.push([T.x, T.z, 6]);
+}
+const pathMat = (() => { const t = paintTex('trail', 256, '#c9a676', both(softBlobs(['#b8935f', '#d9bb8a', '#a88454'], 50, 12, 40, .45), strokesTex(['#9a7a4a', '#e6cc9c'], 900, 1, 3, 1, 2, 0, 6.28, .45))); const m = mat('#ffffff', { tex:t }); m.bumpTexture = normalMap(t, 2); m.bumpTexture.level = .5; return m; })();
+function pathStrip(x0, z0, x1, z1, w = 2.8) {
+  const L = Math.hypot(x1 - x0, z1 - z0), s = own(at(box(w, .05, L, pathMat, 4), (x0 + x1) / 2, .03, (z0 + z1) / 2)); s.rotation.y = Math.atan2(x1 - x0, z1 - z0); s.receiveShadows = true;
+  for (let k = 0; k <= L; k += 3.5) LV.keep.push([lerp(x0, x1, k / L), lerp(z0, z1, k / L), w / 2 + 2]);
+  LV.paths.push([x0, z0, x1, z1, w]);
+}
+const onPath = (x, z) => LV.paths.some(([x0, z0, x1, z1, w]) => { const vx = x1 - x0, vz = z1 - z0, L2 = vx * vx + vz * vz, u = clamp(((x - x0) * vx + (z - z0) * vz) / L2, 0, 1); return Math.hypot(x - x0 - vx * u, z - z0 - vz * u) < w / 2 + .3; });
+function camperVan(x, z, rot) {
+  const n = new BABYLON.TransformNode('van', scene); n.parent = LV.root; n.position.set(x, 0, z); n.rotation.y = rot;
+  const P_ = (m, px, py, pz, material) => { m.parent = n; at(m, px, py, pz); m.material = material; m.isPickable = false; shadows.addShadowCaster(m); m.receiveShadows = true; return m; };
+  P_(box(2.6, 2.3, 5.4, mat('#f4f1ea')), 0, 1.75, 0, mat('#f4f1ea'));
+  P_(box(2.62, .5, 5.42, mat('#3fb0a0')), 0, 1.3, 0, mat('#3fb0a0'));
+  P_(box(2.4, 1.1, 1.4, mat('#f4f1ea')), 0, 1.2, 3.2, mat('#f4f1ea'));
+  P_(box(2.2, .7, .1, mat('#2a3a4a', { spec:.8 })), 0, 2.2, 2.75, mat('#2a3a4a', { spec:.8 }));
+  [-1, 1].forEach(s => { P_(box(.08, .7, 1.6, mat('#2a3a4a', { spec:.8 })), s * 1.31, 2.1, -.6, mat('#2a3a4a', { spec:.8 })); [-1.6, 2.6].forEach(wz => { const w = P_(cylT(.9, .9, .4, 14, mat('#222222')), s * 1.2, .45, wz, mat('#222222')); w.rotation.z = Math.PI / 2; }); });
+  const rotd = Math.abs(Math.sin(rot)) > .5;
+  addBox(x, z, (rotd ? 3.6 : 1.4), (rotd ? 1.4 : 3.6), 40, -1, { block:true });
+}
+function mountainsFar() {
+  const rr = rng(77);
+  for (let i = 0; i < 26; i++) {
+    const a = i / 26 * Math.PI * 2 + rr() * .2, d = 240 + rr() * 90, h = 50 + rr() * 70, w = 90 + rr() * 80;
+    const m = own(at(cylT(0, w, h, 7, mat('#7d8aa8')), Math.cos(a) * d, h / 2 - 8, Math.sin(a) * d)); m.rotation.y = rr() * 3; lumpy(m, 4, .04, i); m.convertToFlatShadedMesh();
+    const cap = own(at(cylT(0, w * .36, h * .36, 7, mat('#f4f8ff')), Math.cos(a) * d, h * .82 - 8, Math.sin(a) * d)); cap.rotation.y = m.rotation.y; lumpy(cap, 1.5, .08, i + 40); cap.convertToFlatShadedMesh();
+  }
+}
+function buildValley() {
+  LV.hub = true;
+  const ch = chapter();
+  // the ground: a big green valley with a river running east to west
+  slab(0, 24, 188, 132, 0); slab(0, -69.5, 188, 47, 0);
+  mountainsFar();
+  // Mama's den, up a little hill, with stepping stones onto its roof
+  mesa(0, 32, 8, 4.2, { tess:24, flare:1.14 });
+  { const door = own(BABYLON.MeshBuilder.CreateDisc('door', { radius:2.2, arc:.5, tessellation:24, sideOrientation:BABYLON.Mesh.DOUBLESIDE }, scene)); at(door, 0, .02, 32 - 7.95); door.rotation.x = -.26; door.scaling.x = 1.15; door.material = M.dark; }
+  mesa(-9.5, 28, 1.4, 1.4); mesa(-11.5, 32, 1.4, 2.8);
+  pinecone(0, 4.2, 32, true, 0);
+  LV.cp = SAVE.lastArea != null && TRAILS[SAVE.lastArea] ? (() => { const T = TRAILS[SAVE.lastArea], L = Math.hypot(T.x, T.z), ix = T.x - T.x / L * 6, iz = T.z - T.z / L * 6; return { x:ix, y:0, z:iz, face:Math.atan2(-T.x, -T.z) }; })() : { x:0, y:0, z:12, face:0 };
+  LV.home = { x:0, y:0, z:14, face:Math.PI };
+  // the plaza and the trails
+  { const pl = own(at(cylT(18, 18, .06, 40, pathMat, 4), 0, .03, 6)); pl.receiveShadows = true; LV.keep.push([0, 6, 12]); LV.paths.push([0, 6, 0, 6.01, 18]); }
+  LV.trailPts = [];
+  TRAILS.forEach((T, i) => {
+    const sx = T.x * .12, sz = 6 + (T.z - 6) * .12, bend = (i % 2 ? 1 : -1) * 9;
+    let pts;
+    if (i === 7) pts = [[sx + 6, sz + 4], [16, 40], [T.x - 4, 62], [T.x, T.z]];
+    else {
+      const mx = (sx + T.x) / 2, mz = (sz + T.z) / 2, L = Math.hypot(T.x - sx, T.z - sz), px = -(T.z - sz) / L * bend, pz = (T.x - sx) / L * bend;
+      pts = []; for (let k = 0; k <= 6; k++) { const u = k / 6, a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u; pts.push([a * sx + b * (mx + px) + c * T.x, a * sz + b * (mz + pz) + c * T.z]); }
+      if (T.z < -46) {   // keep the river crossing straight so the bridge lines up
+        const k = pts.findIndex(p => p[1] < -38); pts[k] = [pts[k][0], -38]; pts.splice(k + 1, 0, [pts[k][0], -48]);
+        const bx = pts[k][0]; slab(bx, -43, 4.4, 9, .35, { cap:M.wood, side:M.wood, crisp:true, bottom:-1.4 });
+        [-1, 1].forEach(s => { for (let q = -4; q <= 4; q += 2) finish(at(cylT(.18, .18, 1.2, 6, M.bark), bx + s * 2, .9, -43 + q)); });
+      }
+    }
+    for (let k = 0; k < pts.length - 1; k++) pathStrip(pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1]);
+    LV.trailPts.push(pts); trailhead(i);
+  });
+  [[-70, -43], [-28, -42], [28, -44], [70, -42]].forEach(([x, z]) => { lily(x, z); lily(x + 3, z + 1.5); });
+  rock(18, -43, 1.2, -.6); pinecone(18, .5, -43, true, 1);
+  // the den yard: Mama, Hoot and friends who come to visit
+  friend('mama', -7, 19, 0, .5, () => [['mama', mainObjective() + '. I believe in you!']], { r:3.6 });
+  stump(9, 14, .7, 1.2); friend('owl', 9, 14, 1.2, -.6, () => [['hoot', `Penny hid trail cameras round the valley too: ${Object.keys(SAVE.hub.cams).length} of ${LV.hubCams} knocked over so far.`], ['hoot', `And I've spotted golden pinecones in all sorts of high places: ${Object.keys(SAVE.hub.cones).length} of ${LV.hubCones} found.`]], { who:'hoot' });
+  if (ch >= 1) friend('bunny', -12, 13, 0, .9, [['clover', 'Mama makes the BEST berry tea. Have you tried it?']], { who:'clover' });
+  if (ch >= 2) { friend('otter', 12, 20, 0, -.8, [['ollie', 'We brought salmon for everyone!']], { who:'ollie' }); friend('beaver', 15, 17, 0, -1, [['bram', 'My dam is fixed and better than ever.']], { who:'bram' }); }
+  if (ch >= 8) friend('yuki', 4, 21, 0, Math.PI, [['yuki', 'Best. Party. Ever. Is there more berry cake?']], { who:'yuki' });
+  // the keepsake table: one spot for each place
+  finish(at(box(16, .3, 2.6, M.wood), -1, 1.2, 21)); [-1, 1].forEach(s => [-1, 1].forEach(t => finish(at(cylT(.2, .2, 1.1, 6, M.wood), -1 + s * 7.5, .55, 21 + t))));
+  addBox(-1, 21, 8, 1.3, 1.35, 0);
+  PLACES.forEach((p, i) => {
+    const x = -1 - 6.3 + i * 1.8;
+    if (SAVE.done[p.id]) { const it = makeItem(p.item); it.parent = LV.root; it.position.set(x, 1.85, 21); it.scaling.setAll(.55); markDyn(it); LV.shelf.push(it); }
+    else own(at(cylT(.5, .5, .05, 16, mat('#e9dcc0')), x, 1.38, 21));
+  });
+  // hills, lookouts and secret spots, each hiding a golden pinecone
+  mesa(-32, -18, 9, 1.5); mesa(-32.5, -17, 6, 3); mesa(-33, -16, 3.5, 4.5); pinecone(-33, 4.5, -16, true, 2);
+  shroom(-24, 34, 0, 1); floater(-24, 42, 2.4, 8.5); pinecone(-24, 8.5, 42, true, 3);
+  [[26, 6, 1.4], [28.5, 9, 2.6], [31.5, 11, 3.8], [34.5, 9.5, 5]].forEach(([x, z, t]) => pillar(x, z, 1.3, t)); slab(37, 7, 4, 4, 6.2, { cap:M.wood, side:M.wood, crisp:true, bottom:5.6 });
+  [[35.2, 5.2], [38.8, 5.2], [35.2, 8.8], [38.8, 8.8]].forEach(([x, z]) => finish(at(cylT(.3, .3, 6, 8, M.wood), x, 2.8, z))); pinecone(37, 6.2, 7, true, 4);
+  [[40, 36, 1.3], [43, 39, 2.5], [46, 42.5, 3.7], [44, 46.5, 4.9]].forEach(([x, z, t]) => pillar(x, z, 1.3, t)); pinecone(44, 4.9, 46.5, true, 5);
+  logBar(-46, 18, 16, 2.4, false, 1.2); stump(-43.5, 12, .9, 1.2); pinecone(-46, 2.4, 25, true, 6);
+  [[-22, -64], [-18, -60], [-26, -60], [-22, -56]].forEach(([x, z]) => bush(x, z, 1.5)); pinecone(-22, 0, -60, false, 7);
+  [[-14, 4], [-18, 6], [-16, 9], [-12, 8]].forEach(([x, z]) => rock(x, z, .7)); pinecone(-15, 0, 6.5, false, 8);
+  pillar(64, -24, 1.2, 1.4); pillar(66, -21, 1.2, 2.8); pillar(63, -18, 1.4, 4.2); pinecone(63, 4.2, -18, true, 9);
+  LV.hubCones = 10;
+  [[-32, -18, 11], [-24, 38, 8], [33, 9, 8], [43, 41, 7], [-46, 18, 10], [64, -21, 6], [37, -22, 14], [-22, -60, 5], [-15, 6.5, 5]].forEach(k => LV.keep.push(k));
+  // Penny's camp by the river, with her camper van (she's gone home after the finale)
+  if (ch < 8) {
+    tentMesh(30, -27, 3.2, 3.2, 2.5, '#7a4fc4', .3); camperVan(45, -20, -.4);
+    { const f = campfireMesh(37, -22, 0, 1); f.fl.setEnabled(true); addCyl(37, -22, .9, 1, -1); }
+    [[27, -12], [47, -11], [25, -33], [48, -32], [36, -8]].forEach(([x, z]) => bush(x, z, 1.5));
+    const pw = watcher({ x:31, z:-16, path:[[31, -16], [41, -15], [42, -27], [33, -29]], speed:1.6, pause:2.2, range:9, fov:.5, kind:'penny' });
+    LV.penny = pw;
+  }
+  // more of Penny's trail cameras dotted round the valley
+  [[-38, 9, Math.PI], [-26, -34, Math.PI / 2], [18, -30, -Math.PI / 2], [34, 30, Math.PI], [-38, 46, Math.PI / 2], [12, 62, -Math.PI / 2]].forEach(([x, z, f], i) => { if (!SAVE.hub.cams[i]) { const w = trailCam(x, z, 0, f); w.id = i; } });
+  LV.hubCams = 6;
+  // berries along the trails, and plenty of trees, rocks and flowers
+  LV.trailPts.forEach(pts => { for (let k = 1; k < pts.length; k++) { const [ax, az] = pts[k - 1], [bx, bz] = pts[k]; for (let u = .25; u < 1; u += .5) berry(lerp(ax, bx, u), .7, lerp(az, bz, u)); } });
+  // rolling grassy mounds between the trails
+  for (let tries = 0, n = 0; n < 14 && tries < 400; tries++) {
+    const x = (R() * 2 - 1) * 78, z = -84 + R() * 166, r = 6 + R() * 7;
+    if (Math.abs(z + 43) < r + 4 || Math.hypot(x, z - 20) < r + 18 || !keepClear(x, z, r + 1) || LV.paths.some(([x0, z0, x1, z1, w]) => { const vx = x1 - x0, vz = z1 - z0, L2 = vx * vx + vz * vz || 1, u = clamp(((x - x0) * vx + (z - z0) * vz) / L2, 0, 1); return Math.hypot(x - x0 - vx * u, z - z0 - vz * u) < r + 3; })) continue;
+    const top = .7 + R() * 1.1; mesa(x, z, r, top, { rough:.45, flare:1.35 }); if (R() < .5) mesa(x + (R() - .5) * r * .5, z + (R() - .5) * r * .5, r * .5, top + .9, { rough:.4, flare:1.3 });
+    LV.keep.push([x, z, r + 1]); n++;
+  }
+  // forests: thick clumps of trees with clearings in between
+  for (let tries = 0, n = 0; n < 430 && tries < 9000; tries++) {
+    const x = (R() * 2 - 1) * 90, z = -88 + R() * 178;
+    if (Math.abs(z + 43) < 5.5 || onPath(x, z) || !keepClear(x, z, 2.5) || Math.hypot(x, z - 26) < 16 || underCover(x, z, 0)) continue;
+    const edge = Math.abs(x) > 74 || z > 78 || z < -80, woods = fbm(x * .035, 2.5, z * .035);
+    if (!edge && woods < .05 && R() < .9) continue;
+    tree(x, z, woods > .3 ? 0 : R() < .55 ? 0 : 1, .8 + R() * .7); n++;
+  }
+  for (let i = 0; i < 16; i++) { const x = (R() * 2 - 1) * 80, z = -84 + R() * 165; if (Math.abs(z + 43) > 6 && !onPath(x, z) && keepClear(x, z, 2)) rock(x, z, .6 + R() * 1.1); }
+  flora(-90, 90, -90, 88, 0, 520);
+  if (ch >= 8) {   // party time!
+    ['#ff6fa3', '#ffd84a', '#5fc4ff', '#9b7bff', '#6bbf59', '#ff8a3d'].forEach((c, i) => {
+      const bx = -10 + i * 4, bz = 25 + (i % 2) * 1.5, b = own(at(sphere(1.1, 14), bx, 7 + (i % 3) * .6, bz)); b.scaling.y = 1.2; b.material = mat(c, { spec:.5 }); markDyn(b); LV.balloons.push(b);
+      own(at(cylT(.03, .03, 5, 4, M.dot), bx, 4.5 + (i % 3) * .6, bz));
+    });
+    finish(at(cylT(2.6, 2.6, .9, 24, mat('#ffb6d4')), 6, .45, 11)); finish(at(cylT(1.8, 1.8, .7, 24, mat('#fff4e0')), 6, 1.25, 11)); addCyl(6, 11, 1.3, 1.6, 0);
+    if (SAVE.party) { confetti.emitter = new V3(0, 10, 20); confetti.start(); }
+  }
+  LV.bound = 92;
+}
+
 const KEYS = {
   walk: () => isTouch ? 'Drag on the left side to walk' : 'WASD or the arrow keys walk',
   jump: () => isTouch ? 'tap Jump (hold it to jump higher)' : 'Space jumps (hold it to jump higher)',
 };
 const PLACES = [
   { id:'meadow', name:'Wildflower Meadow', where:'Squatch Valley', item:'flowers', itemName:'a bunch of wildflowers', theme:'day', node:[270, 500],
-    blurb:'Hop the stumps, bounce on mushrooms and ride the raft to Flower Hill.',
+    blurb:'Penny\'s cameras are all over Clover\'s meadow. Knock them over, find her lost carrots and climb Flower Hill.',
     chal:{ text:'Finish in under 2:00', ok:() => LV.time < 120, hud:() => `⏱ under 2:00` }, build:buildMeadow },
   { id:'salmon', name:'Salmon Falls', where:'Rushing Creek', item:'salmon', itemName:'the biggest salmon in the river', theme:'river', node:[450, 590],
-    blurb:'Cross the creek on lily pads and drifting logs, then catch 8 leaping salmon at the falls.',
+    blurb:'Help Ollie the otter and Bram the beaver: cross the creek, knock over the cameras and catch 8 leaping salmon.',
     chal:{ text:'Never fall in the water', ok:() => LV.falls === 0, hud:() => 'No splashes' }, build:buildSalmon },
-  { id:'camp', name:'Ranger Camp', where:'Pine Hollow Campground', item:'marshmallows', itemName:'a bag of marshmallows', theme:'night', node:[600, 455],
-    blurb:'Sneak through the campground at night. Hide in bushes and stay out of the flashlight beams!',
+  { id:'camp', name:'Ranger Camp', where:'Pine Hollow Campground', item:'photo', itemName:'Penny\'s blurry photo', theme:'night', node:[600, 455],
+    blurb:'Sneak through the campground at night to take back Penny\'s photo. Hide in bushes and stay out of the flashlight beams!',
     chal:{ text:'Never get spotted', ok:() => LV.caught === 0, hud:() => 'Never spotted' }, build:buildCamp },
   { id:'cave', name:'Glowcap Cave', where:'Under the Sawtooth hills', item:'crystal', itemName:'a glowing crystal nightlight', theme:'cave', node:[420, 330],
-    blurb:'A dark cave full of glowing mushrooms. Blinking blocks, hidden paths and crystals to light.',
-    chal:{ text:'Light all 6 crystals', ok:() => LV.crystals.every(c => c.lit), hud:() => `💎 ${LV.crystals.filter(c => c.lit).length} / 6` }, build:buildCave },
+    blurb:'Penny found the family hideaway! Light the crystals, clear out her cameras and reach the hidden grotto.',
+    chal:{ text:'Never get snapped by a camera', ok:() => LV.caught === 0, hud:() => 'Never snapped' }, build:buildCave },
   { id:'knievel', name:'Knievel Hill', where:'Snake River Canyon · Twin Falls', item:'medal', itemName:'a gold stunt medal', theme:'desert', node:[640, 250],
-    blurb:'Rocket-skateboard down the hill and jump the whole Snake River Canyon! Boost in the air.',
+    blurb:'Rocket-skateboard over the Snake River Canyon and topple Penny\'s GIANT camera on the far side!',
     chal:{ text:'Land in the bullseye', ok:() => LV.bull, hud:() => '🎯 Bullseye' }, build:buildKnievel },
-  { id:'perrine', name:'Perrine Bridge', where:'Snake River Canyon · Twin Falls', item:'agate', itemName:'a shiny Snake River agate', theme:'desert', node:[880, 360],
-    blurb:'BASE jump off the bridge! Open your parachute, fly through the rings and land on the sandbar.',
+  { id:'perrine', name:'Perrine Bridge', where:'Snake River Canyon · Twin Falls', item:'film', itemName:'Penny\'s lost roll of film', theme:'desert', node:[880, 360],
+    blurb:'Penny dropped her film off the bridge! BASE jump down, steer through the rings and land on the sandbar.',
     chal:{ text:'Fly through all 6 rings', ok:() => LV.rings.every(r => r.got), hud:() => `⭕ ${LV.rings.filter(r => r.got).length} / 6` }, build:buildPerrine },
   { id:'yeti', name:'Yeti Mountain', where:'The high country', item:'snowglobe', itemName:'a snow globe from the friendly yeti', theme:'snow', node:[1010, 200],
-    blurb:'Slide across the ice, dodge the grumpy yeti\'s snowballs, cross the windy ridge and ride the lift to the top.',
+    blurb:'Warn Yuki the yeti! Slide across the ice, dodge grumpy Grumbo\'s snowballs and ride the lift to the top.',
     chal:{ text:'Never get hit by a snowball', ok:() => LV.hits === 0, hud:() => 'No snowball hits' }, build:buildYetiMtn },
   { id:'frosty', name:'Frosty Peak', where:'The high country', item:'scarf', itemName:'a cozy knitted scarf', theme:'snow', node:[1150, 330],
-    blurb:'Snowboard race against the Yeti! Carve round the pines and launch off the jumps.',
+    blurb:'The grand finale: snowboard race with Yuki and lead Penny on a wild goose chase!',
     chal:{ text:'Beat the Yeti to the bottom', ok:() => LV.beatYeti, hud:() => '🏂 Beat the Yeti' }, build:buildFrosty },
 ];
-const HOME = { id:'home', name:'Mama\'s Den', where:'Home', theme:'day', node:[130, 615], blurb:'Home sweet home. Mama is waiting, and every present you find goes on the party table.', build:buildHome };
+const VALLEY = { id:'valley', name:'Squatch Valley', where:'Home', theme:'day', node:[130, 615], blurb:'Home: Mama\'s den, your friends, Penny\'s camp, and trails to everywhere.', build:buildValley };
+const HOME = VALLEY;
 
 /* ---------- 1. Wildflower Meadow: learn to jump, bounce and ride ---------- */
 function buildMeadow() {
@@ -1381,7 +1925,6 @@ function buildSalmon() {
     const ring = own(BABYLON.MeshBuilder.CreateTorus('rip', { diameter:1, thickness:.12, tessellation:20 }, scene)); ring.material = mat('#ffffff', { alpha:.7, emit:'#cfefff' }); markDyn(ring); ring.setEnabled(false);
     LV.fish.push({ x0:rx - Math.cos(a) * L, z0:rz - Math.sin(a) * L, x1:rx + Math.cos(a) * L, z1:rz + Math.sin(a) * L, peak:top + 1.5, m, ring, wait:1 + i * .7, u:0, air:false, pos:{ x:0, y:-9, z:0 } });
   });
-  LV.task = () => `🐟 ${LV.fishGot} / 8`;
   LV.tick = (t, dt) => {
     for (const f of LV.fish) {
       if (!f.air) { f.wait -= dt; if (f.wait <= 0) { f.air = true; f.u = 0; } continue; }
@@ -1741,6 +2284,7 @@ const KEY_MOVE = { KeyW:'f', ArrowUp:'f', KeyS:'b', ArrowDown:'b', KeyA:'l', Arr
 addEventListener('keydown', e => {
   initAudio();
   if (state === 'map') { mapKey(e); return; }
+  if (state === 'talk') { if (['Space', 'Enter', 'KeyJ', 'NumpadEnter'].includes(e.code)) { e.preventDefault(); if (!e.repeat) advanceTalk(); } return; }
   if (KEY_MOVE[e.code]) { keys[KEY_MOVE[e.code]] = true; e.preventDefault(); }
   if (e.code === 'Space' || e.code === 'KeyJ') { if (!input.jumpHeld) input.jumpPressed = true; input.jumpHeld = true; e.preventDefault(); }
   if (e.code === 'KeyQ') keys.cl = true;
@@ -1764,6 +2308,7 @@ if (matchMedia('(pointer: coarse)').matches) enableTouch();
 const drags = new Map();
 canvas.addEventListener('pointerdown', e => {
   initAudio();
+  if (state === 'talk') { advanceTalk(); return; }
   if (e.pointerType === 'touch') enableTouch();
   canvas.setPointerCapture(e.pointerId);
   if (e.pointerType === 'touch' && e.clientX < innerWidth * .45 && !input.stick) {
@@ -1791,7 +2336,7 @@ const endPtr = e => {
 canvas.addEventListener('pointerup', endPtr); canvas.addEventListener('pointercancel', endPtr);
 canvas.addEventListener('wheel', e => { camDistWant = clamp(camDistWant + e.deltaY * .01, 5, 16); e.preventDefault(); }, { passive:false });
 const jb = $('jumpBtn');
-jb.addEventListener('pointerdown', e => { e.preventDefault(); initAudio(); input.jumpPressed = true; input.jumpHeld = true; jb.classList.add('on'); });
+jb.addEventListener('pointerdown', e => { e.preventDefault(); initAudio(); if (state === 'talk') { advanceTalk(); return; } input.jumpPressed = true; input.jumpHeld = true; jb.classList.add('on'); });
 ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => jb.addEventListener(t, () => { input.jumpHeld = false; jb.classList.remove('on'); }));
 const tb = $('trickBtn');
 tb.addEventListener('pointerdown', e => { e.preventDefault(); initAudio(); input.trickPressed = true; input.trickHeld = true; tb.classList.add('on'); });
@@ -1966,7 +2511,7 @@ function step(dt, gp) {
   // falling off things
   if (LV.chuteY != null && P.y < LV.chuteY && (P.mode === 'fall' || (P.mode === 'rocket' && !P.grounded))) { openChute(); if (LV.place.id === 'knievel') toast('Missed the far side! Parachute!', 2); }
   if (P.y < LV.killY) { fallOut(); return; }
-  if (P.mode === 'walk' && !P.grounded && LV.place.id === 'perrine' && P.y < -1.5 && P.z > 1.5) { P.mode = 'fall'; setGear('walk'); toast(isTouch ? 'Tap Jump to open the parachute!' : 'Press Space to open the parachute!', 2.5); }
+  if (P.mode === 'walk' && !P.grounded && LV.place.id === 'perrine' && P.y < -1.5 && P.z > 1.5) { P.mode = 'fall'; setGear('walk'); questAdd('jump'); toast(isTouch ? 'Tap Jump to open the parachute!' : 'Press Space to open the parachute!', 2.5); }
   if (P.mode === 'chute' && P.grounded) { P.mode = 'walk'; setGear('walk'); }
   if (P.mode === 'rocket' && P.grounded) P.fuel = 3;
   if (P.mode === 'board' && LV.finishZ && P.z > LV.finishZ + 3) { P.mode = 'walk'; setGear('walk'); P.face = P.head; }
@@ -2006,6 +2551,7 @@ function landed(s) {
   P.vy = 0; P.grounded = true; P.onC = s; P.gvy = 0;
   if (P.mode === 'fall') { P.mode = 'walk'; setGear('walk'); }
   if (P.mode === 'rocket' && s.landing) {
+    questAdd('land');
     LV.bull = Math.hypot(P.x, P.z - 166) < 3.2;
     P.mode = 'walk'; setGear('walk'); P.vx *= .3; P.vz *= .3;
     sfx.present(); squatchy.cheer = 1.5;
@@ -2031,6 +2577,7 @@ function stepWorld(dt) {
   if (LV.tick) LV.tick(t, dt);
 }
 function moveWatcher(w, dt, t) {
+  if (w.dead) return;
   if (w.path) {
     if (w.wait > 0) { w.wait -= dt; w.face = w.baseFace + Math.sin((w.pause - w.wait) * 3.2) * .8; w.walk = 0; }
     else {
@@ -2046,7 +2593,7 @@ function moveWatcher(w, dt, t) {
   if (LV.grace <= 0 && d < w.range && P.y < w.gy + w.maxY && !(P.hidden && d > 1.6)) {
     const rel = angDiff(w.face, Math.atan2(dx, dz));
     if (Math.abs(rel) < w.fov) { const f = (rel + w.fov) / (2 * w.fov) * (w.N - 1), i = Math.floor(f), len = lerp(w.spokes[i], w.spokes[Math.min(w.N - 1, i + 1)], f - i); seen = d < len; }
-    else if (d < 1.3 && !P.hidden) seen = true;   // bumped right into them
+    else if (d < 1.3 && !P.hidden && w.kind !== 'cam') seen = true;   // bumped right into them
   }
   if (seen) { if (w.sus < .05) sfx.huh(); w.sus = Math.min(1, w.sus + dt * (1.1 + 2.2 * (1 - d / w.range))); if (w.sus >= 1) caught(w); }
   else w.sus = Math.max(0, w.sus - dt * .6);
@@ -2056,12 +2603,13 @@ function collect(dt) {
   for (const b of LV.berries) if (!b.got && Math.abs(b.x - P.x) < 1 && Math.abs(b.z - P.z) < 1 && Math.abs(b.y - cy) < 1.3 && Math.hypot(b.x - P.x, b.z - P.z) < .95) { b.got = true; b.t = 0; LV.berriesGot++; sfx.berry(); }
   for (const c of LV.cones) if (!c.got && Math.hypot(c.x - P.x, c.z - P.z) < 1.4 && Math.abs(c.y - cy) < 1.7) {
     c.got = true; c.t = 0; LV.conesGot++; if (c.beam) c.beam.setEnabled(false); squatchy.cheer = 1; sfx.cone();
-    toast(LV.conesGot === 3 ? 'All 3 golden pinecones!' : `Golden pinecone! ${LV.conesGot} of 3`);
+    if (LV.hub) { SAVE.hub.cones[c.id] = true; persist(); const k = Object.keys(SAVE.hub.cones).length; toast(k === LV.hubCones ? 'All 10 golden pinecones in the valley!' : `Golden pinecone! ${k} of ${LV.hubCones} in the valley`); }
+    else toast(LV.conesGot === 3 ? 'All 3 golden pinecones!' : `Golden pinecone! ${LV.conesGot} of 3`);
   }
   for (const r of LV.rings) if (!r.got && Math.hypot(r.x - P.x, r.z - P.z, r.y - cy) < 2.4) { r.got = true; sfx.ring(); r.t = 0; }
   for (const c of LV.crystals) if (!c.lit && Math.hypot(c.x - P.x, c.z - P.z) < 1.8 && Math.abs(c.y - P.y) < 2.5) {
     c.lit = true; c.parts.forEach(p => { p.material = c.litMat; }); sfx.light();
-    const n = LV.crystals.filter(k => k.lit).length; toast(n === LV.crystals.length ? 'All the crystals are glowing!' : `Crystal lit! ${n} of ${LV.crystals.length}`);
+    const n = LV.crystals.filter(k => k.lit).length; questAdd('crystal'); toast(n === LV.crystals.length ? 'All the crystals are glowing!' : `Crystal lit! ${n} of ${LV.crystals.length}`);
   }
   for (const c of LV.camps) if (!c.lit && Math.hypot(c.x - P.x, c.z - P.z) < 2.8 && Math.abs(c.top - P.y) < 3 && P.mode === 'walk') {
     c.lit = true; c.fire.fl.setEnabled(true); LV.cp = c.spot; sfx.check(); toast('Campsite! Squatchy comes back here if anything goes wrong.', 2.6);
@@ -2069,22 +2617,35 @@ function collect(dt) {
   for (const tp of LV.tips) if (!tp.shown && Math.hypot(tp.x - P.x, tp.z - P.z) < tp.r) { tp.shown = true; toast(typeof tp.msg === 'function' ? tp.msg() : tp.msg, 4.5); }
   for (const p of LV.pads) if (riding() && P.grounded && Math.abs(P.x - p.x) < 1.7 && Math.abs(P.z - p.z) < 1.9 && !p.used) { p.used = true; P.spd = Math.min(P.spd + 7, 38); P.boosted = 2.5; sfx.boost(); toast('Boost!', .8); }
   if (LV.fish) for (const f of LV.fish) if (f.air && Math.hypot(f.pos.x - P.x, f.pos.z - P.z, f.pos.y - cy) < 1.45) {
-    f.air = false; f.wait = 1.8 + R() * 2; LV.fishGot++; sfx.fish(); squatchy.cheer = .7;
+    f.air = false; f.wait = 1.8 + R() * 2; LV.fishGot++; questAdd('salmon'); sfx.fish(); squatchy.cheer = .7;
     if (LV.fishGot === LV.need) { const g = LV.goal; g.locked = false; g.item.setEnabled(true); g.beam.setEnabled(true); sfx.cone(); toast('8 salmon! Now grab the biggest one on the middle rock.', 3.5); }
     else if (LV.fishGot < LV.need) toast(`Caught a salmon! ${LV.fishGot} of ${LV.need}`, 1.5);
   }
   if (LV.place.id === 'frosty' && LV.finishT == null && P.z > LV.finishZ) {
-    LV.finishT = LV.time; LV.beatYeti = LV.racer.done == null; sfx.check();
+    LV.finishT = LV.time; LV.beatYeti = LV.racer.done == null; sfx.check(); questAdd('finish');
     toast(LV.beatYeti ? 'You beat the Yeti!' : 'Finished! The Yeti was faster this time.', 3);
   }
-  if (LV.mapSign && Math.hypot(P.x - LV.mapSign.x, P.z - LV.mapSign.z) < 1.8) { LV.mapSign = null; state = 'respawning'; fade(() => openMap()); return; }
-  if (LV.place.id === 'home') {
-    const d = Math.hypot(P.x + 4.5, P.z + 6);
-    if (d < 3.2 && !LV.talked) { LV.talked = true; const n = PLACES.filter(p => SAVE.done[p.id]).length; toast(n === PLACES.length ? 'Mama: "You found them ALL? Best birthday ever! Let\'s party!"' : n ? `Mama: "Oh, ${n} present${n > 1 ? 's' : ''} already! Where are you off to next?"` : 'Mama: "Off on an adventure? Be home before dark, little one!"', 4); mama.cheer = 2; }
-    if (d > 5) LV.talked = false;
+  // quest pickups, Penny's cameras, places to talk
+  for (const it of LV.items) if (!it.got && Math.hypot(it.x - P.x, it.z - P.z) < 1.3 && Math.abs(it.y - cy) < 1.8) {
+    it.got = true; it.t = 0; sfx.berry(); sfx.cone(); const n = questAdd(it.kind); squatchy.cheer = .6;
+    toast(it.kind === 'carrot' ? `A carrot! ${n} of ${questNeed('carrot')}` : 'Found it!', 1.8);
+  }
+  for (const w of LV.watchers) if (w.kind === 'cam' && !w.dead && Math.hypot(w.x - P.x, w.z - P.z) < 1.15 + .35 * w.scale && Math.abs(P.y - w.gy) < 2.5 && w.sus < .75) knockCam(w);
+  for (const sp of LV.talks) if (!sp.done && Math.hypot(sp.x - P.x, sp.z - P.z) < sp.r) { sp.done = true; say(sp.lines); return; }
+  stepFriends(dt); if (state !== 'play') return;
+  if (LV.hub) {
+    for (const th of LV.trailheads) if (Math.hypot(th.x - P.x, th.z - P.z) < 2.3) {
+      if (th.open) { SAVE.lastArea = th.i; persist(); state = 'respawning'; startPlace(PLACES[th.i]); return; }
+      if (!th.warned) { th.warned = true; sfx.locked(); toast(`Fallen log! This trail opens after ${PLACES[th.i - 1].name}.`, 2.6); }
+    } else th.warned = th.warned && Math.hypot(th.x - P.x, th.z - P.z) < 5;
+    const pw = LV.penny, ch = chapter();
+    if (pw && P.hidden && Math.hypot(pw.x - P.x, pw.z - P.z) < 9 && SAVE.over !== ch) { SAVE.over = ch; persist(); say(PENNY_OVERHEAR[Math.min(ch, 7)]); return; }
   }
   const g = LV.goal;
-  if (g && !g.locked && !LV.won && Math.hypot(g.x - P.x, g.z - P.z) < g.r && Math.abs(g.y - P.y) < 2.6 && P.mode === 'walk') winPlace();
+  if (g && !g.locked && !g.got && Math.hypot(g.x - P.x, g.z - P.z) < g.r && Math.abs(g.y - P.y) < 2.6 && P.mode === 'walk') {
+    g.got = true; g.item.setEnabled(false); g.beam.setEnabled(false); sfx.present(); squatchy.cheer = 1.4;
+    banner('Got it!', LV.place.itemName, 2); questAdd('goal');
+  }
 }
 
 /* ---------- uh-ohs: falls, stings, getting spotted ---------- */
@@ -2117,7 +2678,8 @@ function hurt(kind) {
 }
 function caught(w) {
   LV.caught++; sfx.spotted(); state = 'ouch'; LV.ouchT = 1.1; LV.catcher = w;
-  toast(w.kind === 'light' ? 'The searchlight spotted Squatchy! Back to the campsite.' : 'A ranger spotted Squatchy! Back to the campsite.', 2.6);
+  if (w.kind === 'cam' || w.kind === 'penny') { const fl = $('flash'); fl.classList.add('on'); setTimeout(() => fl.classList.remove('on'), 60); noise(.12, .15); }
+  toast(w.kind === 'light' ? 'The searchlight spotted Squatchy! Back to the campsite.' : w.kind === 'cam' ? 'SNAP! A trail camera got a blurry photo. Sneak up from behind!' : w.kind === 'penny' ? 'SNAP! Penny nearly got a photo! Back to the den!' : 'A ranger spotted Squatchy! Back to the campsite.', 2.8);
 }
 const splashes = [];
 function splashAt(x, z) {
@@ -2199,7 +2761,7 @@ function disposeLevel() {
   LV.root.dispose(false, false);
   LV.disposables.forEach(d => d.dispose());
   LV.yetis.forEach(y => y.root.setEnabled(false));
-  mama.root.setEnabled(false); mama.cheer = 0;
+  mama.root.setEnabled(false); mama.cheer = 0; if (TALK) { TALK = null; $('talk').classList.remove('on'); }
   confetti.stop(); confetti.reset(); snowfall.stop(); motes.stop(); motes.reset(); flies.stop(); flies.reset(); fireLight.setEnabled(false);
   splashes.forEach(s => { s.m.material.dispose(); s.m.dispose(); }); splashes.length = 0;
   COL = []; LV = null;
@@ -2225,12 +2787,13 @@ function loadPlace(p) {
   R = rng(hashStr(p.id));
   LV = { place:p, th, root:new BABYLON.TransformNode('level', scene), ...env, t:0, time:0,
     berries:[], cones:[], shrooms:[], camps:[], tips:[], movers:[], crumbles:[], sinks:[], blinks:[], reveals:[], crystals:[], hazards:[], winds:[], watchers:[], bushes:[],
-    keep:[], disposables:[], anims:[], grassAreas:[], flutter:[], pads:[], rings:[], flags:[], yetis:[], shelf:[], balloons:[], falls:0, caught:0, hits:0, stings:0, berriesGot:0, conesGot:0, cp:null, goal:null, won:false };
+    keep:[], disposables:[], anims:[], grassAreas:[], flutter:[], npcs:[], items:[], talks:[], trailheads:[], paths:[], rings2:[], quest:null, pads:[], rings:[], flags:[], yetis:[], shelf:[], balloons:[], falls:0, caught:0, hits:0, stings:0, berriesGot:0, conesGot:0, cp:null, goal:null, won:false };
   applyTheme(th, env);
   p.build();
+  const st = STORY[p.id]; if (st) { if (st.extra) st.extra(); questInit(st.tasks); }
   LV.blockers = COL.filter(c => c.block);
   growGrass();
-  if (!th.night && !th.snowfall && p.theme !== 'desert') spawnButterflies(p.id === 'home' ? 10 : 14);
+  if (!th.night && !th.snowfall && p.theme !== 'desert') spawnButterflies(LV.hub ? 18 : 14);
   if (th.night) flies.start(); else if (!th.snowfall) motes.start();
   water.material.emissiveFresnelParameters.leftColor = th.night ? hex(th.water).scale(1.4) : hex(th.sky[2]).scale(.75);
   LV.berryTotal = LV.berries.length;
@@ -2239,9 +2802,11 @@ function loadPlace(p) {
   LV.root.getChildMeshes(false).forEach(m => { if (!isDyn(m)) m.freezeWorldMatrix(); });
   if (!LV.cp) LV.cp = { x:0, y:0, z:0, face:0 };
   placeAt(LV.cp, LV.cp.mode);
+  if (LV.hub) LV.cp = LV.home;
   pitch = .36;
   input.jumpPressed = false;
-  $('hudCones').parentElement.classList.toggle('hide', p.id === 'home');
+  $('hudCones').parentElement.classList.toggle('hide', !!LV.hub);
+  $('hudTime').classList.toggle('hide', !!LV.hub);
   $('hudChal').classList.toggle('hide', !p.chal); $('hudTask').classList.toggle('hide', !LV.task);
   $('meter').classList.toggle('on', p.id === 'knievel');
   $('hudTrick').classList.toggle('hide', !(p.id === 'knievel' || p.id === 'frosty'));
@@ -2258,8 +2823,10 @@ engine.runRenderLoop(() => {
   if (state === 'loading') { scene.render(); return; }
   if (state === 'map' || !LV) { if (state === 'map') animMap(dt); return; }
   const gp = readGamepad();
-  if (gp && gp.start && !input.gpStart) { if (state === 'title') openMap(); else togglePause(); }
+  if (gp && gp.start && !input.gpStart) { if (state === 'title') startPlace(VALLEY); else togglePause(); }
   input.gpStart = gp && gp.start;
+  if (state === 'talk') { if (input.jumpPressed) { input.jumpPressed = false; advanceTalk(); } stepTalk(dt); }
+  document.body.classList.toggle('talking', state === 'talk');
   if (state !== 'paused') { acc += dt; while (acc >= STEP) { step(STEP, gp); acc -= STEP; } }
   document.body.classList.toggle('ride', riding());
   if (state === 'ouch') { LV.ouchT -= dt; if (LV.ouchT <= 0) respawnFade(toCheckpoint); }
@@ -2334,27 +2901,38 @@ function render(dt) {
   if (LV.winds.length) { const gust = LV.winds.some(w => w.on); snowfall.direction1.x = gust ? 6 : -.6; snowfall.direction2.x = gust ? 9 : .6; }
   if (LV.th.snowfall) snowfall.emitter.set(P.x, P.y + 16, P.z + 8);
   LV.watchers.forEach(w => {
+    if (w.camModel) {
+      const cm = w.camModel;
+      if (w.dead) { w.tipT = Math.min(1, (w.tipT || 0) + dt * 2.5); cm.tip.rotation.x = Math.sin(w.tipT * Math.PI / 2) * 1.5; cm.led.setEnabled(false); return; }
+      cm.root.rotation.y = w.base; cm.head.rotation.y = w.face - w.base; cm.led.setEnabled(Math.sin(t * 6 + w.x) > 0 || w.sus > .05);
+    }
+    if (w.dead) return;
     computeSpokes(w);
     if (w.model) {
       w.model.root.position.set(w.x, w.gy, w.z); w.model.root.rotation.y = w.face;
       w.ph += dt * 8 * w.walk; w.model.legs.forEach((l, i) => { l.rotation.x = Math.sin(w.ph) * .55 * w.walk * (i ? 1 : -1); });
-      w.model.arms[0].rotation.x = Math.sin(w.ph) * .4 * w.walk;
+      if (w.kind === 'ranger') w.model.arms[0].rotation.x = Math.sin(w.ph) * .4 * w.walk;
+      if (w.model.flash) w.model.flash.material = w.sus > .3 && Math.sin(t * 30) > 0 ? CM.flash : CM.camBody;
     }
     if (w.lamp) w.lamp.rotation.y = w.face;
     const show = w.sus > .05;
     w.mark.setEnabled(show);
-    if (show) { w.mark.material = w.sus > .6 ? MARK.x : MARK.q; w.mark.position.set(w.x, w.gy + (w.kind === 'light' ? 9 : 3.7), w.z); w.mark.scaling.setAll(1 + (w.sus > .6 ? Math.sin(t * 20) * .1 : 0)); }
+    if (show) { w.mark.material = w.sus > .6 ? MARK.x : MARK.q; w.mark.position.set(w.x, w.gy + (w.kind === 'light' ? 9 : w.kind === 'cam' ? 2.6 * w.scale : 3.7), w.z); w.mark.scaling.setAll(1 + (w.sus > .6 ? Math.sin(t * 20) * .1 : 0)); }
   });
   LV.yetis.forEach(y => { if (y === LV.grump || y === LV.pal) { poseSquatch(y, dt, t + 1, 0, false, 0); } });
   if (LV.grump) { const near = LV.hazards.some(h => h.kind === 'ball' && h.u < .4); if (near) LV.grump.cheer = .3; }
   if (LV.pal) { const d = Math.hypot(P.x - LV.pal.root.position.x, P.z - LV.pal.root.position.z); if (d < 10) LV.pal.cheer = .3; LV.pal.root.rotation.y += angDiff(LV.pal.root.rotation.y, Math.atan2(P.x - LV.pal.root.position.x, P.z - LV.pal.root.position.z)) * Math.min(1, dt * 2); }
-  if (LV.place.id === 'home') {
-    poseSquatch(mama, dt, t + 1.7, 0, false, 0);
-    mama.root.rotation.y += angDiff(mama.root.rotation.y, Math.atan2(P.x - mama.root.position.x, P.z - mama.root.position.z) * .6 + .1) * Math.min(1, dt * 2);
-    if (LV.allDone) mama.cheer = .5;
-    LV.balloons.forEach((b, i) => { b.position.y = 5 + (i % 3) * .6 + Math.sin(t * 1.5 + i) * .3; });
+  renderFriends(t, dt);
+  if (LV.hub) {
+    if (SAVE.party) mama.cheer = .5;
+    LV.balloons.forEach((b, i) => { b.position.y = 7 + (i % 3) * .6 + Math.sin(t * 1.5 + i) * .3; });
     LV.shelf.forEach((s, i) => { s.rotation.y = t * .8 + i; });
+    LV.rings2.forEach((r, i) => { r.scaling.setAll(1 + Math.sin(t * 2 + i) * .08); r.position.y = .1 + Math.sin(t * 2 + i) * .05; });
   }
+  LV.items.forEach(it => {
+    if (!it.got) { it.n.rotation.y = t * 1.8 + it.ph; it.n.position.y = it.y + Math.sin(t * 2.6 + it.ph) * .15; return; }
+    if (it.t > .5) { it.n.setEnabled(false); return; } it.t += dt; it.n.position.y += dt * 4; it.n.scaling.setAll(Math.max(.01, 1 - it.t * 2));
+  });
   stepLife(t, dt);
   if (LV.render) LV.render(t, dt);
   // the present
@@ -2367,11 +2945,25 @@ function render(dt) {
   cloudRoot.rotation.y = t * .004;
   water.position.y = LV.waterY + Math.sin(t * .8) * .04;
 }
+let lastQuest = '';
+function renderQuest() {
+  LV.questDirty = false;
+  let title, rows;
+  if (LV.hub) {
+    title = 'Keep the Secret';
+    rows = [{ text:mainObjective(), done:false }, { text:`Penny's valley cameras: ${Object.keys(SAVE.hub.cams).length} / ${LV.hubCams}`, done:Object.keys(SAVE.hub.cams).length >= LV.hubCams, side:true }, { text:`Golden pinecones: ${Object.keys(SAVE.hub.cones).length} / ${LV.hubCones}`, done:Object.keys(SAVE.hub.cones).length >= LV.hubCones, side:true }];
+  } else if (LV.quest) { title = LV.place.name; rows = LV.quest.map(t => ({ text:t.text + (t.need > 1 ? ` (${t.n}/${t.need})` : ''), done:t.done })); }
+  else { $('quest').style.display = 'none'; return; }
+  const key = title + JSON.stringify(rows); if (key === lastQuest) return; lastQuest = key;
+  $('quest').style.display = ''; $('questT').textContent = title;
+  $('questL').innerHTML = rows.map(r => `<li class="${r.done ? 'done' : ''} ${r.side ? 'side' : ''}">${r.text}</li>`).join('');
+}
 function hud(dt) {
   if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) $('toast').classList.remove('on'); }
   if (bannerTimer > 0) { bannerTimer -= dt; if (bannerTimer <= 0) $('banner').classList.remove('on'); }
   const p = LV.place, chal = p.chal;
   const ok = chal ? chal.ok() : true;
+  if (LV.questDirty || LV.hub) renderQuest();
   const h = `${LV.conesGot}|${LV.berriesGot}|${Math.floor(LV.time)}|${LV.task ? LV.task() : ''}|${chal ? chal.hud() + ok : ''}|${P.hidden}|${P.fuel}|${LV.trickScore || 0}`;
   if (h === lastHud) return;
   lastHud = h;
@@ -2386,25 +2978,28 @@ function hud(dt) {
 /* =========================================================
    SAVING, WINNING, MENUS
    ========================================================= */
-let SAVE = { stars:{}, best:{}, done:{} };
+let SAVE = { stars:{}, best:{}, done:{}, seen:{}, hub:{ cams:{}, cones:{} } };
 try { SAVE = Object.assign(SAVE, JSON.parse(localStorage.getItem('squatchyAdventures')) || {}); } catch (e) {}
+SAVE.seen = SAVE.seen || {}; SAVE.hub = SAVE.hub || { cams:{}, cones:{} }; SAVE.hub.cams = SAVE.hub.cams || {}; SAVE.hub.cones = SAVE.hub.cones || {};
 const persist = () => { try { localStorage.setItem('squatchyAdventures', JSON.stringify(SAVE)); } catch (e) {} };
 const starsOf = id => SAVE.stars[id] || [false, false, false];
 const unlocked = i => i === 0 || !!SAVE.done[PLACES[i - 1].id] || TEST_MODE;
 const TEST_MODE = new URLSearchParams(location.search).has('test');
-function winPlace() {
-  LV.won = true; state = 'win'; P.vx = P.vz = 0; sfx.present();
+function completeArea() {
+  if (LV.won) return;
   const p = LV.place, got = [true, LV.conesGot === 3, p.chal.ok()], old = starsOf(p.id), first = !SAVE.done[p.id];
+  LV.won = true; P.vx = P.vz = 0;
   SAVE.stars[p.id] = old.map((s, i) => s || got[i]); SAVE.done[p.id] = true;
   const nb = !SAVE.best[p.id] || LV.time < SAVE.best[p.id]; if (nb) SAVE.best[p.id] = +LV.time.toFixed(2);
   persist();
-  banner('Present found!', p.itemName, 2.2);
-  setTimeout(() => showResults(got, nb, first), 2300);
+  const finish = () => { state = 'win'; sfx.present(); banner('Secret kept!', p.name, 2.2); setTimeout(() => showResults(got, nb, first), 2300); };
+  if (state === 'play' && STORY[p.id]) say(STORY[p.id].outro, finish); else finish();
 }
+const winPlace = completeArea;
 function showResults(got, nb, first) {
   const p = LV.place, i = PLACES.indexOf(p), next = PLACES[i + 1];
-  $('winT').textContent = 'Present found!';
-  $('winSub').textContent = `Squatchy got ${p.itemName} for Mama.`;
+  $('winT').textContent = 'Secret kept!';
+  $('winSub').textContent = `${p.name}: Squatchy brought home ${p.itemName}.`;
   $('winStars').innerHTML = got.map(g => `<span class="${g ? 'on' : ''}">★</span>`).join('');
   $('winGoals').innerHTML = goalLines(p, got).join('<br>');
   $('winTime').innerHTML = `Time ${fmt(LV.time)}${nb ? ' &nbsp;★ New best!' : ' · Best ' + fmt(SAVE.best[p.id])} &nbsp;·&nbsp; Berries ${LV.berriesGot} of ${LV.berryTotal}`;
@@ -2412,14 +3007,12 @@ function showResults(got, nb, first) {
   const btns = $('winBtns'); btns.innerHTML = '';
   const add = (label, cls, fn) => { const b = document.createElement('button'); b.className = 'big ' + cls; b.textContent = label; b.onclick = () => { sfx.click(); $('win').classList.remove('on'); fn(); }; btns.appendChild(b); };
   const allDone = PLACES.every(q => SAVE.done[q.id]);
-  if (allDone && first) add('Go home for the party! 🎂', '', () => startPlace(HOME));
-  else if (next) add(`Next: ${next.name} ›`, '', () => startPlace(next));
+  add(allDone && first ? 'Home for the party! 🎂' : 'Back to Squatch Valley ›', '', () => startPlace(VALLEY));
   add('Play again', 'alt', () => startPlace(p));
-  add('Back to the map', 'home', () => openMap(next ? PLACES.indexOf(next) + 1 : 0));
   $('win').classList.add('on');
 }
 function goalLines(p, got) {
-  return [`Find ${p.itemName}`, 'Find all 3 golden pinecones', p.chal.text].map((txt, i) => `<span class="${got[i] ? 'ok' : 'no'}">${got[i] ? '★' : '☆'} ${txt}</span>`);
+  return [(STORY[p.id] && STORY[p.id].goalText) || `Find ${p.itemName}`, 'Find all 3 golden pinecones', p.chal.text].map((txt, i) => `<span class="${got[i] ? 'ok' : 'no'}">${got[i] ? '★' : '☆'} ${txt}</span>`);
 }
 function startPlace(p) {
   ['win', 'pause', 'title'].forEach(id => $(id).classList.remove('on'));
@@ -2428,14 +3021,31 @@ function startPlace(p) {
     loadPlace(p);
     state = 'play'; document.body.classList.add('playing'); canvas.focus();
     banner(p.name, p.where);
+    setTimeout(() => { if (LV && LV.place === p && state === 'play') storyOnArrive(p); }, 1300);
   });
+}
+function storyOnArrive(p) {
+  if (p === VALLEY) {
+    const ch = chapter();
+    const intro = !SAVE.intro ? VALLEY_INTRO : [];
+    if (intro.length) { SAVE.intro = true; SAVE.beat = SAVE.beat || 0; persist(); }
+    if ((SAVE.beat || 0) < ch && VALLEY_BEATS[ch]) {
+      SAVE.beat = ch; persist();
+      say(intro.concat(VALLEY_BEATS[ch]), () => { if (ch >= PLACES.length && !SAVE.party) { SAVE.party = true; persist(); confetti.emitter = new V3(0, 10, 20); confetti.start(); sfx.present(); banner('Our secret is safe!', 'Party at Mama\'s Den!', 3); } });
+    } else if (intro.length) say(intro);
+    return;
+  }
+  const st = STORY[p.id];
+  if (st && st.intro && !SAVE.seen[p.id]) { SAVE.seen[p.id] = true; persist(); say(st.intro); }
+  else if (st) toast(st.goalText + '!', 2.6);
 }
 function togglePause() {
   if (state === 'play') {
     state = 'paused'; const p = LV.place;
     $('pauseSub').textContent = p.name;
-    $('pauseGoals').innerHTML = p.chal ? goalLines(p, [false, LV.conesGot === 3, p.chal.ok()]).slice(1).join('<br>') : 'Walk to the MAP signpost to go adventuring.';
+    $('pauseGoals').innerHTML = p.chal ? goalLines(p, [false, LV.conesGot === 3, p.chal.ok()]).slice(1).join('<br>') : mainObjective();
     $('restartBtn').style.display = p.chal ? '' : 'none';
+    $('toMapBtn').style.display = LV.hub ? 'none' : '';
     $('pause').classList.add('on');
   } else if (state === 'paused') { state = 'play'; $('pause').classList.remove('on'); }
 }
@@ -2447,12 +3057,15 @@ function setKeyText() {
 }
 setKeyText();
 $('pauseBtn').onclick = () => { initAudio(); togglePause(); };
+$('talk').addEventListener('pointerdown', e => { e.preventDefault(); initAudio(); advanceTalk(); });
 $('camBtn').onclick = () => { initAudio(); cycleCam(); };
 $('resumeBtn').onclick = togglePause;
 $('restartBtn').onclick = () => { sfx.click(); startPlace(LV.place); };
-$('toMapBtn').onclick = () => { sfx.click(); $('pause').classList.remove('on'); openMap(); };
-$('titleGo').onclick = () => { initAudio(); sfx.click(); openMap(); };
-$('mapBack').onclick = () => { location.href = 'https://markwarddesign.github.io/'; };
+$('toMapBtn').onclick = () => { sfx.click(); $('pause').classList.remove('on'); startPlace(VALLEY); };
+$('travelBtn').onclick = () => { sfx.click(); $('pause').classList.remove('on'); openMap(); };
+$('titleClub').onclick = () => { location.href = 'https://markwarddesign.github.io/'; };
+$('titleGo').onclick = () => { initAudio(); sfx.click(); startPlace(VALLEY); };
+$('mapBack').onclick = () => { sfx.click(); startPlace(VALLEY); };
 $('mapMute').onclick = () => { initAudio(); toggleMute(); };
 $('mapMute').textContent = muted ? '✕' : '♪';
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') togglePause(); });
@@ -2528,7 +3141,7 @@ function paintMapBg() {
   // vignette
   const g = c.createRadialGradient(MW / 2, MH / 2, MH * .45, MW / 2, MH / 2, MW * .7); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(110,70,30,.35)'); c.fillStyle = g; c.fillRect(0, 0, MW, MH);
 }
-const ICONS = { home:'🏠', meadow:'🌼', salmon:'🐟', camp:'🏕️', cave:'💎', knievel:'🛹', perrine:'🪂', yeti:'⛄', frosty:'🏂' };
+const ICONS = { valley:'🏡', home:'🏠', meadow:'🌼', salmon:'🐟', camp:'🏕️', cave:'💎', knievel:'🛹', perrine:'🪂', yeti:'⛄', frosty:'🏂' };
 const nodeOpen = i => i === 0 || unlocked(i - 1);
 function drawMap() {
   const dpr = Math.min(devicePixelRatio || 1, 2), W = innerWidth, H = innerHeight;
@@ -2544,7 +3157,7 @@ function drawMap() {
   c.fillStyle = '#fffaf0'; c.font = '700 34px Fredoka, sans-serif'; c.fillText('Squatchy\'s Adventures', 640, 62);
   const presents = PLACES.filter(p => SAVE.done[p.id]).length, stars = PLACES.reduce((a, p) => a + starsOf(p.id).filter(Boolean).length, 0);
   c.fillStyle = 'rgba(255,250,240,.92)'; rrect(c, 1040, 22, 220, 44, 22); c.fill();
-  c.fillStyle = '#3b2a1e'; c.font = '700 20px Fredoka, sans-serif'; c.fillText(`🎁 ${presents}/8   ★ ${stars}/24`, 1150, 52);
+  c.fillStyle = '#3b2a1e'; c.font = '700 20px Fredoka, sans-serif'; c.fillText(`🤫 ${presents}/8   ★ ${stars}/24`, 1150, 52);
   c.restore();
   // places
   NODES.forEach((n, i) => {
@@ -2588,7 +3201,7 @@ function fillCard() {
   const n = NODES[sel], open = nodeOpen(sel), i = sel - 1;
   $('pcWhere').textContent = n.where; $('pcName').textContent = n.name; $('pcBlurb').textContent = open ? n.blurb : `Locked. Finish ${PLACES[i - 1].name} first.`;
   if (i >= 0) { const st = starsOf(n.id); $('pcGoals').innerHTML = goalLines(n, st).map(s => `${s}`).join('') + (SAVE.best[n.id] ? `<span class="no">Best time ${fmt(SAVE.best[n.id])}</span>` : ''); }
-  else { const k = PLACES.filter(p => SAVE.done[p.id]).length; $('pcGoals').innerHTML = `<span class="${k === 8 ? 'ok' : 'no'}">🎁 Presents for Mama: ${k} of 8${k === 8 ? ' · Party time!' : ''}</span>`; }
+  else { const k = chapter(); $('pcGoals').innerHTML = `<span class="${k === 8 ? 'ok' : 'no'}">🤫 Places kept secret: ${k} of 8</span><span class="no">${mainObjective()}</span>`; }
   $('pcGo').disabled = !open; $('pcGo').textContent = i < 0 ? 'Go home' : SAVE.done[n.id] ? 'Play again' : 'Go!';
 }
 function openMap(selectIdx) {
@@ -2618,7 +3231,7 @@ paintMapBg();
 scene.executeWhenReady(() => {
   $('loading').style.display = 'none';
   state = 'title'; $('title').classList.add('on');
-  if (Object.keys(SAVE.done).length) openMap();
+  if (SAVE.intro) $('titleGo').textContent = 'Continue the adventure';
 });
 </script>
 </body>
