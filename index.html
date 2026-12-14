@@ -40,6 +40,10 @@
   .card h2 { margin:0 0 10px; font-size:20px; color:#2f7a3a; font-weight:600; }
   .card p { margin:8px 0; font-size:18px; line-height:1.35; }
   .card .keys { color:#7a6656; font-size:15px; margin-top:14px; }
+  .prof { display:flex; align-items:center; gap:12px; margin:14px auto 0; padding:8px 10px; max-width:440px; background:rgba(122,102,86,.1); border-radius:14px; text-align:left; }
+  .prof canvas, .prof .ic { width:48px; height:48px; border-radius:50%; background:#fff; flex:none; display:grid; place-items:center; font-size:24px; }
+  .prof div { flex:1; line-height:1.2; } .prof b { display:block; color:#4a3628; } .prof span { color:#7a6656; font-size:13px; }
+  .prof button { font:inherit; font-size:14px; border:0; border-radius:10px; padding:8px 12px; background:#4f8a3c; color:#fff; cursor:pointer; flex:none; }
   .btns { display:flex; flex-direction:column; gap:10px; margin-top:16px; align-items:center; }
   .big { border:none; border-radius:30px; padding:12px 34px; min-width:240px; font:700 22px Fredoka, sans-serif; color:#fff; background:#3f9a4a; box-shadow:0 5px 0 #2f7a3a; cursor:pointer; }
   .big.alt { background:#e9a23b; box-shadow:0 5px 0 #c4831f; font-size:19px; }
@@ -156,6 +160,7 @@
   <p>A photographer called <b>Penny Flash</b> has come to Squatch Valley with a bag full of trail cameras. If she gets one clear photo, folks will come looking for squatches forever!</p>
   <p>Explore the valley, help your woodland friends, and knock Penny's cameras over <b>from behind</b>. From the salmon falls to the Snake River Canyon and the yetis' mountain, <b>keep the squatch secret safe</b>.</p>
   <p class="keys" id="titleKeys"></p>
+  <div class="prof" id="titleProf"></div>
   <div class="btns"><button class="big" id="titleGo">Start the adventure</button><button class="big home" id="titleClub">‹ Game Clubhouse</button></div>
 </div></div>
 
@@ -2983,10 +2988,64 @@ function hud(dt) {
 /* =========================================================
    SAVING, WINNING, MENUS
    ========================================================= */
-let SAVE = { stars:{}, best:{}, done:{}, seen:{}, hub:{ cams:{}, cones:{} } };
-try { SAVE = Object.assign(SAVE, JSON.parse(localStorage.getItem('squatchyAdventures')) || {}); } catch (e) {}
-SAVE.seen = SAVE.seen || {}; SAVE.hub = SAVE.hub || { cams:{}, cones:{} }; SAVE.hub.cams = SAVE.hub.cams || {}; SAVE.hub.cones = SAVE.hub.cones || {}; SAVE.hub.berries = SAVE.hub.berries || {};
-const persist = () => { try { localStorage.setItem('squatchyAdventures', JSON.stringify(SAVE)); } catch (e) {} };
+// ----- Game Clubhouse profiles: each profile has its own save, synced to the cloud (plays fine as a guest / offline) -----
+const SAVE_KEY = 'squatchyAdventures', CLUB_GAME = 'squatchys-adventures';
+const CLUB_API = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'http://localhost:8787' : 'https://clubhouse-api.mark-8a5.workers.dev';
+const club = () => window.Clubhouse && window.Clubhouse.profile ? window.Clubhouse : null;
+// before the SDK arrives, use the Clubhouse session cached on this device so saves land in the right profile from the start
+const cachedProfileId = () => { try { const p = localStorage.getItem('clubhouse.token') && JSON.parse(localStorage.getItem('clubhouse.profile')); return p && p.id; } catch (e) { return null; } };
+const saveKey = () => { const id = window.Clubhouse ? club() && club().profile.id : cachedProfileId(); return id ? SAVE_KEY + '.' + id : SAVE_KEY; };
+let SAVE;
+function loadSave() {
+  SAVE = { stars:{}, best:{}, done:{}, seen:{}, hub:{ cams:{}, cones:{} } };
+  try { SAVE = Object.assign(SAVE, JSON.parse(localStorage.getItem(saveKey())) || {}); } catch (e) {}
+  SAVE.seen = SAVE.seen || {}; SAVE.hub = SAVE.hub || { cams:{}, cones:{} }; SAVE.hub.cams = SAVE.hub.cams || {}; SAVE.hub.cones = SAVE.hub.cones || {}; SAVE.hub.berries = SAVE.hub.berries || {};
+}
+let cloudAt = 0, cloudBusy = false, cloudDirty = false, cloudNote = '';
+const saveSummary = () => `${PLACES.filter(p => SAVE.done[p.id]).length} of ${PLACES.length} places · ${Object.values(SAVE.stars).reduce((n, a) => n + a.filter(Boolean).length, 0)} stars`;
+function cloudPush(force) {
+  const C = club(); if (!C || cloudBusy || !cloudDirty || (!force && Date.now() - cloudAt < 20000)) return;
+  cloudBusy = true; cloudAt = Date.now(); cloudDirty = false;
+  C.save(CLUB_GAME, SAVE, saveSummary()).then(() => { cloudNote = ''; }, () => { cloudNote = 'offline'; cloudDirty = true; }).finally(() => { cloudBusy = false; renderProf(); });
+}
+const persist = () => { SAVE.savedAt = Date.now(); try { localStorage.setItem(saveKey(), JSON.stringify(SAVE)); } catch (e) {} cloudDirty = true; cloudPush(); };
+setInterval(() => cloudPush(), 5000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) cloudPush(true); });
+// bring the profile's cloud save onto this device when it's newer; a guest adventure on this device moves into a brand-new profile
+async function cloudPull() {
+  const C = club(); if (!C) return;
+  let cloud = null; try { cloud = await C.load(CLUB_GAME); cloudNote = ''; } catch (e) { cloudNote = 'offline'; return; }
+  const key = saveKey(); let local = null; try { local = JSON.parse(localStorage.getItem(key)); } catch (e) {}
+  if (cloud && cloud.data && (!local || (cloud.data.savedAt || 0) > (local.savedAt || 0))) localStorage.setItem(key, JSON.stringify(cloud.data));
+  else if (!cloud && !local && localStorage.getItem(SAVE_KEY)) { localStorage.setItem(key, localStorage.getItem(SAVE_KEY)); cloudDirty = true; toast('Your adventure on this device now belongs to your profile', 2.6); }
+  else if (local && (!cloud || (local.savedAt || 0) > (cloud.data.savedAt || 0))) cloudDirty = true;
+}
+function renderProf() {
+  const el = $('titleProf'); if (!el) return; const C = club();
+  if (C) {
+    el.innerHTML = `<canvas width="96" height="96"></canvas><div><b></b><span>${cloudNote === 'offline' ? 'Offline · saving on this device' : 'Your adventure saves to your profile'}</span></div><button>Switch</button>`;
+    el.querySelector('b').textContent = C.profile.name; C.drawPortrait(el.querySelector('canvas'), C.profile.avatar);
+  } else el.innerHTML = `<div class="ic">👤</div><div><b>Playing as a guest</b><span>Sign in to keep your adventure on any device.</span></div><button>${window.Clubhouse ? 'Sign in' : cloudNote === 'offline' ? 'Offline' : 'Connecting…'}</button>`;
+  el.querySelector('button').onclick = openProfile;
+}
+function refreshTitle() { $('titleGo').textContent = SAVE.intro ? 'Continue the adventure' : 'Start the adventure'; renderProf(); }
+function openProfile() {
+  if (!window.Clubhouse) { toast('Profiles need an internet connection', 2); return; }
+  initAudio(); sfx.click(); cloudPush(true);
+  const before = club() && club().profile.id;
+  Clubhouse.open({ title:"Your Clubhouse profile", onClose: async () => {
+    const now = club() ? club().profile.id : null;
+    if (now !== before) { await cloudPull(); loadSave(); }
+    refreshTitle();
+  } });
+}
+function loadClubhouse() {
+  const sc = document.createElement('script'); sc.src = CLUB_API + '/sdk.js'; sc.async = true;
+  sc.onload = async () => { await Clubhouse.ready(); await cloudPull(); if (state === 'title' || state === 'loading') { loadSave(); refreshTitle(); } else { persist(); renderProf(); } cloudPush(true); };
+  sc.onerror = () => { cloudNote = 'offline'; renderProf(); };
+  document.head.appendChild(sc);
+}
+loadSave();
 const starsOf = id => SAVE.stars[id] || [false, false, false];
 const unlocked = i => i === 0 || !!SAVE.done[PLACES[i - 1].id] || TEST_MODE;
 const TEST_MODE = new URLSearchParams(location.search).has('test');
@@ -3239,8 +3298,9 @@ paintMapBg();
 scene.executeWhenReady(() => {
   $('loading').style.display = 'none';
   state = 'title'; $('title').classList.add('on');
-  if (SAVE.intro) $('titleGo').textContent = 'Continue the adventure';
+  refreshTitle();
 });
+loadClubhouse();
 </script>
 </body>
 </html>

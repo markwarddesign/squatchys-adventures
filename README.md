@@ -51,3 +51,7 @@ Chain tricks in one jump for a combo bonus. Land in the middle of a flip and it'
 One static `index.html`, no build step. 3D with [Babylon.js](https://www.babylonjs.com/) from a CDN, the Fredoka font, and a tiny WebAudio synth for sound effects. Places are built in code from a small kit (organic ground chunks, ramps, movers, campsites, rangers, trail cameras, friends...) in the `PLACES` list; the story, quests and dialogue live in `STORY`, `VALLEY_INTRO` and `VALLEY_BEATS`. Add `?test` to the URL to unlock every place.
 
 Run locally with any static server, e.g. `python3 -m http.server`.
+
+## Profiles
+
+Sign in with a Game Clubhouse profile on the title screen and your adventure saves to that profile (game id `squatchys-adventures`), so it follows you to any device. Guests save on the device; a guest adventure moves into a brand-new profile the first time you sign in.
