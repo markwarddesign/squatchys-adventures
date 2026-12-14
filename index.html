@@ -991,7 +991,12 @@ function stepLife(t, dt) {
 /* ----- collectibles ----- */
 const berrySrc = sphere(.36, 8);
 berrySrc.material = mat('#8a5fd6', { emit:'#2c1660', spec:.6 }); berrySrc.isPickable = false; berrySrc.position.y = -300;
-function berry(x, y, z) { const b = berrySrc.createInstance('b'); b.parent = LV.root; b.position.set(x, y, z); b.isPickable = false; markDyn(b); LV.berries.push({ m:b, x, y, z, got:false, ph:LV.berries.length * .37 }); }
+function berry(x, y, z) {
+  const b = berrySrc.createInstance('b'); b.parent = LV.root; b.position.set(x, y, z); b.isPickable = false; markDyn(b);
+  const id = LV.berries.length, eaten = !!(LV.hub && SAVE.hub.berries[id]);
+  if (eaten) { b.setEnabled(false); LV.berriesGot++; }
+  LV.berries.push({ m:b, x, y, z, id, got:eaten, t:eaten ? 1 : 0, ph:id * .37 });
+}
 function berries(pts, step = 1.8, y = .7) {
   for (let i = 0; i < pts.length - 1; i++) {
     const [ax, az, ay = 0] = pts[i], [bx, bz, by = 0] = pts[i + 1], L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / step));
@@ -1734,7 +1739,7 @@ function buildValley() {
   { const door = own(BABYLON.MeshBuilder.CreateDisc('door', { radius:2.2, arc:.5, tessellation:24, sideOrientation:BABYLON.Mesh.DOUBLESIDE }, scene)); at(door, 0, .02, 32 - 7.95); door.rotation.x = -.26; door.scaling.x = 1.15; door.material = M.dark; }
   mesa(-9.5, 28, 1.4, 1.4); mesa(-11.5, 32, 1.4, 2.8);
   pinecone(0, 4.2, 32, true, 0);
-  LV.cp = SAVE.lastArea != null && TRAILS[SAVE.lastArea] ? (() => { const T = TRAILS[SAVE.lastArea], L = Math.hypot(T.x, T.z), ix = T.x - T.x / L * 6, iz = T.z - T.z / L * 6; return { x:ix, y:0, z:iz, face:Math.atan2(-T.x, -T.z) }; })() : { x:0, y:0, z:12, face:0 };
+  LV.cp = !ARRIVE_DEN && SAVE.lastArea != null && TRAILS[SAVE.lastArea] ? (() => { const T = TRAILS[SAVE.lastArea], L = Math.hypot(T.x, T.z), ix = T.x - T.x / L * 6, iz = T.z - T.z / L * 6; return { x:ix, y:0, z:iz, face:Math.atan2(-T.x, -T.z) }; })() : { x:0, y:0, z:12, face:0 };
   LV.home = { x:0, y:0, z:14, face:Math.PI };
   // the plaza and the trails
   { const pl = own(at(cylT(18, 18, .06, 40, pathMat, 4), 0, .03, 6)); pl.receiveShadows = true; LV.keep.push([0, 6, 12]); LV.paths.push([0, 6, 0, 6.01, 18]); }
@@ -2600,7 +2605,7 @@ function moveWatcher(w, dt, t) {
 }
 function collect(dt) {
   const cy = P.y + 1;
-  for (const b of LV.berries) if (!b.got && Math.abs(b.x - P.x) < 1 && Math.abs(b.z - P.z) < 1 && Math.abs(b.y - cy) < 1.3 && Math.hypot(b.x - P.x, b.z - P.z) < .95) { b.got = true; b.t = 0; LV.berriesGot++; sfx.berry(); }
+  for (const b of LV.berries) if (!b.got && Math.abs(b.x - P.x) < 1 && Math.abs(b.z - P.z) < 1 && Math.abs(b.y - cy) < 1.3 && Math.hypot(b.x - P.x, b.z - P.z) < .95) { b.got = true; b.t = 0; LV.berriesGot++; sfx.berry(); if (LV.hub) { SAVE.hub.berries[b.id] = true; persist(); } }
   for (const c of LV.cones) if (!c.got && Math.hypot(c.x - P.x, c.z - P.z) < 1.4 && Math.abs(c.y - cy) < 1.7) {
     c.got = true; c.t = 0; LV.conesGot++; if (c.beam) c.beam.setEnabled(false); squatchy.cheer = 1; sfx.cone();
     if (LV.hub) { SAVE.hub.cones[c.id] = true; persist(); const k = Object.keys(SAVE.hub.cones).length; toast(k === LV.hubCones ? 'All 10 golden pinecones in the valley!' : `Golden pinecone! ${k} of ${LV.hubCones} in the valley`); }
@@ -2980,7 +2985,7 @@ function hud(dt) {
    ========================================================= */
 let SAVE = { stars:{}, best:{}, done:{}, seen:{}, hub:{ cams:{}, cones:{} } };
 try { SAVE = Object.assign(SAVE, JSON.parse(localStorage.getItem('squatchyAdventures')) || {}); } catch (e) {}
-SAVE.seen = SAVE.seen || {}; SAVE.hub = SAVE.hub || { cams:{}, cones:{} }; SAVE.hub.cams = SAVE.hub.cams || {}; SAVE.hub.cones = SAVE.hub.cones || {};
+SAVE.seen = SAVE.seen || {}; SAVE.hub = SAVE.hub || { cams:{}, cones:{} }; SAVE.hub.cams = SAVE.hub.cams || {}; SAVE.hub.cones = SAVE.hub.cones || {}; SAVE.hub.berries = SAVE.hub.berries || {};
 const persist = () => { try { localStorage.setItem('squatchyAdventures', JSON.stringify(SAVE)); } catch (e) {} };
 const starsOf = id => SAVE.stars[id] || [false, false, false];
 const unlocked = i => i === 0 || !!SAVE.done[PLACES[i - 1].id] || TEST_MODE;
@@ -3014,7 +3019,10 @@ function showResults(got, nb, first) {
 function goalLines(p, got) {
   return [(STORY[p.id] && STORY[p.id].goalText) || `Find ${p.itemName}`, 'Find all 3 golden pinecones', p.chal.text].map((txt, i) => `<span class="${got[i] ? 'ok' : 'no'}">${got[i] ? '★' : '☆'} ${txt}</span>`);
 }
-function startPlace(p) {
+var ARRIVE_DEN = false;
+function startPlace(p, opts = {}) {
+  ARRIVE_DEN = !!opts.den;
+  const pi = PLACES.indexOf(p); if (pi >= 0) { SAVE.lastArea = pi; persist(); }
   ['win', 'pause', 'title'].forEach(id => $(id).classList.remove('on'));
   $('mapScreen').classList.remove('on');
   fade(() => {
@@ -3211,7 +3219,7 @@ function openMap(selectIdx) {
   const from = sel; sel = selectIdx; tokenS = from * 24; fillCard();
   $('mapScreen').classList.add('on'); drawMap();
 }
-function goSelected() { const n = NODES[sel]; if (!nodeOpen(sel)) { shake = .4; sfx.locked(); return; } initAudio(); sfx.click(); startPlace(n); }
+function goSelected() { const n = NODES[sel]; if (!nodeOpen(sel)) { shake = .4; sfx.locked(); return; } initAudio(); sfx.click(); startPlace(n, { den:n === HOME }); }
 $('pcGo').onclick = goSelected;
 mapC.addEventListener('pointerdown', e => {
   initAudio(); if (e.pointerType === 'touch') enableTouch();
