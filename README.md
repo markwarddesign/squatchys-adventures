@@ -20,8 +20,8 @@ The illustrated map is now fast travel (pause → Map).
 | 2 | **Salmon Falls** | Ollie the otter and Bram the beaver | Knock over 3 cameras (one is on top of the waterfall), catch 8 leaping salmon, catch the giant one |
 | 3 | **Ranger Camp** | Professor Hoot | Sneak past rangers at night and take back Penny's blurry photo from the ranger cabin |
 | 4 | **Glowcap Cave** | Mama | Light 6 crystals, clear out the cameras, reach the family's hidden grotto |
-| 5 | **Knievel Hill** (Twin Falls) | Hoot | Rocket-skateboard over the Snake River Canyon and topple Penny's GIANT camera |
-| 6 | **Perrine Bridge** (Twin Falls) | Hoot | BASE jump off the bridge and grab Penny's lost roll of film from the sandbar |
+| 5 | **Knievel Hill** (Twin Falls) | Hoot | Find 3 rocket fuel cans, launch off Evel Knievel's real 1974 dirt ramp, dodge Penny's drones and the crosswind, and topple her GIANT camera |
+| 6 | **Perrine Bridge** (Twin Falls) | Hoot | Walk out on the steel truss arch bridge (486 ft above the river), BASE jump and grab Penny's lost roll of film from the sandbar |
 | 7 | **Yeti Mountain** | Yuki the yeti (and grumpy Grumbo) | Dodge Grumbo's snowballs, cross the windy ridge, ride the lift up to warn Yuki |
 | 8 | **Frosty Peak** | Yuki | The finale: snowboard race down the mountain and leave Penny with a photo of a snowman in a scarf |
 

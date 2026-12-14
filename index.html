@@ -31,6 +31,7 @@
   #meter.on { display:flex; }
   #meter i { width:22px; height:22px; border-radius:50%; background:#ff7a2f; box-shadow:inset 0 -3px 0 rgba(0,0,0,.2); display:inline-block; }
   #meter i.off { background:#ccc; }
+  #meter i.none { display:none; }
   #fade { position:fixed; inset:0; background:#000; opacity:0; pointer-events:none; transition:opacity .3s; z-index:6; }
   #fade.on { opacity:1; }
   .overlay { position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(20,35,25,.45); padding:20px; z-index:8; }
@@ -1294,15 +1295,15 @@ function tower(x, z, h) {
   return lamp;
 }
 // an animated sheet of falling water
-function waterfall(x, z, w, top, bottom) {
+function waterfall(x, z, w, top, bottom, rot = 0) {
   const t = new BABYLON.DynamicTexture('falls', { width:64, height:128 }, scene, false), c = t.getContext();
   c.fillStyle = '#3f9ec4'; c.fillRect(0, 0, 64, 128); const r = rng(5);
   for (let i = 0; i < 90; i++) { c.fillStyle = ['#ffffff', '#bfe8f6', '#6ec0de', '#2f86ac'][Math.floor(r() * 4)]; c.globalAlpha = .35 + r() * .5; c.fillRect(r() * 64, r() * 128, 1 + r() * 3, 14 + r() * 40); } c.globalAlpha = 1;
   t.update(); t.wrapU = t.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE; t.uScale = w / 4; t.vScale = (top - bottom) / 6;
   const m = new BABYLON.StandardMaterial('fallsM', scene); m.diffuseTexture = t; m.emissiveColor = hex('#2c6a86'); m.alpha = .86; m.backFaceCulling = false; m.specularColor = C3.Black();
-  const pl = own(BABYLON.MeshBuilder.CreatePlane('falls', { width:w, height:top - bottom }, scene)); at(pl, x, (top + bottom) / 2, z); pl.material = m; markDyn(pl);
+  const pl = own(BABYLON.MeshBuilder.CreatePlane('falls', { width:w, height:top - bottom }, scene)); at(pl, x, (top + bottom) / 2, z); pl.rotation.y = rot; pl.material = m; markDyn(pl);
   LV.disposables.push(m, t); LV.anims.push(dt => { t.vOffset += dt * 1.2; });
-  for (let i = 0; i < 9; i++) { const f = own(sphere(1.4 + R(), 8)); at(f, x + (i / 8 - .5) * w, bottom + .1, z - .4); f.scaling.y = .4; f.material = mat('#ffffff', { alpha:.8, emit:'#c8e8f2' }); }
+  for (let i = 0; i < 9; i++) { const f = own(sphere(1.4 + R(), 8)), o = (i / 8 - .5) * w; at(f, x + Math.cos(rot) * o - Math.sin(rot) * .4, bottom + .1, z - Math.sin(rot) * o - Math.cos(rot) * .4); f.scaling.y = .4; f.material = mat('#ffffff', { alpha:.8, emit:'#c8e8f2' }); }
 }
 // friendly (or grumpy) yetis: white-furred squatches, built just like Squatchy
 const YETIS = [];
@@ -1437,7 +1438,13 @@ function pickup(kind, x, y, z) {
     const c = prt(cylT(.26, 0, .8, 10, CM.carrot), n, 0, 0, 0, CM.carrot); c.rotation.z = .4;
     [-.1, 0, .1].forEach((dx, i) => { const l = prt(sphere(.16, 6), n, dx * 1.6 - .15, .45, 0, CM.carrotTop, .5, 1.6, .5); l.rotation.z = .4 + (i - 1) * .4; });
   }
-  LV.items.push({ kind, n, x, y:y + .9, z, got:false, ph:R() * 6 });
+  if (kind === 'fuel') {
+    const red = mat('#e03a3a', { spec:.4 }), dk = mat('#333333');
+    prt(box(.9, 1.1, .5), n, 0, 0, 0, red); prt(box(.92, .18, .52), n, 0, .1, 0, mat('#ffe066', { emit:'#806000' }));
+    prt(cylT(.18, .2, .3, 8), n, .25, .68, 0, dk); prt(box(.5, .12, .12), n, -.15, .66, 0, dk);
+    n.scaling.setAll(1.3);
+  }
+  LV.items.push({ kind, n, x, y:y + .9, z, got:false, ph:R() * 6, r:kind === 'fuel' ? 2.3 : 1.3 });
 }
 
 /* ----- quests: each place has a short list of jobs ----- */
@@ -1600,17 +1607,17 @@ const STORY = {
   },
   knievel:{
     goalText:'Jump the canyon and topple Penny\'s giant camera',
-    intro:[['hoot', 'Big trouble! Penny set up a GIANT camera on the far side of the Snake River Canyon, pointing at our valley.'], ['squatchy', 'Then I\'ll jump the canyon on this rocket skateboard and knock it over!'], ['hoot', 'Hit the orange boost pads, and press Jump in the air for rocket boosts. Then sneak up behind that camera!']],
-    tasks:[{ id:'land', text:'Jump the Snake River Canyon' }, { id:'bigcam', text:'Knock over the giant camera from behind' }, { id:'goal', text:'Grab the gold stunt medal' }],
-    outro:[['squatchy', 'TIMBER! One giant camera, flat on its face.'], ['hoot', 'Hoo-hoo! What a jump! Twin Falls will be talking about that one.']],
-    extra() { friend('owl', -4, -6.5, 12, .4, null, { who:'hoot', ghost:true }); trailCam(10, 186, 0, Math.PI, { scale:2.4, task:'bigcam', fov:.36 }); },
+    intro:[['hoot', 'Big trouble! Penny set up a GIANT camera across the Snake River Canyon, pointing right at our valley.'], ['squatchy', 'Then I\'ll jump the canyon, right here where Evel Knievel tried it in 1974!'], ['hoot', 'Evel\'s rocket didn\'t make it across, so be smarter. Find 3 rocket fuel cans first: each can gives you one boost in the air.'], ['hoot', 'And watch out! Penny\'s camera drones patrol the canyon, and the wind here gusts sideways.']],
+    tasks:[{ id:'fuel', text:'Find rocket fuel cans', need:3 }, { id:'land', text:'Jump the Snake River Canyon' }, { id:'bigcam', text:'Knock over the giant camera from behind' }, { id:'goal', text:'Grab the gold stunt medal' }],
+    outro:[['squatchy', 'TIMBER! One giant camera, flat on its face.'], ['hoot', 'Hoo-hoo! You made it further than Evel! Twin Falls will be talking about that one.']],
+    extra() { trailCam(9, 194, 0, Math.PI, { scale:2.4, task:'bigcam', fov:.36 }); },
   },
   perrine:{
     goalText:'Find Penny\'s lost roll of film',
-    intro:[['hoot', 'Penny dropped a roll of film off the Perrine Bridge. It might have a blurry squatch on it!'], ['hoot', 'It landed on the sandbar, way down by the river. The quickest way down is... a BASE jump!'], ['squatchy', 'Good thing I packed my parachute!']],
+    intro:[['hoot', 'Penny dropped a roll of film off the Perrine Bridge. It might have a blurry squatch on it!'], ['hoot', 'It landed on a sandbar, way down in the Snake River. The bridge is 486 feet high, and BASE jumpers come from all over the world to jump off it.'], ['squatchy', 'Good thing I packed my parachute!']],
     tasks:[{ id:'jump', text:'BASE jump off the bridge' }, { id:'goal', text:'Grab Penny\'s film on the sandbar' }],
     outro:[['squatchy', 'Got the film! Nobody\'s developing THIS.'], ['hoot', 'Hoo! You flew like an owl. Almost.']],
-    extra() { friend('owl', -24, -4, 0, Math.PI / 2, null, { who:'hoot', ghost:true }); },
+    extra() { friend('owl', -20, -53, 0, Math.PI, null, { who:'hoot', ghost:true }); },
   },
   yeti:{
     goalText:'Reach Yuki the yeti at the summit',
@@ -1852,10 +1859,10 @@ const PLACES = [
     blurb:'Penny found the family hideaway! Light the crystals, clear out her cameras and reach the hidden grotto.',
     chal:{ text:'Never get snapped by a camera', ok:() => LV.caught === 0, hud:() => 'Never snapped' }, build:buildCave },
   { id:'knievel', name:'Knievel Hill', where:'Snake River Canyon · Twin Falls', item:'medal', itemName:'a gold stunt medal', theme:'desert', node:[640, 250],
-    blurb:'Rocket-skateboard over the Snake River Canyon and topple Penny\'s GIANT camera on the far side!',
+    blurb:'Find rocket fuel, then launch off Evel Knievel\'s real 1974 ramp! Dodge Penny\'s drones, fight the wind and land across the Snake River Canyon.',
     chal:{ text:'Land in the bullseye', ok:() => LV.bull, hud:() => '🎯 Bullseye' }, build:buildKnievel },
   { id:'perrine', name:'Perrine Bridge', where:'Snake River Canyon · Twin Falls', item:'film', itemName:'Penny\'s lost roll of film', theme:'desert', node:[880, 360],
-    blurb:'Penny dropped her film off the bridge! BASE jump down, steer through the rings and land on the sandbar.',
+    blurb:'Penny dropped her film off the Perrine Bridge, 486 feet above the Snake River! BASE jump down, steer through the rings and land on the sandbar.',
     chal:{ text:'Fly through all 6 rings', ok:() => LV.rings.every(r => r.got), hud:() => `⭕ ${LV.rings.filter(r => r.got).length} / 6` }, build:buildPerrine },
   { id:'yeti', name:'Yeti Mountain', where:'The high country', item:'snowglobe', itemName:'a snow globe from the friendly yeti', theme:'snow', node:[1010, 200],
     blurb:'Warn Yuki the yeti! Slide across the ice, dodge grumpy Grumbo\'s snowballs and ride the lift to the top.',
@@ -2038,70 +2045,309 @@ function buildCave() {
   for (let i = 0; i < 70; i++) { const s = own(at(cylT(.8 + R() * 1.4, 0, 2 + R() * 4, 6, M.cave), (R() - .5) * 26, 13 + R() * 3, -6 + R() * 140)); s.position.y -= s.getBoundingInfo().boundingBox.extendSize.y; }
 }
 
-/* ---------- 5. Knievel Hill: rocket skateboard over the Snake River Canyon ---------- */
+/* ---------- the Snake River Canyon at Twin Falls: sage rims, columnar basalt cliffs, talus, green banks ---------- */
+// the canyon runs along x. zS / zN are the rim edges; the river runs down the middle.
+function snakeCanyon(o) {
+  const x0 = o.x0 ?? -340, x1 = o.x1 ?? 340, xc = (x0 + x1) / 2, PW = x1 - x0;
+  const { zS, zN, bankY } = o, rim = o.rim ?? 0, cliffH = o.cliffH ?? 14, riverW = o.riverW ?? 32, bankW = o.bankW ?? 8;
+  const mid = (zS + zN) / 2, rS = mid - riverW / 2, rN = mid + riverW / 2, tS = rS - bankW, tN = rN + bankW, cY = rim - cliffH;
+  const back = o.back ?? 120;
+  if (!o.noSouth) slab(xc, zS - back / 2, PW, back, rim, { bottom:cY - 1 });
+  if (!o.noNorth) slab(xc, zN + back / 2, PW, back, rim, { bottom:cY - 1, c:o.cN });
+  // the talus: a concave slope of rubble from the foot of the cliffs down to the bank
+  const prof = u => bankY + (cY - bankY) * Math.pow(1 - clamp(u, 0, 1), 1.5);
+  const US = [-.05, 0, .07, .16, .27, .4, .55, .72, .88, 1, 1.12];
+  [[zS, tS], [zN, tN]].forEach(([zc, zt], side) => {
+    const pos = [], idx = [], uv = [], col = [], xs = [];
+    for (let x = x0; x <= x1 + .01; x += 4) xs.push(x);
+    xs.forEach(x => US.forEach(u => {
+      const z = lerp(zc, zt, u) + fbm(x * .07, u * 3, side * 9) * 1.6 * Math.sin(Math.PI * clamp(u, 0, 1));
+      const bump = fbm(x * .18, u * 5 + side * 4, 2.3), y = prof(u) + bump * 1.8 * Math.sin(Math.PI * clamp(u, 0, 1)) - (u < 0 ? 1.5 : 0) - (u > 1 ? .8 : 0);
+      pos.push(x, y, z); uv.push(x / 7, (y + z) / 7);
+      const rub = fbm(x * .11, 7.7 + side, u * 4), green = clamp((u - .7) * 2.5, 0, 1) * (.5 + rub * .5);
+      const b = .62 + rub * .2 + (u < .2 ? -.08 : 0);
+      col.push(b * (1 - green * .3), b * (.96 + green * .02), b * (.9 - green * .2), 1);
+    }));
+    const n = US.length;
+    for (let i = 0; i < xs.length - 1; i++) for (let k = 0; k < n - 1; k++) { const a = i * n + k; idx.push(a, a + 1, a + n, a + 1, a + n + 1, a + n); }
+    finish(meshFrom(pos, idx, uv, col, M.sand, () => [0, 1, 0]), { cast:false });
+    // colliders that follow the slope in three straight pieces
+    [[0, .25], [.25, .55], [.55, 1]].forEach(([ua, ub]) => {
+      const za = lerp(zc, zt, ua), zb = lerp(zc, zt, ub), ya = prof(ua), yb = prof(ub), lo = Math.min(za, zb), hi = Math.max(za, zb);
+      addBox(xc, (za + zb) / 2, PW / 2, (hi - lo) / 2, Math.max(ya, yb), bankY - 12, { ramp:{ z0:za, y0:ya, k:(yb - ya) / (zb - za), lo:Math.min(ya, yb), hi:Math.max(ya, yb) }, canyon:true });
+    });
+    // boulders and sagebrush scattered down the slope
+    const bsrc = rockSrc();
+    for (let x = x0; x <= x1; x += 2.2) {
+      if (R() < .75) { const u = Math.pow(R(), 1.4) * .95, s = .5 + R() * 1.4 * (u > .5 ? 1.3 : .8); bsrc.thinInstanceAdd(BABYLON.Matrix.Compose(new V3(s, s * (.7 + R() * .4), s), BABYLON.Quaternion.FromEulerAngles(R(), R() * 6, R()), new V3(x + R() * 2, prof(u) - s * .2, lerp(zc, zt, u)))); }
+      if (Math.abs(x - (o.focus || 0)) < 160 && R() < .5) { const u = .1 + R() * .85, t = FLORA_SRC.sage.createInstance('f'); t.parent = LV.root; t.position.set(x + R() * 2, prof(u) + .15, lerp(zc, zt, u)); t.scaling.setAll(.8 + R() * .9); t.isPickable = false; }
+    }
+    bsrc.thinInstanceRefreshBoundingInfo();
+    // the green river bank
+    slab(xc, side ? (tN - 1 + rN) / 2 : (tS + 1 + rS) / 2, PW, bankW + 1, bankY, { cap:M.grass, side:M.dirt, bottom:bankY - 7, c:{ canyon:true, bank:true }, rough:.6 });
+    for (let k = 0; k < 26; k++) { const x = (o.focus || 0) + (R() - .5) * 280, z = side ? lerp(rN + 1.5, tN, R()) : lerp(rS - 1.5, tS, R()); if (keepClear(x, z, 2)) tree(x, z, 1, .9 + R() * .7, bankY, false); }
+  });
+  // columnar basalt: two tiers of six-sided columns with a rubbly band between, like the real canyon walls
+  const cs = own(cylT(1, 1, 1, 6, M.basalt)); cs.convertToFlatShadedMesh(); cs.receiveShadows = true;
+  const mats = [], cols = [];
+  const col = (x, y0, y1, z, d, lean, b, tint) => {
+    const h = y1 - y0; if (h < .3) return;
+    mats.push(BABYLON.Matrix.Compose(new V3(d, h, d), BABYLON.Quaternion.FromEulerAngles(lean, R() * 1.05, 0), new V3(x, y0 + h / 2, z)));
+    cols.push(b * tint[0], b * tint[1], b * tint[2], 1);
+  };
+  const TINTS = [[1, 1, 1], [1, 1, 1], [1.18, .98, .82], [1.25, 1.02, .78], [.95, 1.04, .9], [1.1, 1.08, .8]];
+  [[zS, 1], [zN, -1]].forEach(([z, dir]) => {
+    for (let x = x0; x <= x1; x += .8 + R() * .55) {
+      const band = rim - cliffH * (.48 + fbm(x * .03, z * .1, 4) * .25), d = .8 + R() * .6, out = fbm(x * .08, 2, z) * 1.2;
+      const b = 1 + R() * .75, tint = TINTS[Math.floor(R() * TINTS.length)];
+      // upper tier: tall columns up to a ragged rim
+      const top = rim - .2 - (R() < .15 ? 1 + R() * 3.5 : R() * .8);
+      col(x, band + .5, top, z + dir * (d * .25 + Math.max(0, out) * .6 + R() * .25), d, (R() - .5) * .06, b, tint);
+      // lower tier: columns standing a little further out, some broken off
+      const lt = band - .6 - (R() < .2 ? R() * 4 : 0);
+      col(x + R() * .3, cY - .8, lt, z + dir * (d * .45 + .5 + Math.max(0, -out) * .8 + R() * .3), d * (.9 + R() * .3), (R() - .5) * .05, b * .92, tint);
+      // the odd fallen stub at the foot of the cliff
+      if (R() < .06) col(x, cY - .9, cY + .6 + R() * 1.5, z + dir * (2.2 + R() * 1.5), d * .9, (R() - .5) * .5, b * .85, tint);
+    }
+  });
+  const buf = new Float32Array(mats.length * 16); mats.forEach((m, i) => m.copyToArray(buf, i * 16));
+  cs.thinInstanceSetBuffer('matrix', buf, 16); cs.thinInstanceSetBuffer('color', new Float32Array(cols), 4); cs.thinInstanceRefreshBoundingInfo();
+  return { rS, rN, tS, tN, cY, mid, prof, zS, zN };
+}
+function rockSrc() {
+  const r = BABYLON.MeshBuilder.CreateIcoSphere('boulder', { radius:1, subdivisions:1 }, scene);
+  lumpy(r, .25, 1.3, R() * 9); r.convertToFlatShadedMesh(); shadeY(r, -.8, .8, .6, 1.08);
+  r.material = M.basalt; own(r); r.receiveShadows = true; shadows.addShadowCaster(r); return r;
+}
+// a steel strut between two points (for trusses)
+function strut(parts, a, b, t, m) {
+  const d = b.subtract(a), L = d.length(), s = box(t, t, L, m);
+  s.position = a.add(b).scale(.5); s.lookAt(b); s.computeWorldMatrix(true); parts.push(s); return s;
+}
+function signBoard(x, y, z, w, h, rot, lines, bg = '#2f6a8a', fg = '#ffffff') {
+  const t = new BABYLON.DynamicTexture('signT', { width:512, height:Math.round(512 * h / w) }, scene, false), c = t.getContext(), H = t.getSize().height;
+  c.fillStyle = bg; c.fillRect(0, 0, 512, H); c.strokeStyle = fg; c.lineWidth = 8; c.strokeRect(10, 10, 492, H - 20);
+  c.fillStyle = fg; c.textAlign = 'center';
+  lines.forEach(([txt, size], i) => { c.font = `700 ${size}px Fredoka, sans-serif`; c.fillText(txt, 256, H / (lines.length + 1) * (i + 1) + size * .35); });
+  t.update();
+  const sm = new BABYLON.StandardMaterial('signM', scene); sm.diffuseTexture = t; sm.emissiveColor = hex('#3a3a3a'); sm.specularColor = C3.Black(); LV.disposables.push(sm, t);
+  [0, Math.PI].forEach(f => { const p = own(BABYLON.MeshBuilder.CreatePlane('sign', { width:w, height:h }, scene)), a = rot + f; at(p, x - Math.sin(a) * .08, y, z - Math.cos(a) * .08); p.rotation.y = a; p.material = sm; });
+  const bk = finish(at(box(w + .2, h + .2, .12, mat('#5a4030')), x, y, z)); bk.rotation.y = rot;
+  [-1, 1].forEach(s => finish(at(cylT(.16, .16, y, 6, M.wood), x + Math.cos(rot) * s * w * .42, y / 2 - .3, z - Math.sin(rot) * s * w * .42)));
+}
+function windsock(x, z, top, dir) {
+  finish(at(cylT(.14, .16, 5, 6, mat('#cfcfcf')), x, top + 2.5, z));
+  const n = new BABYLON.TransformNode('sock', scene); n.parent = LV.root; n.position.set(x, top + 4.8, z); markDyn(n);
+  for (let i = 0; i < 4; i++) { const c = cylT(.7 - i * .1, .6 - i * .1, .7, 10, mat(i % 2 ? '#ffffff' : '#ff6a2a')); c.parent = n; c.rotation.z = Math.PI / 2; at(c, dir * (.4 + i * .7), 0, 0); c.isPickable = false; }
+  LV.anims.push(dt => { const on = LV.winds.some(w => w.on); n.rotation.z = lerp(n.rotation.z, on ? 0 : -dir * .9, dt * 3); n.rotation.y = Math.sin(LV.t * 7) * (on ? .12 : .03); });
+}
+
+/* ---------- 5. Knievel Hill: Evel's 1974 jump site on the south rim ---------- */
+const TAN = mat('#c9ab84', { tex:TX.sand }); TAN.bumpTexture = M.sand.bumpTexture; TAN.backFaceCulling = false;
+// an earthen berm: a ramp with sloping dirt sides
+function berm(z0, z1, h, w, side) {
+  const pos = [], idx = [], uv = [], N = 12;
+  for (let i = 0; i <= N; i++) {
+    const u = i / N, z = lerp(z0, z1, u), y = h * u, sp = w / 2 + y * side + 1;
+    [[-sp, -.5], [-w / 2, y], [w / 2, y], [sp, -.5]].forEach(([x, yy]) => { pos.push(x, yy, z); uv.push(x / 5, z / 5); });
+  }
+  for (let i = 0; i < N; i++) for (let k = 0; k < 3; k++) { const a = i * 4 + k; idx.push(a, a + 4, a + 1, a + 1, a + 4, a + 5); }
+  const e = N * 4; [[e, e + 1, e + 2], [e, e + 2, e + 3]].forEach(t => idx.push(...t));
+  return finish(meshFrom(pos, idx, uv, null, TAN, (i, p) => [0, 1, 0]));
+}
 function boostPad(x, z, top, tilt = 0) {
   const m = own(at(box(3, .08, 3.4, mat('#ff7a2f', { emit:'#c04000' })), x, top + .07, z)); m.rotation.x = tilt; markDyn(m);
   [0, 1].forEach(k => [-1, 1].forEach(s => { const a = box(.3, .1, 1.2, mat('#ffe066', { emit:'#c09000' })); a.parent = m; at(a, s * .4, .05, -.4 + k * 1); a.rotation.y = -s * .7; a.isPickable = false; }));
   LV.pads.push({ x, z, top, m });
 }
+// Penny's camera drones patrol the canyon
+function drone(fn) {
+  const n = new BABYLON.TransformNode('drone', scene); n.parent = LV.root; markDyn(n);
+  const body = sphere(1, 12); body.parent = n; body.scaling.set(1.1, .45, 1.1); body.material = mat('#e8e8ec', { spec:.5 }); body.isPickable = false;
+  const lens = cylT(.45, .45, .3, 14, mat('#20242a', { spec:.8 })); lens.parent = n; at(lens, 0, -.25, .35); lens.rotation.x = 1.1; lens.isPickable = false;
+  const led = sphere(.22, 8); led.parent = n; at(led, 0, .25, -.45); led.material = mat('#ff3040', { emit:'#ff2030' }); led.isPickable = false;
+  const rotors = [];
+  [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([a, b]) => {
+    const arm = box(1.2, .1, .14, mat('#3a3e46')); arm.parent = n; at(arm, a * .55, .05, b * .55); arm.rotation.y = a * b * Math.PI / 4; arm.isPickable = false;
+    const r = box(1.3, .03, .16, mat('#2a2e36', { alpha:.7 })); r.parent = n; at(r, a * 1, .2, b * 1); r.isPickable = false; rotors.push(r);
+  });
+  n.scaling.setAll(1.3);
+  const h = { kind:'drone', r:1.8, pos:{ x:0, y:0, z:0 }, update(t) { const [x, y, z] = fn(t); this.pos.x = x; this.pos.y = y - .9; this.pos.z = z; }, render(t) {
+    n.position.set(this.pos.x, this.pos.y + .9, this.pos.z); rotors.forEach((r, i) => { r.rotation.y = t * 40 + i; });
+    const [x2] = fn(t + .05); n.rotation.z = clamp((this.pos.x - x2) * .8, -.4, .4); led.setEnabled(Math.sin(t * 9) > 0);
+  } };
+  LV.hazards.push(h); return h;
+}
+// Evel's red, white and blue Skycycle, lying on the river bank where it came down in 1974
+function skycycle(x, y, z, rot) {
+  const n = new BABYLON.TransformNode('sky', scene); n.parent = LV.root; n.position.set(x, y + .7, z); n.rotation.set(0, rot, Math.PI / 2 - .25);
+  const p = (m, px, py, pz) => { m.parent = n; at(m, px, py, pz); m.isPickable = false; shadows.addShadowCaster(m); return m; };
+  p(cylT(1.3, 1.3, 5, 16, mat('#f4f4f4')), 0, 0, 0); p(cylT(1.32, 1.32, 1.2, 16, mat('#2f5fb8')), 0, .6, 0); p(cylT(1.32, 1.32, .5, 16, mat('#e03a3a')), 0, -1.4, 0);
+  p(cylT(0, 1.3, 2, 16, mat('#e03a3a')), 0, 3.5, 0); p(cylT(1, 1.3, .6, 16, mat('#555555')), 0, -2.8, 0);
+  [0, 1, 2].forEach(i => { const f = p(box(.1, 1.4, 1.2, mat('#2f5fb8')), Math.cos(i * 2.1) * .8, -2, Math.sin(i * 2.1) * .8); f.rotation.y = -i * 2.1; });
+  addCyl(x, z, 1.6, y + 1.6, y - 1, { block:true });
+}
 function buildKnievel() {
-  LV.cp = { x:0, y:12, z:-4, face:0, mode:'rocket' };
-  slab(0, 0, 40, 20, 12, { side:M.dirt });
-  ramp(0, 10, 70, 40, 12, 0, { mat:M.sage });
-  ramp(0, 10, 70, 8, 12.04, .04, { mat:M.dirt });
-  slab(0, 85, 140, 30, 0);
-  ramp(0, 90, 100, 8, .04, 3.6, { mat:M.wood, c:{ lip:true } });
-  slab(0, 180, 140, 60, 0, { c:{ landing:true } });
-  boostPad(0, 30, 12 - 20 * .2, Math.atan(.2)); boostPad(0, 55, 12 - 45 * .2, Math.atan(.2)); boostPad(0, 80, 0);
-  tip(0, -3, 3, () => isTouch ? 'Push the stick up to roll, steer left and right. In the air, tap Jump for a rocket boost!' : 'Hold ↑ to roll, steer with ← →. In the air, Space = rocket boost (3 per jump) and F = tricks!');
-  // the target on the far rim
-  [[9, '#ffffff'], [7, '#e05a5a'], [5, '#ffffff'], [3, '#e05a5a']].forEach(([r, c], i) => { const d = own(at(cylT(r * 2, r * 2, .05, 32, mat(c)), 0, .03 + i * .01, 166)); d.receiveShadows = true; });
-  goal(0, 178, 0, 'medal');
-  pinecone(-3, 5, 116); pinecone(3, 9, 128); pinecone(0, 4, 141);
-  for (let i = 0; i < 6; i++) berry(0, 4 + Math.sin(i / 5 * Math.PI) * 5, 104 + i * 7);
-  berries([[0, -6, 12], [0, 8, 12]], 2);
-  // canyon furniture: a river at the bottom and junipers on the rims
-  [[-30, 30], [30, 30], [-25, 55], [26, 50], [-14, 78], [14, 76], [-40, 80], [40, 84], [-30, 160], [28, 162], [-16, 190], [18, 192], [-45, 175], [44, 180]].forEach(([x, z]) => tree(x, z, 3, 1 + R() * .6, z < 70 ? 12 - Math.max(0, z - 10) * .2 : 0));
-  flora(-60, 60, 72, 99, 0, 180, 'sage'); flora(-60, 60, 151, 208, 0, 200, 'sage'); flora(-18, 18, -9, 9, 12, 40, 'sage');
-  // Twin Falls in the distance: a far waterfall down the canyon
-  waterfall(-160, 125, 46, -2, -30.5);
-  { const sign = own(at(box(5, 2, .2, mat('#2f6a8a')), 9, 14, -6)); const st = finish(at(cylT(.2, .2, 2.4, 6, M.wood), 9, 13, -6)); const t = new BABYLON.DynamicTexture('signT', { width:256, height:100 }, scene, false); const c = t.getContext(); c.fillStyle = '#2f6a8a'; c.fillRect(0, 0, 256, 100); c.fillStyle = '#fff'; c.font = '700 34px Fredoka, sans-serif'; c.textAlign = 'center'; c.fillText('KNIEVEL HILL', 128, 46); c.font = '600 22px Fredoka, sans-serif'; c.fillText('Twin Falls, Idaho', 128, 80); t.update(); const sm = new BABYLON.StandardMaterial('signM', scene); sm.diffuseTexture = t; sm.emissiveColor = hex('#444444'); sign.material = sm; sign.rotation.y = Math.PI; LV.disposables.push(sm, t); st; }
+  LV.cp = { x:0, y:0, z:-140, face:0, mode:'rocket' };
+  const C = snakeCanyon({ zS:0, zN:100, bankY:-28.5, cliffH:19, riverW:38, bankW:8, noSouth:true, cN:{ landing:true } });
+  // the south rim, with a dry coulee cut into it west of the runway
+  const SB = C.cY - 1;
+  slab(0, -30, 680, 60, 0, { bottom:SB }); slab(0, -116, 680, 88, 0, { bottom:SB });
+  slab(-225, -66, 230, 12, 0, { bottom:SB }); slab(150, -66, 380, 12, 0, { bottom:SB });
+  slab(-75, -66, 70, 12, -7, { cap:TAN, side:M.basalt, bottom:SB, c:{ oops:true } });
+  // the dirt road out to the ramp
+  own(at(box(9, .06, 128, TAN, 6), 0, .01, -78)).receiveShadows = true;
+  boostPad(-3, -100, 0); boostPad(3, -72, 0); boostPad(-2.5, -44, 0);
+  [[-7, -110], [7, -88], [-7, -60], [7, -32]].forEach(([x, z]) => rock(x, z, 1.2 + R() * .5, 0));
+  // Evel's earthen ramp: a dirt berm right at the rim with a steel launch rail on top
+  const RZ0 = -18, RZ1 = -1, RY = 6.5;
+  addBox(0, (RZ0 + RZ1) / 2, 4, (RZ1 - RZ0) / 2, RY, -1, { ramp:{ z0:RZ0, y0:0, k:RY / (RZ1 - RZ0), lo:0, hi:RY } });
+  berm(RZ0, RZ1, RY, 8, 1.3);
+  const railM = mat('#6b6f76', { spec:.4 }), parts = [];
+  [-1.5, 1.5].forEach(x => strut(parts, new V3(x, .25, RZ0), new V3(x, RY + .25, RZ1), .35, railM));
+  for (let i = 0; i <= 8; i++) { const u = i / 8; parts.push(at(box(3.6, .14, .4, railM), 0, .1 + RY * u, lerp(RZ0, RZ1, u))); parts[parts.length - 1].rotation.x = -Math.atan(RY / (RZ1 - RZ0)); }
+  finish(merge(parts));
+  signBoard(10, 2.6, -24, 6, 2.6, -.5, [['EVEL KNIEVEL', 54], ['Snake River Canyon Jump', 34], ['September 8, 1974', 30]], '#8a2a2a');
+  windsock(-7, -10, 0, 1); windsock(-9, 108, 0, 1);
+  friend('owl', -6, -136, 0, .4, null, { who:'hoot', ghost:true });
+  tip(0, -132, 4, () => isTouch ? 'Push the stick up to roll and steer left and right. Find the 3 fuel cans before you jump!' : 'Hold ↑ to roll, steer with ← →. Find the 3 fuel cans before you try the big jump!');
+  // fuel can 1: off a kicker ramp, grab it in the air
+  boostPad(-30, -110, 0); ramp(-30, -100, -92, 5, 0, 3, { mat:TAN, bottom:-1 }); pickup('fuel', -30, 4.6, -82);
+  tip(-30, -116, 3, 'Hit the boost pad, ride up the kicker and grab the fuel can in the air!');
+  // fuel can 2: jump the dry coulee
+  boostPad(-75, -94, 0); ramp(-75, -84, -75, 6, 0, 3, { mat:TAN, bottom:-1 }); pickup('fuel', -75, 4.4, -66);
+  tip(-75, -100, 3, 'Jump the coulee! Hit the boost pad and the kicker, and go straight.');
+  // fuel can 3: way up high. You need a rocket boost to reach it
+  boostPad(60, -110, 0); ramp(60, -100, -92, 5, 0, 3, { mat:TAN, bottom:-1 }); pickup('fuel', 60, 9, -80);
+  tip(60, -116, 3, () => `This one's high! ${isTouch ? 'Tap Jump' : 'Press Space'} right after you take off for a rocket boost. You get one boost for every fuel can you've found.`);
+  [[-30, -96], [-75, -80], [60, -96]].forEach(([x, z]) => { [-1, 1].forEach(s => rock(x + s * 4.5, z, .9, 0)); });
+  // the canyon itself: wind and drones
+  wind(-80, 80, 4, 99, 1, 5.5, 5, 2);
+  tip(0, -24, 5, () => `Watch the windsock! Gusts blow you sideways over the canyon. Steer into the gap in the far rocks and ${isTouch ? 'tap Jump' : 'press Space'} to boost on the way down.`);
+  drone(t => [Math.sin(t * .62) * 9, 8.6 + Math.sin(t * 1.3) * 1.6, 28]);
+  drone(t => [Math.sin(t * .55 + 2) * 9, 8.8 + Math.sin(t * 1.1 + 1) * 1.8, 54]);
+  drone(t => [Math.sin(t * .7 + 4) * 9, 7.4 + Math.sin(t * 1.2 + 2) * 1.6, 80]);
+  // the far rim: rimrock everywhere except the landing strip
+  for (let x = -46; x <= 46; x += 3.3) if (Math.abs(x) > 8) rock(x + (R() - .5), 102 + R() * 2.5, 2.2 + R() * 1.1, 0, M.basalt);
+  own(at(box(15, .05, 46, TAN, 6), 0, .01, 124)).receiveShadows = true;
+  LV.bullZ = 122;
+  [[7, '#ffffff'], [5.2, '#e05a5a'], [3.4, '#ffffff'], [1.8, '#e05a5a']].forEach(([r, c], i) => { const d = own(at(cylT(r * 2, r * 2, .05, 32, mat(c)), 0, .04 + i * .01, LV.bullZ)); d.receiveShadows = true; });
+  camp(-12, 150, 0, { face:0 });
+  // Penny's giant camera, watched over by Penny herself
+  [[-9, 170], [9, 172], [-15, 182], [16, 184], [0, 160]].forEach(([x, z]) => bush(x, z, 1.7, 0));
+  watcher({ path:[[-18, 176], [18, 176]], speed:1.7, pause:2.4, range:9, fov:.5, kind:'penny' });
+  goal(0, 212, 0, 'medal');
+  // things to find
+  pinecone(0, 14.5, 36, false); pinecone(-75, 6, -60, false); pinecone(28, 0, 112);
+  for (let i = 0; i < 6; i++) berry(0, 7.5 + Math.sin((i + 1) / 7 * Math.PI) * 4, 2 + i * 4.5);
+  berries([[0, -128], [0, -112]], 2); berries([[-30, -104], [-30, -96]], 2);
+  // Evel's landing spot down on the south bank, a golf green across the river, and Shoshone Falls up the canyon
+  skycycle(-6, C.prof(.98), 26.5, .6);
+  signBoard(-1, C.prof(.98) + 1.9, 27, 5, 1.8, Math.PI, [['Evel\'s Skycycle', 40], ['landed here in 1974!', 32]], '#2f5fb8');
+  { const g = own(at(cylT(14, 14, .06, 28, mat('#5fbf4a')), 34, -28.45, 72)); g.receiveShadows = true; finish(at(cylT(.08, .08, 3, 6, mat('#ffffff')), 35, -27, 73)); const f = own(at(box(.05, .7, 1, mat('#e03a3a')), 35, -26, 73.5)); markDyn(f); LV.flags.push(f); }
+  shoshoneFalls(165, C);
+  for (let z = -146; z < 0; z += 4) LV.keep.push([0, z, 5.5]);
+  [-30, -75, 60].forEach(x => { for (let z = -120; z < -60; z += 4) LV.keep.push([x, z, 4]); });
+  for (let z = 100; z < 150; z += 4) LV.keep.push([0, z, 8]);
+  flora(-90, 90, -150, -6, 0, 420, 'sage'); flora(-80, 80, 108, 230, 0, 360, 'sage');
+  [[-40, -30], [32, -28], [-56, -128], [44, -136], [-26, 150], [30, 196], [-40, 200], [50, 160]].forEach(([x, z]) => tree(x, z, 3, 1 + R() * .5));
+}
+// Shoshone Falls: the "Niagara of the West", a wide curtain of water up the canyon
+function shoshoneFalls(x, C) {
+  const top = C.cY + 2, bot = LV.waterY;
+  slab(x + 40, C.mid, 80, C.tN - C.tS + 6, top, { cap:M.basalt, side:M.basalt, bottom:bot - 4, lip:false });
+  const wm = own(at(box(80, .2, C.rN - C.rS + 4, mat('#3d8fae', { spec:.6 })), x + 40, top + .1, C.mid));
+  for (let i = 0; i < 6; i++) { const z = lerp(C.rS - 1, C.rN + 1, (i + .5) / 6), bulge = Math.sin((i + .5) / 6 * Math.PI) * 6; waterfall(x - bulge, z, (C.rN - C.rS + 6) / 6 + .4, top, bot, Math.PI / 2); }
+  wm;
 }
 
 /* ---------- 6. Perrine Bridge: BASE jump into the canyon ---------- */
-function railing(x0, x1, z, top = 0) {
-  finish(at(box(x1 - x0, .12, .12, RM.grey), (x0 + x1) / 2, top + 1.1, z)); finish(at(box(x1 - x0, .1, .1, RM.grey), (x0 + x1) / 2, top + .55, z));
-  for (let x = x0; x <= x1 + .01; x += 2) finish(at(box(.1, 1.1, .1, RM.grey), x, top + .55, z));
-  addBox((x0 + x1) / 2, z, (x1 - x0) / 2, .15, 40, -1);
+function railZ(x, z0, z1, top = 0, m = RM.grey) {
+  finish(at(box(.12, .12, z1 - z0, m), x, top + 1.1, (z0 + z1) / 2)); finish(at(box(.1, .1, z1 - z0, m), x, top + .55, (z0 + z1) / 2));
+  for (let z = z0; z <= z1 + .01; z += 2) finish(at(box(.1, 1.1, .1, m), x, top + .55, z));
+  addBox(x, (z0 + z1) / 2, .15, (z1 - z0) / 2, 40, top - 1);
+}
+function car(colour) {
+  const n = new BABYLON.TransformNode('car', scene); n.parent = LV.root; markDyn(n);
+  const body = box(1.9, .8, 4.2, mat(colour, { spec:.5 })); body.parent = n; at(body, 0, .75, 0);
+  const cab = box(1.7, .7, 2.2, mat('#2a3440', { spec:.8 })); cab.parent = n; at(cab, 0, 1.45, -.2);
+  [[-1, 1.4], [1, 1.4], [-1, -1.4], [1, -1.4]].forEach(([x, z]) => { const w = cylT(.7, .7, .3, 10, mat('#222222')); w.parent = n; w.rotation.z = Math.PI / 2; at(w, x * .9, .35, z); });
+  n.getChildMeshes().forEach(m => { m.isPickable = false; shadows.addShadowCaster(m); });
+  return n;
 }
 function buildPerrine() {
-  const steel = mat('#7d8a96', { spec:.3 });
-  slab(-52, 60, 60, 280, 0); slab(52, 60, 60, 280, 0);
-  slab(0, 0, 44, 4, 0, { bottom:-1.2, cap:mat('#5c6168'), side:steel, crisp:true }); own(at(box(40, .02, .14, mat('#f2c94c')), 0, .01, 0));
-  railing(-22, 22, -1.9); railing(-22, -1.4, 1.9); railing(1.4, 22, 1.9);
-  slab(0, 3.6, 2.4, 3.2, 0, { bottom:-.4, cap:mat('#ff7a2f'), side:steel, crisp:true });
-  // the steel arch under the deck
-  [-1.6, 1.6].forEach(z => {
-    const pts = []; for (let i = 0; i <= 24; i++) { const u = i / 24, x = lerp(-22, 22, u); pts.push(new V3(x, -1.5 - 26 * (1 - Math.sin(Math.PI * u)), z)); }
-    own(BABYLON.MeshBuilder.CreateTube('arch', { path:pts, radius:.45, tessellation:8 }, scene)).material = steel;
-    for (let i = 2; i <= 22; i += 2) { const u = i / 24, x = lerp(-22, 22, u), y = -1.5 - 26 * (1 - Math.sin(Math.PI * u)); own(at(box(.25, -1.2 - y, .25, steel), x, (y - 1.2) / 2, z)); }
+  const C = snakeCanyon({ zS:-48, zN:48, bankY:-44.5, cliffH:26, riverW:34, bankW:6, focus:-30 });
+  const steel = mat('#aab5ae', { spec:.3 }), steelDk = mat('#8c9890', { spec:.2 }), conc = mat('#c4bfb4'), asph = mat('#56585c');
+  const W = 12, xw = -W / 2, xe = W / 2;
+  // the deck: four lanes of US-93, a sidewalk on the downstream (west) side
+  finish(at(box(W, .4, 340, asph), 0, -.2, 0), { cam:true }); addBox(0, 0, W / 2, 170, 0, -1.6);
+  finish(at(box(2.4, .25, 340, conc), xw + 1.2, .12, 0)); addBox(xw + 1.2, 0, 1.2, 170, .25, -1.6);
+  [-.85, 3.75].forEach(x => { for (let z = -168; z < 168; z += 6) own(at(box(.18, .03, 3, mat('#ffffff')), x, .02, z)); });
+  [1.3, 1.6].forEach(x => own(at(box(.12, .03, 340, mat('#f2c94c')), x, .02, 0)));
+  finish(at(box(.5, .8, 340, conc), xw + 2.65, .4, 0)); addBox(xw + 2.65, 0, .25, 170, 40, -1);   // jersey barrier
+  [xw, xe].forEach(x => finish(at(box(.4, 1.5, 120, steel), x, -.95, 0)));
+  railZ(xw + .1, -60, -1.4, .25, steel); railZ(xw + .1, 1.4, 60, .25, steel); railZ(xe - .1, -60, 60, 0, steel);
+  // the BASE jump platform
+  slab(xw - 1.4, 0, 3, 2.4, .25, { bottom:-.3, cap:mat('#ff7a2f'), side:steel, crisp:true });
+  // two big steel truss arches under the deck, with columns holding up the road
+  const uOf = z => (48 - Math.abs(z)) / (48 - C.tN), SPR = 41, ySpr = C.prof(uOf(SPR)) - .5, crown = -4.6;
+  const yB = z => ySpr + (crown - ySpr) * (1 - (z / SPR) * (z / SPR)), dep = z => 2.2 + 1.4 * (z / SPR) * (z / SPR), yT = z => yB(z) + dep(z);
+  const parts = [], PN = 20;
+  [-3.8, 3.8].forEach(x => {
+    for (let i = 0; i < PN; i++) {
+      const za = -SPR + i * 2 * SPR / PN, zb = za + 2 * SPR / PN;
+      strut(parts, new V3(x, yB(za), za), new V3(x, yB(zb), zb), .7, steel);
+      strut(parts, new V3(x, yT(za), za), new V3(x, yT(zb), zb), .55, steel);
+      strut(parts, new V3(x, yB(za), za), new V3(x, yT(za), za), .3, steelDk);
+      strut(parts, i % 2 ? new V3(x, yB(za), za) : new V3(x, yT(za), za), i % 2 ? new V3(x, yT(zb), zb) : new V3(x, yB(zb), zb), .28, steelDk);
+      if (i % 2 === 0) { const ht = -1.6 - yT(za); if (ht > .4) parts.push(at(box(.5, ht, .5, steel), x, yT(za) + ht / 2, za)); }
+    }
+    // approach columns from the slopes up to the deck
+    [-1, 1].forEach(s => [SPR + 2.5, SPR + 5.5].forEach(z => { const y0 = C.prof(uOf(z)) - .5, ht = -1.6 - y0; parts.push(at(box(.8, ht, .8, steel), x, y0 + ht / 2, s * z)); }));
   });
-  camp(-32, -3, 0, { lit:true, face:Math.PI / 2 });
-  tip(-28, -2, 4, 'Walk out to the orange plank in the middle of the bridge…');
-  tip(0, 1, 2.2, () => `Walk off the plank! ${isTouch ? 'Tap Jump' : 'Press Space'} to open your parachute, steer left and right, and land on the sandbar.`);
+  for (let i = 0; i <= PN; i += 2) { const z = -SPR + i * 2 * SPR / PN; strut(parts, new V3(-3.8, yT(z), z), new V3(3.8, yT(z + 2 * SPR / PN * (i < PN ? 1 : -1)), z + 2 * SPR / PN * (i < PN ? 1 : -1)), .25, steelDk); strut(parts, new V3(-3.8, yB(z), z), new V3(3.8, yB(z), z), .3, steelDk); }
+  finish(merge(parts));
+  [-1, 1].forEach(s => { finish(at(box(10, 4, 4, conc), 0, ySpr - 1.4, s * (SPR + .5))); });
+  // the Twin Falls Visitor Center and its overlook on the south rim
+  { const wall = mat('#e2d4b8'), stone = mat('#8a7a68', { tex:TX.rock }), glass = mat('#3a5a78', { spec:.9 }), roof = mat('#6a4a36');
+    finish(at(box(16, 4.4, 8, wall), -24, 2.2, -70)); finish(at(box(16.3, 1.1, 8.3, stone), -24, .55, -70));
+    const rf = finish(at(box(18, .45, 10.5, roof), -24, 4.75, -70)); rf.rotation.x = -.08;
+    [-65.9, -74.1].forEach(z => { for (let i = 0; i < 5; i++) finish(at(box(2.2, 2.2, .1, glass), -30.4 + i * 3.2, 2.5, z)); });
+    finish(at(box(2, 3, .12, mat('#4a3020')), -24, 1.5, -74.12));
+    addBox(-24, -70, 8.2, 4.2, 40, -1, { block:true }); }
+  signBoard(-24, 2.4, -79, 9, 1.6, 0, [['TWIN FALLS VISITOR CENTER', 40]], '#4a6a3a');
+  own(at(box(22, .04, 14, asph), -26, .02, -86)).receiveShadows = true;
+  [[-33, -86, '#e05a5a'], [-27, -86, '#4fa3d9'], [-21, -86, '#f2c94c']].forEach(([x, z, c]) => { const k = car(c); k.position.set(x, 0, z); addBox(x, z, 1, 2.2, 1.6, 0, { block:true }); });
+  railZ(-40, -54, -50, 0); railZ(-14, -54, -50, 0);
+  finish(at(box(26, .12, .12, RM.grey), -27, 1.1, -49.6)); addBox(-27, -49.6, 13, .15, 40, -1);
+  camp(-30, -60, 0, { lit:true, face:Math.PI / 2 });
   LV.cpMode = 'walk';
-  // rings to fly through
-  [[0, -12, 11], [0, -24, 24], [3, -29, 36], [-2, -34, 48], [2, -38.5, 58], [0, -42.5, 67]].forEach(([x, y, z]) => {
-    const r = own(BABYLON.MeshBuilder.CreateTorus('ring', { diameter:4.4, thickness:.35, tessellation:28 }, scene)); at(r, x, y, z); r.rotation.x = Math.PI / 2; r.material = mat('#ffc83a', { emit:'#c08000' }); markDyn(r);
-    LV.rings.push({ x, y, z, m:r, got:false });
+  tip(-26, -58, 4, 'This is the Perrine Bridge, 486 feet above the Snake River. Walk out along the sidewalk to the orange platform in the middle!');
+  tip(xw - 1.2, 0, 2.2, () => `Step off the platform! ${isTouch ? 'Tap Jump' : 'Press Space'} to open your parachute, steer through the rings and land on the sandbar.`);
+  // traffic on US-93 (cars stay on their side of the barrier)
+  const LANES = [-1.96, .31, 2.6, 4.9];
+  const cars = ['#e05a5a', '#ffffff', '#4fa3d9', '#2a2a2a', '#f2c94c', '#6bbf59', '#c07ad8'].map((c, i) => { const L = i % 4, k = { n:car(c), x:LANES[L], lane:L < 2 ? -1 : 1, z:-160 + i * 48, v:12 + (i % 3) * 3 }; k.n.rotation.y = k.lane > 0 ? 0 : Math.PI; return k; });
+  LV.anims.push(dt => cars.forEach(k => { k.z += k.lane * k.v * dt; if (k.z > 170) k.z = -170; if (k.z < -170) k.z = 170; k.n.position.set(k.x, 0, k.z); }));
+  // other BASE jumpers drifting down to the river
+  ['#ff5a8a', '#38c0a8'].forEach((c, i) => {
+    const n = new BABYLON.TransformNode('jumper', scene); n.parent = LV.root; markDyn(n);
+    const can = sphere(4, 14); can.parent = n; can.scaling.set(1.4, .35, .8); at(can, 0, 3.4, 0); can.material = mat(c); can.isPickable = false;
+    const guy = sphere(.7, 8); guy.parent = n; guy.material = mat('#3a3a50'); guy.isPickable = false;
+    [-1, 1].forEach(s => { const l = box(.03, 3.2, .03, mat('#dddddd')); l.parent = n; at(l, s * 1.2, 1.7, 0); l.rotation.z = s * .38; l.isPickable = false; });
+    LV.anims.push(() => { const u = ((LV.t + i * 9) % 18) / 18; n.position.set(xw - 3 - u * (55 + i * 20), lerp(-2, LV.waterY + 2, u), Math.sin(u * 6 + i) * 8 + (i ? 10 : -12)); n.setEnabled(u < .97); n.rotation.y = -Math.PI / 2 + Math.cos(u * 6 + i) * .5; });
   });
-  pinecone(-4.5, -21, 19, false); pinecone(5, -32, 43, false); pinecone(-4, -41.5, 63, false);
-  slab(0, 79, 16, 22, -45.4, { cap:M.sand, side:M.sand, bottom:-60, c:{ beach:true } });
-  goal(0, 82, -45.4, 'agate');
-  waterfall(0, 175, 44, -6, -46.3);
-  [[-30, -20], [-40, 6], [-34, 30], [30, -20], [36, 10], [40, 40], [-60, 20], [60, -10]].forEach(([x, z]) => tree(x, z, 3, 1 + R() * .6));
-  flora(-80, -24, -60, 120, 0, 220, 'sage'); flora(24, 80, -60, 120, 0, 220, 'sage');
-  for (let i = 0; i < 10; i++) rock((R() < .5 ? -1 : 1) * (8 + R() * 6), 30 + R() * 120, 1 + R() * 2, LV.waterY - .6, M.basalt);
+  // rings to fly through, flying downstream
+  [[-12, -11, 0], [-23, -19, 3], [-34, -26, -2], [-45, -32, 2], [-56, -37.5, -1], [-66, -42, 0]].forEach(([x, y, z]) => {
+    const r = own(BABYLON.MeshBuilder.CreateTorus('ring', { diameter:4.4, thickness:.35, tessellation:28 }, scene)); at(r, x, y, z); r.rotation.x = Math.PI / 2; r.material = mat('#ffc83a', { emit:'#c08000' }); markDyn(r);
+    LV.rings.push({ x, y, z, m:r, got:false, yaw:Math.PI / 2 });
+  });
+  pinecone(-18, -20, -4.5, false); pinecone(-40, -29, 5, false); pinecone(-60, -40, -4, false);
+  slab(-80, 0, 22, 14, LV.waterY + .55, { cap:M.sand, side:M.sand, bottom:LV.waterY - 8, c:{ beach:true } });
+  goal(-82, 0, LV.waterY + .55, 'agate');
+  // Perrine Coulee Falls pours off the south rim just downstream
+  waterfall(-120, -47.2, 4, -.3, C.prof(.55), 0); waterfall(-120, -45, 7, C.prof(.55) + .5, C.prof(1), .25);
+  [[-60, -70], [-48, -92], [20, -80], [34, -64], [-40, 70], [24, 76], [52, 90], [-70, 84]].forEach(([x, z]) => tree(x, z, 3, 1 + R() * .5));
+  flora(-110, 70, -150, -52, 0, 380, 'sage'); flora(-110, 70, 52, 150, 0, 300, 'sage');
 }
 
 /* ---------- 7. Yeti Mountain: ice, snowballs, wind and the ski lift ---------- */
@@ -2416,6 +2662,7 @@ function moveInput(gp) {
   return { x:fx * my + fz * mx, z:fz * my - fx * mx, mag:Math.min(1, L), sx:clamp(mx, -1, 1), sy:clamp(my, -1, 1) };
 }
 const riding = () => P.mode === 'board' || P.mode === 'rocket';
+const fuelMax = () => { const t = LV && LV.quest && questTask('fuel'); return t ? t.n : 3; };
 function stepRide(dt, m) {
   const board = P.mode === 'board';
   P.head += m.sx * (board ? 2.3 : 1.7) * dt * (P.grounded ? 1 : .55);
@@ -2474,7 +2721,7 @@ function step(dt, gp) {
   }
   // jump, rocket boost, or pop the parachute
   if (P.jumpBuf > 0) {
-    if (P.coyote > 0 && P.mode !== 'chute') { P.vy = ride ? 9.5 : JUMP_V; P.grounded = false; P.onC = null; P.coyote = 0; P.jumpBuf = 0; P.bouncing = false; sfx.jump(); }
+    if (P.coyote > 0 && P.mode !== 'chute' && !(P.mode === 'rocket' && !P.grounded && P.fuel > 0)) { P.vy = ride ? Math.max(P.vy, 9.5) : JUMP_V; P.grounded = false; P.onC = null; P.coyote = 0; P.jumpBuf = 0; P.bouncing = false; sfx.jump(); }
     else if (P.mode === 'rocket' && !P.grounded && P.fuel > 0) { P.fuel--; P.vy = Math.max(P.vy, 0) + 8.5; P.spd += 3; P.boosted = 1.5; P.jumpBuf = 0; P.boostT = .6; sfx.boost(); }
     else if (P.mode === 'fall') { openChute(); P.jumpBuf = 0; }
   }
@@ -2521,9 +2768,9 @@ function step(dt, gp) {
   // falling off things
   if (LV.chuteY != null && P.y < LV.chuteY && (P.mode === 'fall' || (P.mode === 'rocket' && !P.grounded))) { openChute(); if (LV.place.id === 'knievel') toast('Missed the far side! Parachute!', 2); }
   if (P.y < LV.killY) { fallOut(); return; }
-  if (P.mode === 'walk' && !P.grounded && LV.place.id === 'perrine' && P.y < -1.5 && P.z > 1.5) { P.mode = 'fall'; setGear('walk'); questAdd('jump'); toast(isTouch ? 'Tap Jump to open the parachute!' : 'Press Space to open the parachute!', 2.5); }
+  if (P.mode === 'walk' && !P.grounded && LV.place.id === 'perrine' && P.y < -1.5) { P.mode = 'fall'; setGear('walk'); questAdd('jump'); toast(isTouch ? 'Tap Jump to open the parachute!' : 'Press Space to open the parachute!', 2.5); }
   if (P.mode === 'chute' && P.grounded) { P.mode = 'walk'; setGear('walk'); }
-  if (P.mode === 'rocket' && P.grounded) P.fuel = 3;
+  if (P.mode === 'rocket' && P.grounded) P.fuel = fuelMax();
   if (P.mode === 'board' && LV.finishZ && P.z > LV.finishZ + 3) { P.mode = 'walk'; setGear('walk'); P.face = P.head; }
   P.hidden = P.mode === 'walk' && P.y < 1.2 && LV.bushes.some(b => Math.hypot(P.x - b.x, P.z - b.z) < b.r * .95);
   collect(dt);
@@ -2555,14 +2802,22 @@ function finishTricks() {
   toast(`${P.airTricks.map(t => t.name).join(' + ')}${n > 1 ? ' combo' : ''}! +${pts}`, 2);
   sfx.cone(); P.airTricks = [];
 }
+function missedLanding() {
+  LV.falls++; sfx.land();
+  const hints = ['Tip: boost each time you START to fall, not on the way up.', 'Tip: hit the orange boost pads on the road for extra speed.', 'Tip: watch the drones and launch when the path is clear.'];
+  toast(LV.place.id !== 'knievel' ? 'Missed the sandbar! Back up to the bridge.' : fuelMax() < 3 ? 'Down in the canyon, just like Evel in 1974! Find all 3 fuel cans first.' : `Down in the canyon, just like Evel in 1974! ${hints[LV.falls % 3]}`, 3.4);
+  state = 'ouch'; LV.ouchT = 1.2; P.vx = P.vz = 0; P.mode = 'walk'; setGear('walk');
+}
 function landed(s) {
   if (riding()) finishTricks();
   if (P.vy < -7) { squatchy.squash = 1; sfx.land(); }
   P.vy = 0; P.grounded = true; P.onC = s; P.gvy = 0;
   if (P.mode === 'fall') { P.mode = 'walk'; setGear('walk'); }
+  if (s.oops) { fallOut(); return; }
+  if (P.mode === 'chute' && s.canyon) { missedLanding(); return; }
   if (P.mode === 'rocket' && s.landing) {
     questAdd('land');
-    LV.bull = Math.hypot(P.x, P.z - 166) < 3.2;
+    LV.bull = Math.hypot(P.x, P.z - (LV.bullZ || 166)) < 3.4;
     P.mode = 'walk'; setGear('walk'); P.vx *= .3; P.vz *= .3;
     sfx.present(); squatchy.cheer = 1.5;
     toast(LV.bull ? 'BULLSEYE! What a jump!' : 'Stuck the landing! Grab the medal.', 3);
@@ -2636,9 +2891,10 @@ function collect(dt) {
     toast(LV.beatYeti ? 'You beat the Yeti!' : 'Finished! The Yeti was faster this time.', 3);
   }
   // quest pickups, Penny's cameras, places to talk
-  for (const it of LV.items) if (!it.got && Math.hypot(it.x - P.x, it.z - P.z) < 1.3 && Math.abs(it.y - cy) < 1.8) {
+  for (const it of LV.items) if (!it.got && Math.hypot(it.x - P.x, it.z - P.z) < it.r && Math.abs(it.y - cy) < it.r + .5) {
     it.got = true; it.t = 0; sfx.berry(); sfx.cone(); const n = questAdd(it.kind); squatchy.cheer = .6;
-    toast(it.kind === 'carrot' ? `A carrot! ${n} of ${questNeed('carrot')}` : 'Found it!', 1.8);
+    toast(it.kind === 'carrot' ? `A carrot! ${n} of ${questNeed('carrot')}` : it.kind === 'fuel' ? `Rocket fuel! ${n} of 3 · ${n} boost${n > 1 ? 's' : ''} per jump` : 'Found it!', 2.2);
+    if (it.kind === 'fuel' && riding() && !P.grounded) P.fuel++;
   }
   for (const w of LV.watchers) if (w.kind === 'cam' && !w.dead && Math.hypot(w.x - P.x, w.z - P.z) < 1.15 + .35 * w.scale && Math.abs(P.y - w.gy) < 2.5 && w.sus < .75) knockCam(w);
   for (const sp of LV.talks) if (!sp.done && Math.hypot(sp.x - P.x, sp.z - P.z) < sp.r) { sp.done = true; say(sp.lines); return; }
@@ -2661,7 +2917,7 @@ function collect(dt) {
 /* ---------- uh-ohs: falls, stings, getting spotted ---------- */
 function fade(fn) { const f = $('fade'); f.classList.add('on'); setTimeout(() => { fn(); setTimeout(() => f.classList.remove('on'), 90); }, 320); }
 function placeAt(sp, mode) {
-  Object.assign(P, { x:sp.x, y:sp.y, z:sp.z, vx:0, vy:0, vz:0, face:sp.face || 0, head:sp.face || 0, grounded:true, onC:null, bouncing:false, spd:0, fuel:3, gvy:0, inv:1, trick:null, airTricks:[], airT:0 });
+  Object.assign(P, { x:sp.x, y:sp.y, z:sp.z, vx:0, vy:0, vz:0, face:sp.face || 0, head:sp.face || 0, grounded:true, onC:null, bouncing:false, spd:0, fuel:fuelMax(), gvy:0, inv:1, trick:null, airTricks:[], airT:0 });
   P.onC = support(P.x, P.z, P.y + .1); if (!P.onC) P.grounded = false;
   P.mode = mode || 'walk'; setGear(P.mode);
   P.safe = { x:sp.x, y:sp.y, z:sp.z };
@@ -2681,6 +2937,7 @@ function fallOut() {
   else { placeAt(P.safe, 'walk'); P.inv = .6; }
 }
 function hurt(kind) {
+  if (kind === 'drone') { LV.caught++; sfx.spotted(); const fl = $('flash'); fl.classList.add('on'); setTimeout(() => fl.classList.remove('on'), 60); noise(.12, .15); toast('SNAP! Penny\'s drone got a photo! Back to the ramp.', 2.6); state = 'ouch'; LV.ouchT = 1; return; }
   if (kind === 'ball') LV.hits++; else LV.stings++;
   sfx.ouch(); squatchy.squash = 1;
   toast(kind === 'ball' ? 'Bonk! A snowball! Back to the campsite.' : kind === 'bat' ? 'Eek, bats! Back to the campsite.' : 'Ouch, bees! Back to the campsite.', 2.4);
@@ -2689,7 +2946,7 @@ function hurt(kind) {
 function caught(w) {
   LV.caught++; sfx.spotted(); state = 'ouch'; LV.ouchT = 1.1; LV.catcher = w;
   if (w.kind === 'cam' || w.kind === 'penny') { const fl = $('flash'); fl.classList.add('on'); setTimeout(() => fl.classList.remove('on'), 60); noise(.12, .15); }
-  toast(w.kind === 'light' ? 'The searchlight spotted Squatchy! Back to the campsite.' : w.kind === 'cam' ? 'SNAP! A trail camera got a blurry photo. Sneak up from behind!' : w.kind === 'penny' ? 'SNAP! Penny nearly got a photo! Back to the den!' : 'A ranger spotted Squatchy! Back to the campsite.', 2.8);
+  toast(w.kind === 'light' ? 'The searchlight spotted Squatchy! Back to the campsite.' : w.kind === 'cam' ? 'SNAP! A trail camera got a blurry photo. Sneak up from behind!' : w.kind === 'penny' ? `SNAP! Penny nearly got a photo! Back to the ${LV.hub ? 'den' : 'campsite'}!` : 'A ranger spotted Squatchy! Back to the campsite.', 2.8);
 }
 const splashes = [];
 function splashAt(x, z) {
@@ -2891,7 +3148,7 @@ function render(dt) {
     if (b.t > .3) { if (b.m.isEnabled()) b.m.setEnabled(false); return; }
     b.t += dt; b.m.position.y += dt * 4; b.m.scaling.setAll(Math.max(.01, 1 - b.t * 3));
   });
-  LV.rings.forEach(r => { if (r.got) { r.t += dt; r.m.scaling.setAll(1 + r.t * 2); r.m.visibility = Math.max(0, 1 - r.t * 2); } else r.m.rotation.y = Math.sin(t * 1.5 + r.z) * .3; });
+  LV.rings.forEach(r => { if (r.got) { r.t += dt; r.m.scaling.setAll(1 + r.t * 2); r.m.visibility = Math.max(0, 1 - r.t * 2); } else r.m.rotation.y = (r.yaw || 0) + Math.sin(t * 1.5 + r.z + r.x) * .3; });
   LV.shrooms.forEach(s => { s.b = Math.max(0, s.b - dt * 3); const q = Math.sin(s.b * Math.PI) * .3; s.cap.scaling.set(1 + q, .7 - q, 1 + q); });
   LV.movers.forEach(mv => mv.m.position.set(mv.c.x, mv.c.top - mv.th / 2 + mv.yOff, mv.c.z));
   LV.crumbles.forEach(k => {
@@ -2974,7 +3231,7 @@ function hud(dt) {
   const p = LV.place, chal = p.chal;
   const ok = chal ? chal.ok() : true;
   if (LV.questDirty || LV.hub) renderQuest();
-  const h = `${LV.conesGot}|${LV.berriesGot}|${Math.floor(LV.time)}|${LV.task ? LV.task() : ''}|${chal ? chal.hud() + ok : ''}|${P.hidden}|${P.fuel}|${LV.trickScore || 0}`;
+  const h = `${LV.conesGot}|${LV.berriesGot}|${fuelMax()}|${Math.floor(LV.time)}|${LV.task ? LV.task() : ''}|${chal ? chal.hud() + ok : ''}|${P.hidden}|${P.fuel}|${LV.trickScore || 0}`;
   if (h === lastHud) return;
   lastHud = h;
   $('hudCones').textContent = `${LV.conesGot} / 3`; $('hudBerries').textContent = LV.berriesGot; $('hudTime').textContent = fmt(LV.time);
@@ -2982,7 +3239,7 @@ function hud(dt) {
   if (chal) { const live = ['salmon', 'camp', 'yeti'].includes(p.id) || (p.id === 'meadow' && LV.time >= 120); $('hudChal').textContent = '★ ' + chal.hud(); $('hudChal').classList.toggle('fail', !ok && live); }
   $('hudHide').classList.toggle('hide', !P.hidden);
   $('hudTrick').textContent = `🤸 ${LV.trickScore || 0}`;
-  [...$('meter').querySelectorAll('i')].forEach((el, i) => el.classList.toggle('off', i >= P.fuel));
+  [...$('meter').querySelectorAll('i')].forEach((el, i) => { el.classList.toggle('off', i >= P.fuel); el.classList.toggle('none', i >= fuelMax()); });
 }
 
 /* =========================================================
