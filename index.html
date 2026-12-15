@@ -2821,7 +2821,7 @@ function finishTricks() {
   sfx.cone(); P.airTricks = [];
 }
 function missedLanding() {
-  LV.falls++; sfx.land();
+  LV.falls++; levelSetback(); sfx.land();
   const hints = ['Tip: boost each time you START to fall, not on the way up.', 'Tip: hit the orange boost pads on the road for extra speed.', 'Tip: watch the drones and launch when the path is clear.'];
   toast(LV.place.id !== 'knievel' ? 'Missed the sandbar! Back up to the bridge.' : fuelMax() < 3 ? 'Down in the canyon, just like Evel in 1974! Find all 3 fuel cans first.' : `Down in the canyon, just like Evel in 1974! ${hints[LV.falls % 3]}`, 3.4);
   state = 'ouch'; LV.ouchT = 1.2; P.vx = P.vz = 0; P.mode = 'walk'; setGear('walk');
@@ -2945,7 +2945,7 @@ function placeAt(sp, mode) {
 function respawnFade(fn) { state = 'respawning'; fade(() => { fn(); if (state === 'respawning') state = 'play'; }); }
 function toCheckpoint() { placeAt(LV.cp, LV.cp.mode); LV.grace = 1.6; LV.watchers.forEach(w => { w.sus = 0; }); }
 function fallOut() {
-  LV.falls++;
+  LV.falls++; levelSetback();
   const watery = LV.th.water && !LV.th.lantern;
   if (watery) { sfx.splash(); splashAt(P.x, P.z); }
   const ride = riding() || P.mode === 'chute' || P.mode === 'fall' || LV.place.id === 'perrine';
@@ -2955,6 +2955,7 @@ function fallOut() {
   else { placeAt(P.safe, 'walk'); P.inv = .6; }
 }
 function hurt(kind) {
+  levelSetback();
   if (kind === 'drone') { LV.caught++; sfx.spotted(); const fl = $('flash'); fl.classList.add('on'); setTimeout(() => fl.classList.remove('on'), 60); noise(.12, .15); toast('SNAP! Penny\'s drone got a photo! Back to the ramp.', 2.6); state = 'ouch'; LV.ouchT = 1; return; }
   if (kind === 'ball') LV.hits++; else LV.stings++;
   sfx.ouch(); squatchy.squash = 1;
@@ -2962,7 +2963,7 @@ function hurt(kind) {
   state = 'ouch'; LV.ouchT = .7;
 }
 function caught(w) {
-  LV.caught++; sfx.spotted(); state = 'ouch'; LV.ouchT = 1.1; LV.catcher = w;
+  LV.caught++; levelSetback(); sfx.spotted(); state = 'ouch'; LV.ouchT = 1.1; LV.catcher = w;
   if (w.kind === 'cam' || w.kind === 'penny') { const fl = $('flash'); fl.classList.add('on'); setTimeout(() => fl.classList.remove('on'), 60); noise(.12, .15); }
   toast(w.kind === 'light' ? 'The searchlight spotted Squatchy! Back to the campsite.' : w.kind === 'cam' ? 'SNAP! A trail camera got a blurry photo. Sneak up from behind!' : w.kind === 'penny' ? `SNAP! Penny nearly got a photo! Back to the ${LV.hub ? 'den' : 'campsite'}!` : 'A ranger spotted Squatchy! Back to the campsite.', 2.8);
 }
@@ -3320,6 +3321,17 @@ function loadClubhouse() {
   sc.onerror = () => { cloudNote = 'offline'; renderProf(); };
   document.head.appendChild(sc);
 }
+// ----- analytics: minutes played and level funnels (start → finish / quit, with setbacks counted as fails) -----
+let openLevel = null;   // { id, ord } of the place being played, until it's finished or left
+function levelEnd(result) { const o = openLevel; openLevel = null; if (o && window.Clubhouse && Clubhouse.levelEnd) Clubhouse.levelEnd(CLUB_GAME, o.id, result, o.ord); }
+function levelBegin(p) {
+  levelEnd('quit');
+  if (window.Clubhouse && Clubhouse.play) Clubhouse.play(CLUB_GAME);
+  const i = PLACES.indexOf(p); if (i < 0) return;
+  openLevel = { id:p.id, ord:i + 1 }; if (window.Clubhouse && Clubhouse.levelStart) Clubhouse.levelStart(CLUB_GAME, p.id, i + 1);
+}
+const levelSetback = () => { if (openLevel && window.Clubhouse && Clubhouse.event) Clubhouse.event(CLUB_GAME, 'fail', openLevel.id, { ord:openLevel.ord }); };
+addEventListener('pagehide', () => levelEnd('quit'));
 loadSave();
 const starsOf = id => SAVE.stars[id] || [false, false, false];
 const unlocked = i => i === 0 || !!SAVE.done[PLACES[i - 1].id] || TEST_MODE;
@@ -3327,7 +3339,7 @@ const TEST_MODE = new URLSearchParams(location.search).has('test');
 function completeArea() {
   if (LV.won) return;
   const p = LV.place, got = [true, LV.conesGot === 3, p.chal.ok()], old = starsOf(p.id), first = !SAVE.done[p.id];
-  LV.won = true; P.vx = P.vz = 0;
+  LV.won = true; P.vx = P.vz = 0; levelEnd('finish');
   SAVE.stars[p.id] = old.map((s, i) => s || got[i]); SAVE.done[p.id] = true;
   const nb = !SAVE.best[p.id] || LV.time < SAVE.best[p.id]; if (nb) SAVE.best[p.id] = +LV.time.toFixed(2);
   persist();
@@ -3360,7 +3372,7 @@ function startPlace(p, opts = {}) {
   ['win', 'pause', 'title'].forEach(id => $(id).classList.remove('on'));
   $('mapScreen').classList.remove('on');
   fade(() => {
-    loadPlace(p);
+    loadPlace(p); levelBegin(p);
     state = 'play'; document.body.classList.add('playing'); canvas.focus();
     banner(p.name, p.where);
     setTimeout(() => { if (LV && LV.place === p && state === 'play') storyOnArrive(p); }, 1300);
