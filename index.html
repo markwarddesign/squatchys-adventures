@@ -1836,8 +1836,8 @@ const STORY = {
   },
   salmon:{
     goalText:'Help the otters and catch the giant salmon',
-    intro:[['ollie', 'Squatchy! Penny\'s cameras are watching our fishing pool, so the salmon are too shy to jump!'], ['bram', 'And her big boots knocked a hole in my dam. Hmph.'], ['ollie', 'Knock those cameras over and catch 8 salmon for our family feast. The biggest one lives by the falls!']],
-    tasks:[{ id:'cams', text:'Knock over Penny\'s trail cameras', need:3 }, { id:'salmon', text:'Catch leaping salmon for the otters', need:8 }, { id:'goal', text:'Catch the giant salmon by the falls' }],
+    intro:[['ollie', 'Squatchy! Penny\'s cameras are watching our fishing pool, so the salmon are too shy to jump!'], ['bram', 'And her big boots knocked a hole in my dam. Hmph.'], ['ollie', 'Knock those cameras over and catch 8 salmon for our family feast. The biggest one lives at the top of the falls!']],
+    tasks:[{ id:'cams', text:'Knock over Penny\'s trail cameras', need:3 }, { id:'salmon', text:'Catch leaping salmon for the otters', need:8 }, { id:'goal', text:'Climb the falls and catch the giant salmon' }],
     talk:[['bram', 'One of Penny\'s cameras is up on top of the waterfall. There\'s a bouncy mushroom on the ledge behind the falls!']],
     outro:[['ollie', 'What a feast! The salmon are leaping again.'], ['bram', 'And no cameras pointing at my dam. Thank you, Squatchy!']],
     extra() {
@@ -2557,7 +2557,8 @@ function buildSalmon() {
   tip(0, 89.6, 1.4, 'Listen... the falls sound hollow right here. Is something behind the water?');
   mesa(10, 88.2, 1.3, 1.4, { bottom:-3, side:M.stone, cap:M.stone }); mesa(10.5, 91, 1, 1.9, { bottom:-3, side:M.stone, cap:M.stone });
   slab(8, 94.2, 4, 1.6, 2.6, { bottom:-3, side:M.stone, cap:M.stone }); pinecone(8, 2.6, 94.2);
-  goal(0, 91.5, 1.2, 'salmon', { locked:true, noPedestal:true });
+  goal(0, 98.6, 6, 'salmon', { locked:true, noPedestal:true });   // the giant salmon waits at the top of the falls: the finish is a climb
+  LV.climb = true;
   LV.fish = []; LV.fishGot = 0; LV.need = 8;
   ROCKS.slice(0, 7).forEach(([rx, rz, top], i) => {
     const a = R() * 6.28, L = 3.6, m = makeItem('salmon'); m.parent = LV.root; m.scaling.setAll(.45); markDyn(m); m.setEnabled(false);
@@ -2585,6 +2586,27 @@ function buildSalmon() {
   berries([[0, 57], [0, 75]], 2.2);
   sideTrees([-15.5, 15.5], -4, 12); sideTrees([-16.5, 16.5], 58, 74); sideTrees([-20, 20], 98, 112, 6, [0, 0, 1]);
   flora(-14, 14, -5, 13, 0, 70); flora(-16, 16, 57, 75, 0, 80); flora(-21, 21, 97, 114, 6, 80);
+  // Rushing Creek earns its name: Squatchy can swim, but the current is far too strong. It sweeps him downstream to the bank below.
+  const CUR = 7.5; LV.swimTold = true;
+  LV.onSplash = () => {   // a dunking costs him some of his catch, until he has all 8
+    if (!LV.fishGot || LV.fishGot >= LV.need) return;
+    const lose = Math.min(2, LV.fishGot), t = questTask('salmon'); LV.fishGot -= lose; if (t) { t.n = LV.fishGot; LV.questDirty = true; }
+    LV.sweptTold = true; toast(`Splash! ${lose} salmon wriggled free. ${LV.fishGot} of ${LV.need} left.`, 3);
+  };
+  LV.onSwim = dt => {
+    LV.current = P.z > -5 && !P.diving; if (!LV.current) return;
+    if (!LV.sweptTold) { LV.sweptTold = true; toast('Whoa! The creek is too fast to swim. It sweeps Squatchy back downstream!', 3.6); }
+    P.coyote = 0; P.jumpBuf = 0; P.vz = Math.min(P.vz, 1.5);              // no hopping out onto pads, logs or rocks, and no swimming upstream
+    P.z -= CUR * dt; if (Math.abs(P.x) > 11) P.x -= Math.sign(P.x) * 3.5 * dt;   // carried down the middle of the creek
+    P.face = lerp(P.face, Math.PI + Math.sin(LV.t * 5) * .5, .08);      // tumbling along feet first
+    const b = support(P.x, P.z - 1.3, LV.waterY + 2);                    // washed up against a bank: scramble out there
+    if (b && b.type === 'box' && b.hd >= 4 && !b.mv && topAt(b, P.x, P.z - 1.3) > LV.waterY - .2) { splashAt(P.x, P.z, { d:1.4, grow:2.5, drops:24 }); P.swimming = false; P.z = b.z + b.hd - 1.1; P.y = topAt(b, P.x, P.z) + .05; P.vy = 5; P.vx = P.vz = 0; P.face = Math.PI; P.coyote = 0; sfx.jump(); }   // hauled out onto the bank, whatever he was pushing
+  };
+  { // foam streaks racing downstream, so the current shows
+    const fm = mat('#ffffff', { unlit:true, alpha:.3 }), streaks = [];
+    for (let i = 0; i < 34; i++) { const f = own(box(.16 + Math.random() * .12, .02, 1.4 + Math.random() * 2.2, fm)); markDyn(f); streaks.push({ m:f, x:-24 + Math.random() * 48, z:-12 + Math.random() * 104, v:CUR * (.8 + Math.random() * .5) }); }
+    LV.anims.push(dt => { for (const k of streaks) { k.z -= k.v * dt; if (k.z < -12) { k.z = 92; k.x = -24 + Math.random() * 48; } k.m.position.set(k.x, LV.waterY + .04, k.z); } });
+  }
 }
 
 // the secret cave behind Salmon Falls: jump off the big rock through the water to find it
@@ -3307,7 +3329,7 @@ function stepSwim(dt, m) {
     const plunge = LV.bedY != null && (P.airDive || P.vy < -9);
     if (plunge) { P.diving = true; P.vy = clamp(P.vy * .55, -9, -3.5); P.airDive = false; }   // a big jump or a head-first dive goes deep, then he floats back up
     P.swimming = true; P.vx *= plunge ? .7 : .4; P.vz *= plunge ? .7 : .4; sfx.splash(); splashAt(P.x, P.z, { d:1.6, grow:3, a:.9, life:1, drops:40 });
-    if (LV.levelSwim) { LV.falls++; if (!LV.swimTold) { LV.swimTold = true; toast('Splash! Squatchy can swim. Paddle into a bank to climb out.', 3.5); } }   // a splash still counts against a "stay dry" star
+    if (LV.levelSwim) { LV.falls++; if (LV.onSplash) LV.onSplash(); if (!LV.swimTold) { LV.swimTold = true; toast('Splash! Squatchy can swim. Paddle into a bank to climb out.', 3.5); } }   // a splash still counts against a "stay dry" star
     else if (!SAVE.swam) { SAVE.swam = true; persist(); toast(isTouch ? 'Squatchy can swim! Tap Jump for a big stroke (or to climb out at the bank). Hold Dive to go under!' : 'Squatchy can swim! Space = big stroke (or climb out at the bank). Hold Shift to dive under!', 5); }
   }
   const top = LV.waterY - SWIM_D, diveKey = keys.dive || input.diveHeld || input.gpDive;
@@ -3333,7 +3355,7 @@ function stepSwim(dt, m) {
       P.jumpBuf = 0; P.burstT = .7; P.vx += fx * 4.5; P.vz += fz * 4.5; P.strokeT = (P.strokeT || 0) + .8;
       splashAt(P.x + fx * 1.1, P.z + fz * 1.1, { d:1.2, grow:2.2, a:.7, life:.7, drops:16 }); sfx.splash();
     }
-    if (P.bumped && m.mag > .3) {   // paddle into the bank: scramble out, or climb it if it's too tall to hop
+    if (P.bumped && m.mag > .3 && !LV.current) {   // paddle into the bank: scramble out, or climb it if it's too tall to hop
       const hc = P.hitC;
       if (hc && canClimb(hc) && hc.top - LV.waterY > 2.1 && hc.bottom <= P.y + .5) { P.swimming = false; P.diving = false; P.y = Math.max(P.y, LV.waterY - .3); startClimb(hc); return; }
       P.vy = 14; P.swimming = false; P.coyote = 0; sfx.jump();
@@ -3346,7 +3368,7 @@ function stepSwim(dt, m) {
     if (cx !== P.x || cz !== P.z) { P.x = cx; P.z = cz; if (!LV.farWarn) { LV.farWarn = true; toast('That\'s far enough! Mama wouldn\'t want Squatchy out in the deep water.', 2.6); } }
     else if (LV.farWarn && Math.abs(P.x - (B[0] + B[1]) / 2) < (B[1] - B[0]) / 2 - 10) LV.farWarn = false;
   }
-  if (LV.onSwim) LV.onSwim();
+  if (LV.onSwim) LV.onSwim(dt);
 }
 const P = { x:0, y:0, z:0, vx:0, vy:0, vz:0, face:0, grounded:true, coyote:0, jumpBuf:0, onC:null, bouncing:false, safe:{ x:0, y:0, z:0 }, mode:'walk', head:0, spd:0, fuel:3, gvy:0, hidden:false, inv:0, trick:null, airTricks:[], airT:0 };
 let yaw = Math.PI, pitch = .36, camDistWant = 9.5, camDist = 9.5;
@@ -3677,7 +3699,7 @@ function collect(dt) {
   for (const p of LV.pads) if (riding() && P.grounded && Math.abs(P.x - p.x) < 1.7 && Math.abs(P.z - p.z) < 1.9 && !p.used) { p.used = true; P.spd = Math.min(P.spd + 7, 38); P.boosted = 2.5; sfx.boost(); toast('Boost!', .8); }
   if (LV.fish) for (const f of LV.fish) if (f.air && Math.hypot(f.pos.x - P.x, f.pos.z - P.z, f.pos.y - cy) < 1.45) {
     f.air = false; f.wait = 1.8 + R() * 2; LV.fishGot++; questAdd('salmon'); sfx.fish(); squatchy.cheer = .7;
-    if (LV.fishGot === LV.need) { const g = LV.goal; g.locked = false; g.item.setEnabled(true); g.beam.setEnabled(true); sfx.cone(); toast('8 salmon! Now grab the biggest one on the middle rock.', 3.5); }
+    if (LV.fishGot === LV.need) { const g = LV.goal; g.locked = false; g.item.setEnabled(true); g.beam.setEnabled(true); sfx.cone(); toast('8 salmon! The giant one just leapt right up the falls. Climb the cliff after it!', 4.5); }
     else if (LV.fishGot < LV.need) toast(`Caught a salmon! ${LV.fishGot} of ${LV.need}`, 1.5);
   }
   if (LV.place.id === 'frosty' && LV.finishT == null && P.z > LV.finishZ) {
