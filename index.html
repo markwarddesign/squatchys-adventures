@@ -411,7 +411,7 @@ function drawSky(th) {
   const c = skyTex.getContext(), g = c.createLinearGradient(0, 0, 0, 256);
   g.addColorStop(0, th.sky[0]); g.addColorStop(.47, th.sky[1]); g.addColorStop(.52, th.sky[2]); g.addColorStop(1, th.sky[2]);
   c.globalAlpha = 1; c.fillStyle = g; c.fillRect(0, 0, 128, 256);
-  if (th.stars) { const r = rng(3); c.fillStyle = '#ffffff'; for (let i = 0; i < 160; i++) { c.globalAlpha = .4 + r() * .6; c.fillRect(r() * 128, r() * 118, r() < .2 ? 2 : 1, 1); } c.globalAlpha = 1; }
+  if (th.stars) { const r = rng(3), sa = th.stars === true ? 1 : th.stars; c.fillStyle = '#ffffff'; for (let i = 0; i < 160; i++) { c.globalAlpha = (.4 + r() * .6) * sa; c.fillRect(r() * 128, r() * 118, r() < .2 ? 2 : 1, 1); } c.globalAlpha = 1; }
   skyTex.update();
 }
 drawSky({ sky:['#5fb0e6', '#a9dcf2', '#d7f0f7'] });
@@ -1862,6 +1862,12 @@ const STORY = {
     talk:[['bob', 'Jump at a vine to grab it. Push forward to swing higher, then press Jump to let go at the top of the swing!']],
     outro:[['squatchy', 'Golden bananas! I can see the whole jungle from up here.'], ['bob', 'That\'s my cousin! Come back and swing any time. Bring Mama next time!']],
   },
+  grotto:{
+    goalText:'Find the Moon Agate',
+    intro:[['squatchy', 'Whoa... the pond goes all the way down to HERE? Everything is glowing!'], ['squatchy', 'Wait until Mama hears about this. No, wait. It\'s a secret!']],
+    tasks:[{ id:'goal', text:'Cross the grotto and find the Moon Agate' }],
+    outro:[['squatchy', 'The Moon Agate! It glows just like the mushrooms. Our best secret yet.']],
+  },
   island:{
     goalText:'Find 5 shells and climb the old lookout',
     intro:[['ollie', 'Squatchy?! You SWAM all the way out here?'], ['squatchy', 'I didn\'t even know I could swim! What is this place?'], ['ollie', 'Secret Island! Only otters know about it... and now you. Penny will never find us here.'], ['ollie', 'Help me find 5 shiny shells for my collection, then climb the old fire lookout. There\'s something up top!']],
@@ -2009,7 +2015,7 @@ function signTex(text, sub, bg = '#6b4423') {
 }
 function trailhead(i) {
   const T = TRAILS[i], p = PLACES[i], open = unlocked(i), face = Math.atan2(-T.x, -T.z);   // faces the den
-  const n = new BABYLON.TransformNode('arch', scene); n.parent = LV.root; n.position.set(T.x, 0, T.z); n.rotation.y = face;
+  const n = new BABYLON.TransformNode('arch', scene); n.parent = LV.root; n.position.set(T.x, LV.hf ? LV.hf(T.x, T.z) : 0, T.z); n.rotation.y = face;
   const P_ = (m, x, y, z, material) => { m.parent = n; at(m, x, y, z); m.material = material; m.isPickable = false; shadows.addShadowCaster(m); m.receiveShadows = true; return m; };
   [-1, 1].forEach(s => { P_(cylT(.5, .65, 5, 10, M.bark), s * 2.6, 2.5, 0, M.bark); P_(sphere(.5, 10), s * 2.6, 5.15, 0, open ? mat('#ffd86a', { emit:'#ffb020' }) : mat('#666666')); });
   const beam = P_(cylT(.45, .45, 6.4, 10, M.bark), 0, 4.6, 0, M.bark); beam.rotation.z = Math.PI / 2;
@@ -2632,14 +2638,25 @@ async function lookStart() {
   if (!BABYLON.GLTF2) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/babylonjs-loaders@9.38.1/babylonjs.loaders.min.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
   scene.environmentTexture = BABYLON.CubeTexture.CreateFromPrefilteredData('https://assets.babylonjs.com/environments/environmentSpecular.env', scene); scene.environmentIntensity = .85;
   await Promise.all(KIT_LIST.map(async n => { const i = n.lastIndexOf('/'); KIT_CACHE[n.slice(i + 1)] = await BABYLON.SceneLoader.LoadAssetContainerAsync(KIT + n.slice(0, i + 1), n.slice(i + 1) + '.gltf', scene); }));
-  $('loading').style.display = 'none'; startPlace(LOOK);
+  LOOK_TRAILS.forEach(([x, z], i) => { TRAILS[i].x = x; TRAILS[i].z = z; });
+  Object.assign(VALLEY, { theme:'look', build:buildLook }); ENV.valley = ENV.look;
+  Object.assign(PLACES[0], { theme:'look', build:buildMeadowNew, chal:{ text:'Finish in under 3:00', ok:() => LV.time < 180, hud:() => `⏱ under 3:00` } }); ENV.meadow = ENV.look; STORY.meadow.extra = meadowExtraNew;
+  Object.assign(PLACES[1], { theme:'look', build:buildSalmonNew }); ENV.salmon = { floor:-14, waterY:-.7, killY:-13 }; STORY.salmon.extra = salmonExtraNew;
+  Object.assign(PLACES[2], { theme:'look', build:buildCampNew }); ENV.camp = ENV.look; ENV.grotto = ENV.look;
+  $('loading').style.display = 'none'; startPlace(VALLEY);
 }
+let LOOK_TREE = null;
 // place one kit model: h = how tall it should stand, r = how wide its solid trunk or body is (0 = walk through)
 function kit(name, x, z, h, o = {}) {
   const c = KIT_CACHE[name]; if (!c) return null;
+  if (LV.hf && o.top == null && /^tree/.test(name)) { let lo = 1e9, hi = -1e9; for (let i = 0; i < 8; i++) { const g = LV.hf(x + Math.cos(i * .785) * 2, z + Math.sin(i * .785) * 2); lo = Math.min(lo, g); hi = Math.max(hi, g); } if (hi - lo > 5.2) return null; }   // trees only grow on gentle ground, never out of a cliff
+  if (/^tree/.test(name) && !c.treeMat) { c.treeMat = true; c.meshes.forEach(m => { if (m.material) { LOOK_TREE = LOOK_TREE || m.material.clone('treeM'); m.material = LOOK_TREE; } }); }
   const e = c.instantiateModelsToScene(n => n, false, { doNotInstantiate:!o.inst }), hold = new BABYLON.TransformNode('kit', scene); hold.parent = LV.root;
   e.rootNodes.forEach(n => { n.parent = hold; });
-  const b = hold.getHierarchyBoundingVectors(true), s = h / Math.max(.01, b.max.y - b.min.y), top = o.top ?? (LV.hf ? LV.hf(x, z) - (o.sink || 0) : 0);
+  const b = hold.getHierarchyBoundingVectors(true), s = h / Math.max(.01, b.max.y - b.min.y), fr = Math.max(Math.abs(b.min.x), Math.abs(b.max.x), Math.abs(b.min.z), Math.abs(b.max.z)) * s * (/^trees_/.test(name) ? .5 : .22);   // a clump of trees stands on a wide base; a single tree on its trunk
+  // seat it at the lowest ground under its footprint, so nothing hangs in the air on a slope
+  let gy = LV.hf ? LV.hf(x, z) : 0; if (LV.hf && o.top == null) for (let i = 0; i < 8; i++) gy = Math.min(gy, LV.hf(x + Math.cos(i * .785) * fr, z + Math.sin(i * .785) * fr));
+  const top = o.top ?? (LV.hf ? gy - (o.sink || 0) : 0);
   hold.scaling.setAll(s); hold.rotation.y = o.rot ?? Math.random() * 6.283; hold.position.set(x, top - b.min.y * s, z);
   hold.getChildMeshes().forEach(m => { m.isPickable = o.r >= 3;   // buildings push the camera in front of them (trees don't: there are too many to dodge)
     m.receiveShadows = true; if (o.cast !== false) shadows.addShadowCaster(m); if (o.glow && m.material) { m.material = m.material.clone('kitGlow'); m.material.emissiveColor = hex(o.glow); LV.disposables.push(m.material); } });
@@ -2652,6 +2669,9 @@ function kit(name, x, z, h, o = {}) {
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const polyD = (pts, x, z) => { let best = 1e9; for (let i = 0; i < pts.length - 1; i++) { const [x0, z0] = pts[i], [x1, z1] = pts[i + 1], vx = x1 - x0, vz = z1 - z0, u = clamp(((x - x0) * vx + (z - z0) * vz) / (vx * vx + vz * vz), 0, 1); best = Math.min(best, Math.hypot(x - x0 - vx * u, z - z0 - vz * u)); } return best; };
 const LOOK_PATHS = [[[0, -30], [1.5, -16], [-2.5, -8], [-3, 0], [1, 7], [2, 14], [3, 17]], [[-3, 0], [16, 6], [30, 15], [41, 18], [58, 20], [80, 20]], [[0, -30], [3, -44], [7, -60], [10, -80]], [[-3, 0], [-22, -2], [-41, -5]], [[1, 7], [-12, 22], [-23, 32]], [[2, 14], [14, 40], [16, 70], [10, 96]]];
+// where each trail leaves the valley, in story order (west, southwest, south, northwest, southeast, east, northeast, north)
+const LOOK_TRAILS = [[-125, 32], [-85, -85], [-30, -128], [-95, 80], [85, -85], [140, 22], [105, 82], [30, 128]];
+LOOK_PATHS.push([[-23, 32], [-70, 40], [-125, 32]], [[7, -60], [-40, -75], [-85, -85]], [[10, -80], [-10, -106], [-30, -128]], [[-23, 32], [-55, 60], [-95, 80]], [[7, -60], [45, -72], [85, -85]], [[80, 20], [110, 20], [140, 22]], [[58, 20], [84, 46], [105, 82]], [[12, 106], [30, 128]]);
 const LOOK_RIVER = [[24, 108], [38, 84], [44, 52], [41, 18], [30, -14], [3, -44], [-30, -48], [-56, -30]];
 const lookPathD = (x, z) => { let b = 1e9; for (const p of LOOK_PATHS) b = Math.min(b, polyD(p, x, z)); return b; };
 const lookLake = (x, z) => { const l = 1 - sstep(.72, 1.05, Math.hypot((x + 80) / 38, (z + 6) / 29) + fbm(x * .05, 5, z * .05) * .12); return l * sstep(5, 11, Math.hypot(x + 84, z + 9)); };   // the island pokes up in the middle
@@ -2667,31 +2687,36 @@ function lookH(x, z) {
   if (z < 104) h = lerp(h, -4.2, 1 - sstep(2.4, 7, polyD(LOOK_RIVER, x, z)));
   return lerp(h, -6.5, lookLake(x, z));
 }
-function lookGround() {
-  const N = 236, S = 440, wy = LV.waterY, pos = [], col = [], idx = [], lin = c => hex(c).toLinearSpace(), HT = new Float32Array((N + 1) * (N + 1));
+function landGround(L) {
+  const N = 236, S = 440, wy = LV.waterY, pos = [], col = [], GK = [], SK = [], idx = [], lin = c => hex(c).toLinearSpace(), HT = new Float32Array((N + 1) * (N + 1));
   const g1 = lin('#5fae3c'), g2 = lin('#3f8f34'), g3 = lin('#86c44a'), dirt = lin('#a9783f'), rock = lin('#93897a'), rock2 = lin('#5f5a58'), sand = lin('#e6d2a0'), bed = lin('#3f7f78'), moss = lin('#2f9a80'), violet = lin('#3d3270'), high = lin('#9ad066'), snow = lin('#f2f6fa');
-  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) HT[j * (N + 1) + i] = lookH((i / N - .5) * S, 4 + (j / N - .5) * S);
+  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) HT[j * (N + 1) + i] = L.H((i / N - .5) * S, 4 + (j / N - .5) * S);
   const cell = S / N, hAt = (i, j) => HT[clamp(j, 0, N) * (N + 1) + clamp(i, 0, N)];
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
     const x = (i / N - .5) * S, z = 4 + (j / N - .5) * S, h = hAt(i, j); pos.push(x, h, z);
-    const slope = Math.hypot(hAt(i + 1, j) - hAt(i - 1, j), hAt(i, j + 1) - hAt(i, j - 1)) / (2 * cell), Z = lookZone(x, z);
+    const slope = Math.hypot(hAt(i + 1, j) - hAt(i - 1, j), hAt(i, j + 1) - hAt(i, j - 1)) / (2 * cell), Z = L.zone(x, z);
     const n = fbm(x * .09, 2.2, z * .09), c = BABYLON.Color3.Lerp(g1, n > 0 ? g3 : g2, Math.min(1, Math.abs(n) * 1.6));
     const mix = (to, k) => { c.r = lerp(c.r, to.r, k); c.g = lerp(c.g, to.g, k); c.b = lerp(c.b, to.b, k); };
     mix(moss, Z.grove * .8); mix(violet, Z.hollow * .85); mix(high, Z.plat * .6);
-    mix(dirt, 1 - sstep(1.3, 2.7, lookPathD(x, z) + fbm(x * .5, 7, z * .5) * .5));
+    mix(dirt, 1 - sstep(1.3, 2.7, L.pathD(x, z) + fbm(x * .5, 7, z * .5) * .5));
     { const band = .5 + .5 * Math.sin(h * 1.3 + fbm(x * .06, 3, z * .06) * 5), rk = BABYLON.Color3.Lerp(rock, rock2, band); mix(rk, sstep(.7, 1.1, slope)); } mix(snow, sstep(34, 44, h));
     if (h < wy + 1.4 && Z.hollow < .2) mix(sand, 1 - sstep(.35, 1.2, Math.abs(h - wy - .1)));
     if (h < wy - .2) mix(bed, sstep(.2, 2.6, wy - h));
     col.push(c.r, c.g, c.b, 1);
+    GK.push(clamp((c.g - Math.max(c.r, c.b)) * 6, 0, 1) * (1 - Z.hollow)); SK.push((h > wy + .4 ? 1 : 0) * (1 - sstep(.7, 1.1, slope)) * (1 - Z.hollow * .8));
   }
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + 1, c2 = a + N + 1, d2 = c2 + 1; idx.push(a, b, c2, b, d2, c2); }
   const nor = []; BABYLON.VertexData.ComputeNormals(pos, idx, nor);
-  const m = new BABYLON.Mesh('ground', scene), vd = new BABYLON.VertexData(); vd.positions = pos; vd.indices = idx; vd.normals = nor; vd.colors = col; vd.applyToMesh(m);
+  const m = new BABYLON.Mesh('ground', scene), vd = new BABYLON.VertexData(); vd.positions = pos; vd.indices = idx; vd.normals = nor; vd.colors = col; vd.applyToMesh(m, true);
   const gm = new BABYLON.PBRMaterial('groundM', scene); gm.albedoColor = C3.White(); gm.roughness = .96; gm.metallic = 0; gm.environmentIntensity = .7; m.material = gm; LV.disposables.push(gm);
   finish(m, { cast:false });
+  // the seasons repaint the grass and lay snow on the flat ground
+  { const out = new Float32Array(col.length), T = [[lin('#9bdc52'), .4, 0], [null, 0, 0], [lin('#c79a34'), .62, 0], [lin('#b9c2a0'), .5, .93]], white = lin('#eef3fa');
+    LV.paintGround = sn => { const [gc, gk, sk] = T[sn]; for (let v = 0, n = GK.length; v < n; v++) { let r = col[v * 4], g = col[v * 4 + 1], b = col[v * 4 + 2]; if (gc) { const k = gk * GK[v]; r = lerp(r, gc.r, k); g = lerp(g, gc.g, k); b = lerp(b, gc.b, k); } if (sk) { const k = sk * SK[v]; r = lerp(r, white.r, k); g = lerp(g, white.g, k); b = lerp(b, white.b, k); } out[v * 4] = r; out[v * 4 + 1] = g; out[v * 4 + 2] = b; out[v * 4 + 3] = 1; } m.updateVerticesData(BABYLON.VertexBuffer.ColorKind, out); }; }
   // the ground is one height-field collider; below wading depth it drops away so he floats and swims
-  LV.hf = lookH;
-  addBox(0, 4, S / 2, S / 2, 90, -14, { noClimb:true, hf:(x, z) => { const h = lookH(x, z); return h < wy - .55 ? h - 3 : h; } });
+  LV.hf = L.H;
+  { let lo = 0; for (let x = -216; x <= 216; x += 3) for (let z = -210; z <= 222; z += 3) lo = Math.min(lo, L.H(x, z)); LV.bedY = Math.max(lo, LV.waterY - 18) - .05; }   // the deepest bed, so he can dive wherever there is water
+  addBox(0, 4, S / 2, S / 2, 90, -14, { noClimb:true, hf:(x, z) => { const h = L.H(x, z); return h < wy - .55 ? h - 3 : h; } });
   for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283; addCyl(Math.cos(a) * 200, 4 + Math.sin(a) * 200, 17, 140, -14, { block:true, noClimb:true }); }
   // grass grows in a ring round Squatchy and is re-sown as he travels, so the whole valley is grassy
   const hg = (x, z) => { const fi = clamp((x / S + .5) * N, 0, N - 1.001), fj = clamp(((z - 4) / S + .5) * N, 0, N - 1.001), i = Math.floor(fi), j = Math.floor(fj), u = fi - i, v = fj - j; return lerp(lerp(hAt(i, j), hAt(i + 1, j), u), lerp(hAt(i, j + 1), hAt(i + 1, j + 1), u), v); };
@@ -2705,8 +2730,8 @@ function lookGround() {
       const h1 = hash(i, j); if (h1 < .22) continue;
       const x = (i + hash(j, i + 7) - .5) * gc, z = (j + hash(i + 3, j) - .5) * gc, d = Math.hypot(x - P.x, z - P.z); if (d > GR) continue;
       const h = hg(x, z); if (h < wy + .35 || h > 30) continue;
-      if (Math.abs(hg(x + 1, z) - h) + Math.abs(hg(x, z + 1) - h) > 1.3 || lookPathD(x, z) < 2.3) continue;
-      const Zh = Math.hypot(x - 10, z + 98) < 24; if (Zh && h1 < .8) continue;
+      if (Math.abs(hg(x + 1, z) - h) + Math.abs(hg(x, z + 1) - h) > 1.3 || L.pathD(x, z) < 2.3) continue;
+      const Zh = L.bare && L.bare(x, z); if (Zh && h1 < .8) continue;
       const sc = (.75 + h1 * .6) * sstep(GR, GR - 12, d), a = h1 * 40, c = Math.cos(a) * sc, sn = Math.sin(a) * sc;
       out.push(c, 0, -sn, 0, 0, sc * (.8 + hash(i, j + 9) * .5), 0, 0, sn, 0, c, 0, x, h, z, 1);
     }
@@ -2716,11 +2741,12 @@ function lookGround() {
   // steep ground is slippery: he slides back down, so cliffs and mountains are real walls
   LV.anims.push(dt => {
     if (state !== 'play' || !P.grounded || P.swimming || P.climbing) return;
-    const h0 = lookH(P.x, P.z); if (Math.abs(P.y - h0) > .3) return;
-    const e = .6, gx = (lookH(P.x + e, P.z) - lookH(P.x - e, P.z)) / (2 * e), gz = (lookH(P.x, P.z + e) - lookH(P.x, P.z - e)) / (2 * e), sl = Math.hypot(gx, gz);
+    const h0 = L.H(P.x, P.z); if (Math.abs(P.y - h0) > .3) return;
+    const e = .6, gx = (L.H(P.x + e, P.z) - L.H(P.x - e, P.z)) / (2 * e), gz = (L.H(P.x, P.z + e) - L.H(P.x, P.z - e)) / (2 * e), sl = Math.hypot(gx, gz);
     if (sl > 1.3) { const k = Math.min(dt, .05) * 11; P.x -= gx / sl * k; P.z -= gz / sl * k; }
   });
 }
+function lookGround() { landGround({ H:lookH, zone:lookZone, pathD:lookPathD, bare:(x, z) => Math.hypot(x - 10, z + 98) < 24 }); }
 // far mountains in fading blues, a low sun with a halo, and a huge ringed planet hanging over the valley
 function lookSky() {
   const mm = new BABYLON.StandardMaterial('ridgeM', scene); mm.disableLighting = true; mm.diffuseColor = C3.Black(); mm.emissiveColor = C3.White(); mm.specularColor = C3.Black(); mm.backFaceCulling = false; mm.fogEnabled = false; LV.disposables.push(mm);
@@ -2748,11 +2774,78 @@ function lookSky() {
   hole.scaling.y = .02; hole.material = rm; hole.parent = planet; hole.rotation.x = .25; hole.isPickable = false; hole.applyFog = false;
   const hole2 = hole.clone('ring3'); hole2.parent = planet; hole2.scaling.set(1.14, .02, 1.14);
   [planet, hole, hole2].forEach(m => { glow.addExcludedMesh(m); m.alwaysSelectAsActiveMesh = true; }); LV.disposables.push(planet, pm, pt, rm);
+  lookClock(mm, disc, pm, rm); snowPrints(LV.hf);
   LV.anims.push(() => { const d = sun.direction, l = d.length(), cp = camera.position; disc.position.set(cp.x - d.x / l * 420, cp.y - d.y / l * 420, cp.z - d.z / l * 420); planet.position.set(cp.x + 170, cp.y + 150, cp.z + 400); });
+}
+// day and night roll round every ten minutes, and each dawn brings the next season
+const SEASONS = [
+  { name:'Spring', sub:'Blossom on the breeze', tree:[1.25, 1.3, .85], emit:'#000000', grass:[1.1, 1.2, .8], gEmit:'#0c1a0a', fall:['#ffc6de', '#fff0f6', 26, .16, .3] },
+  { name:'Summer', sub:'Long golden days', tree:[1, 1, 1], emit:'#000000', grass:[1, 1, 1], gEmit:'#0c1a0a', fall:null },
+  { name:'Autumn', sub:'The leaves are turning', tree:[2.5, .95, .45], emit:'#1a0900', grass:[1, .8, .4], gEmit:'#5a3c06', fall:['#e8862a', '#d8b23a', 40, .2, .38] },
+  { name:'Winter', sub:'Snow in the valley', tree:[1.15, 1.25, 1.35], emit:'#2c343c', grass:[.9, .8, .9], gEmit:'#8c98a4', fall:['#ffffff', '#e6f0ff', 260, .12, .3] },
+];
+const SKY_KEYS = [   // hour, sky top / middle / horizon, fog, sun colour, sun, sky light, exposure, far ridges, reflections, stars
+  [0, '#040820', '#0a1338', '#1a2858', '#141e42', '#8ea6ff', .42, .2, 1.02, '#3a4a86', .2, 1],
+  [4.8, '#040820', '#0a1338', '#1a2858', '#141e42', '#8ea6ff', .42, .2, 1.02, '#3a4a86', .2, 1],
+  [6.4, '#2c4c9c', '#f0a274', '#ffd9a8', '#efc6a6', '#ffb070', 1.0, .32, 1.08, '#e8b0a0', .5, .1],
+  [9, '#0f58c8', '#3d9cf0', '#bfe2f8', '#cfe6f3', '#ffe0b0', 1.5, .42, 1.12, '#ffffff', .85, 0],
+  [16.5, '#0f58c8', '#3d9cf0', '#bfe2f8', '#cfe6f3', '#ffe0b0', 1.5, .42, 1.12, '#ffffff', .85, 0],
+  [19, '#2a2878', '#e0627c', '#ffb070', '#e6a690', '#ff8a50', .95, .3, 1.08, '#d890a0', .45, .15],
+  [21, '#040820', '#0a1338', '#1a2858', '#141e42', '#8ea6ff', .42, .2, 1.02, '#3a4a86', .2, 1],
+  [24, '#040820', '#0a1338', '#1a2858', '#141e42', '#8ea6ff', .42, .2, 1.02, '#3a4a86', .2, 1]];
+function lookClock(ridgeM, disc, planetM, ringM) {
+  const q = new URLSearchParams(location.search), fixed = q.has('hour') || !!LV.holdHour, css = c => `rgb(${Math.round(c.r * 255)},${Math.round(c.g * 255)},${Math.round(c.b * 255)})`;
+  LV.hour = q.has('hour') ? +q.get('hour') : LV.startHour ?? 8.5; LV.season = q.has('season') ? clamp(+q.get('season') | 0, 0, 3) : LV.startSeason ?? 1;
+  let drawn = -9;
+  LV.setSeason = (sn, quiet) => {
+    const S = SEASONS[LV.season = sn];
+    if (LV.paintGround) LV.paintGround(sn);
+    if (LOOK_TREE) { LOOK_TREE.albedoColor = new C3(...S.tree); LOOK_TREE.emissiveColor = hex(S.emit); }
+    bladeMat.diffuseColor = new C3(...S.grass); bladeMat.emissiveColor = hex(S.gEmit);
+    snowfall.stop(); if (S.fall) { const a = hex(S.fall[0]), b = hex(S.fall[1]); snowfall.color1.set(a.r, a.g, a.b, .95); snowfall.color2.set(b.r, b.g, b.b, .8); snowfall.emitRate = S.fall[2]; snowfall.minSize = S.fall[3]; snowfall.maxSize = S.fall[4]; snowfall.start(); }
+    if (!quiet) banner(S.name, S.sub, 3);
+  };
+  LV.setSeason(LV.season, true);
+  LV.anims.push(dt => {
+    if (!LV.seasoned) { LV.seasoned = true; LV.setSeason(LV.season, true); }   // once the trees exist
+    const h0 = LV.hour; if (!fixed) LV.hour = (LV.hour + dt * 24 / 600 * (LV.hour > 21 || LV.hour < 4.8 ? 2.2 : 1)) % 24;   // the night goes by quicker
+    const h = LV.hour; if (h0 < 5.6 && h >= 5.6 && !fixed && !LV.noSeasonTurn) LV.setSeason((LV.season + 1) % 4);
+    let i = 0; while (SKY_KEYS[i + 1][0] <= h && i < SKY_KEYS.length - 2) i++;
+    const A = SKY_KEYS[i], B = SKY_KEYS[i + 1], u = clamp((h - A[0]) / (B[0] - A[0]), 0, 1), cl = n => BABYLON.Color3.Lerp(hex(A[n]), hex(B[n]), u), nm = n => lerp(A[n], B[n], u);
+    const day = h > 5.4 && h < 20, a = day ? (h - 5.4) / 14.6 * Math.PI : 0, dip = Math.min(1, Math.abs(h - 20) / .5, Math.abs(h - 5.4) / .5);
+    if (day) sun.direction.set(-Math.cos(a) * .9, -Math.max(.16, Math.sin(a) * .78), .5); else sun.direction.set(.55, -.72, -.4);   // the moon rides opposite
+    SUN_DIR.copyFrom(sun.direction).normalize();
+    sun.diffuse = cl(5); sun.intensity = nm(6) * (.25 + .75 * dip); hemi.intensity = nm(7); pipe.imageProcessing.exposure = nm(8);
+    const fog = cl(4); scene.fogColor = fog; scene.clearColor.set(fog.r, fog.g, fog.b, 1);
+    ridgeM.emissiveColor = cl(9); scene.environmentIntensity = nm(10);
+    disc.scaling.setAll(day ? 1 : .42); disc.visibility = dip;
+    const st = nm(11); planetM.alpha = .55 + .4 * st; ringM.alpha = .3 + .35 * st;
+    if (Math.abs(h - drawn) > .04) { drawn = h; drawSky({ sky:[css(cl(1)), css(cl(2)), css(cl(3))], stars:st > .02 ? st : 0 }); }
+  });
+}
+// big squatch footprints wherever he walks on snow
+function snowPrints(H) {
+  const N = 48, LIFE = 16, src = new BABYLON.Mesh('prints', scene), pos = [], idx = [], ell = (cx, cz, rx, rz) => { const k = pos.length / 3; pos.push(cx, 0, cz); for (let i = 0; i <= 12; i++) { const a = i / 12 * 6.283; pos.push(cx + Math.cos(a) * rx, 0, cz + Math.sin(a) * rz); } for (let i = 0; i < 12; i++) idx.push(k, k + 1 + i, k + 2 + i); };
+  ell(0, -.08, .3, .5); [[-.26, .07], [-.13, .08], [0, .09], [.13, .1], [.27, .12]].forEach(([dx, r], i) => ell(dx, .5 + .07 * Math.sin((i + .5) / 5 * Math.PI), r, r));   // a sole and five toes
+  const vd = new BABYLON.VertexData(); vd.positions = pos; vd.indices = idx; vd.normals = pos.map((v, i) => i % 3 === 1 ? 1 : 0); vd.applyToMesh(src);
+  const pm = new BABYLON.StandardMaterial('printM', scene); pm.diffuseColor = C3.Black(); pm.emissiveColor = hex('#46587a'); pm.disableLighting = true; pm.specularColor = C3.Black(); pm.backFaceCulling = false; pm.zOffset = -4; src.material = pm;
+  src.parent = LV.root; src.isPickable = false; src.isVisible = false; LV.disposables.push(src, pm);
+  const pool = []; let n = 0, lx = 1e9, lz = 1e9, side = 1;
+  LV.anims.push(dt => {
+    for (const f of pool) if (f && f.age < LIFE) { f.age += dt; f.visibility = .5 * clamp((LIFE - f.age) / 6, 0, 1); if (f.age >= LIFE) f.setEnabled(false); }   // they soften and melt away
+    if (LV.season !== 3 || state !== 'play' || !P.grounded || P.swimming || Math.hypot(P.x - lx, P.z - lz) < .95) return;
+    const g = H(P.x, P.z); if (Math.abs(P.y - g) > .3) return;      // only on the snowy ground itself
+    lx = P.x; lz = P.z; side = -side;
+    const x = P.x + Math.cos(P.face) * side * .34, z = P.z - Math.sin(P.face) * side * .34;
+    let f = pool[n % N]; if (!f) { f = pool[n % N] = src.clone('print'); f.parent = LV.root; f.isPickable = false; f.isVisible = true; LV.disposables.push(f); }
+    f.age = 0; f.visibility = .5; f.setEnabled(true);
+    const fx = Math.sin(P.face) * .5, fz = Math.cos(P.face) * .5;
+    f.position.set(x, Math.max(H(x, z), H(x + fx, z + fz), H(x - fx, z - fz)) + .09, z); f.rotation.y = P.face; n++;
+  });
 }
 // surreal set pieces
 function giantShroom(x, z, H, R0, capCol, spotCol) {
-  const b = lookH(x, z) - .3, stem = finish(at(cylT(R0 * .32, R0 * .5, H, 14, mat('#f3ead8')), x, b + H / 2, z));
+  const b = LV.hf(x, z) - .3, stem = finish(at(cylT(R0 * .32, R0 * .5, H, 14, mat('#f3ead8')), x, b + H / 2, z));
   const cap = at(BABYLON.MeshBuilder.CreateSphere('gcap', { diameter:R0 * 2, segments:20, slice:.5 }, scene), x, b + H - .2, z); cap.scaling.y = .6; cap.material = mat(capCol, { spec:.25 }); finish(cap);
   const under = at(BABYLON.MeshBuilder.CreateDisc('gund', { radius:R0 * .98, tessellation:24 }, scene), x, b + H - .18, z); under.rotation.x = -Math.PI / 2; under.material = mat('#f7e6d0', { emit:'#5a4a3a' }); finish(under, { cast:false });
   for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + R0, p = .35 + (i % 3) * .28, s = finish(at(sphere(R0 * (.2 + (i % 2) * .1), 10), x + Math.sin(p) * Math.cos(a) * R0 * .97, b + H - .2 + Math.cos(p) * R0 * .6 * .97, z + Math.sin(p) * Math.sin(a) * R0 * .97), { cast:false }); s.scaling.y = .35; s.material = mat(spotCol, { emit:spotCol }); }
@@ -2760,7 +2853,7 @@ function giantShroom(x, z, H, R0, capCol, spotCol) {
   return b + H + R0 * .42;
 }
 function crystal(x, z, h, colr, lean = 0) {
-  const b = lookH(x, z) - .5, m = mat(colr, { emit:hex(colr).scale(.38).toHexString(), alpha:.94, spec:.9 }), n = new BABYLON.TransformNode('crystal', scene); n.parent = LV.root; n.position.set(x, b, z);
+  const b = LV.hf(x, z) - .5, m = mat(colr, { emit:hex(colr).scale(.38).toHexString(), alpha:.94, spec:.9 }), n = new BABYLON.TransformNode('crystal', scene); n.parent = LV.root; n.position.set(x, b, z);
   const shard = (dx, dz, hh, lz, lx) => { const d = hh * .17, g = new BABYLON.TransformNode('sh', scene); g.parent = n; g.position.set(dx, 0, dz); g.rotation.z = lz; g.rotation.x = lx; g.rotation.y = dx * 3 + dz;
     const body = cylT(d * .82, d, hh * .78, 6, m); body.parent = g; body.position.y = hh * .39; finish(body, { cast:hh > 3 }); const tip = cylT(0, d * .82, hh * .22, 6, m); tip.parent = g; tip.position.y = hh * .89; finish(tip, { cast:false }); };
   shard(0, 0, h, lean, 0);
@@ -2783,12 +2876,40 @@ function plankBridge(x, z, len, rotY) {
   addBox(x, z, hw, hd, Math.max(hA, hB), Math.min(hA, hB) - .6, { hf:(px, pz) => lerp(hA, hB, clamp(((px - x) * sx + (pz - z) * cz) / len + .5, 0, 1)) });
 }
 function buildLook() {
-  LV.swimTold = true; LV.climb = true; LV.glide = true;
+  LV.hub = true; LV.swimTold = true; LV.climb = true; LV.glide = true;
   LV.onSwim = () => { const h = lookH(P.x, P.z); if (h > LV.waterY - .55) { P.swimming = false; P.diving = false; P.y = h + .02; P.vy = 0; } };   // wade out wherever the bed comes up
   lookGround(); lookSky();
   const H = lookH, wy = LV.waterY, rnd = (a, b) => a + Math.random() * (b - a), dry = (x, z) => H(x, z) > wy + .5;
-  LV.cp = { x:0, y:H(0, -20) + .1, z:-20, face:0 };
+  const ch = chapter(), spot = (x, z, face) => ({ x, y:H(x, z) + .1, z, face });
+  LV.home = spot(0, 8, Math.PI);
+  LV.cp = ARRIVE_SHORE ? spot(-38, -5, Math.PI / 2) : !ARRIVE_DEN && SAVE.lastArea != null && TRAILS[SAVE.lastArea] ? (() => { const T = TRAILS[SAVE.lastArea], L = Math.hypot(T.x, T.z); return spot(T.x - T.x / L * 11, T.z - T.z / L * 11, Math.atan2(-T.x, -T.z)); })() : spot(0, 6, 0);
   LOOK_PATHS.forEach(pts => { for (let i = 0; i < pts.length - 1; i++) { const [x0, z0] = pts[i], [x1, z1] = pts[i + 1]; LV.paths.push([x0, z0, x1, z1, 4.4]); for (let k = 0; k < 4; k++) LV.keep.push([lerp(x0, x1, k / 4), lerp(z0, z1, k / 4), 2.6]); } });
+  // the story hub: a trailhead for every place, friends in the yard, the keepsake table, Penny's camp and her cameras
+  LV.trailPts = []; TRAILS.forEach((T, i) => trailhead(i));
+  friend('mama', -2.5, 14.5, H(-2.5, 14.5), Math.PI + .2, () => [['mama', mainObjective() + '. I believe in you!']], { r:3.6 });
+  kit('crate_A_big', -9, 4, 1.3, { rot:.3, r:.9, low:true }); friend('owl', -9, 4, H(-9, 4) + 1.2, .6, () => [['hoot', `Penny hid trail cameras round the valley too: ${Object.keys(SAVE.hub.cams).length} of ${LV.hubCams} knocked over so far.`], ['hoot', `And I've spotted golden pinecones in all sorts of odd places: ${Object.keys(SAVE.hub.cones).length} of ${LV.hubCones} found.`]], { who:'hoot' });
+  if (ch >= 1) friend('bunny', -13, 10, H(-13, 10), .9, [['clover', 'Mama makes the BEST berry tea. Have you tried it?']], { who:'clover' });
+  if (ch >= 2) { friend('otter', 14, 13, H(14, 13), -.8, [['ollie', 'We brought salmon for everyone!']], { who:'ollie' }); friend('beaver', 17, 10, H(17, 10), -1, [['bram', 'My dam is fixed and better than ever.']], { who:'bram' }); }
+  if (ch >= 8) friend('yuki', 19, 17, H(19, 17), Math.PI + .6, [['yuki', 'Best. Party. Ever. Is there more berry cake?']], { who:'yuki' });
+  { const tx = 22, tz = 25, ty = Math.max(H(tx - 7, tz), H(tx + 7, tz), H(tx, tz));   // the keepsake table: one spot for each place
+    finish(at(box(16, .3, 2.6, M.wood), tx, ty + 1.2, tz)); [-1, 1].forEach(a => [-1, 1].forEach(b => finish(at(cylT(.2, .2, 2.4, 6, M.wood), tx + a * 7.5, ty - .1, tz + b))));
+    addBox(tx, tz, 8, 1.3, ty + 1.35, ty - 3); LV.keep.push([tx, tz, 9]);
+    PLACES.forEach((pl, i) => { const x = tx - 6.3 + i * 1.8;
+      if (SAVE.done[pl.id]) { const it = makeItem(pl.item); it.parent = LV.root; it.position.set(x, ty + 1.85, tz); it.scaling.setAll(.55); markDyn(it); LV.shelf.push(it); }
+      else own(at(cylT(.5, .5, .05, 16, mat('#e9dcc0')), x, ty + 1.38, tz)); }); }
+  if (ch < 8) {   // Penny's camp across the river (she goes home after the finale)
+    const cx = 52, cz = -24, gy = H(cx, cz);
+    kit('tent', 46, -30, 3.8, { rot:.6, r:1.9 }); { const f = campfireMesh(cx, cz, gy, 1); f.fl.setEnabled(true); addCyl(cx, cz, .9, gy + 1, gy - 2); }
+    kit('crate_A_big', 58, -29, 1.5, { r:.9, low:true }); kit('barrel', 59.6, -27.5, 1.4, { r:.6, low:true });
+    [[42, -14], [62, -15], [40, -35], [63, -34], [51, -11]].forEach(([x, z]) => bush(x, z, 1.5, H(x, z)));
+    LV.penny = watcher({ x:46, z:-18, gy, path:[[46, -18], [56, -17], [57, -29], [48, -31]], speed:1.6, pause:2.2, range:9, fov:.5, kind:'penny' });
+    LV.keep.push([cx, cz, 14]);
+  }
+  [[-62, 39, Math.PI], [-30, -70, Math.PI / 2], [40, -71, -Math.PI / 2], [98, 20, Math.PI], [-50, 56, Math.PI / 2], [82, 44, -Math.PI / 2]].forEach(([x, z, f], i) => { if (!SAVE.hub.cams[i]) { const w = trailCam(x + 3, z + 3, H(x + 3, z + 3), f); w.id = i; } });
+  LV.hubCams = 6; LV.hubCones = 10;
+  // the island in Hidden Lake is the way to the Secret Island, and the bamboo raft drifts off to cousin Bob's jungle
+  LV.isle = { x:-84, z:-9, r:4.2 }; raft(-100, 9, .4); LV.raft = { x:-100, z:9, r:3.4 };
+  tip(-44, -5, 6, 'Hidden Lake! Is that an island out there... and a raft? Squatchy can swim.');
   // Mama's house and the yard
   kit('building_home_A_green', 3, 22.5, 9.5, { rot:Math.PI, r:3.8, sink:.15 }); kit('building_well_green', -9, 12, 4, { rot:.4, r:1.5 }); kit('tent', 12.5, 8, 3.6, { rot:-2.3, r:1.8 });
   kit('building_windmill_green', -27, 36, 17, { rot:2.4, r:3.4, sink:.4 }); kit('building_lumbermill_green', 62, 34, 10, { rot:-2.4, r:4, sink:.4 });
@@ -2807,11 +2928,11 @@ function buildLook() {
   const caps = [['#e8506a', '#fff2c8'], ['#3fb6c8', '#e8fff8'], ['#f0a03c', '#fff6d0'], ['#9a6ad8', '#ffe0f6'], ['#58c47a', '#f4ffd0']];
   [[86, 12, 5, 4.2], [94, 24, 9, 5.5], [104, 10, 13, 6.5], [112, 26, 17, 7.5], [100, 38, 7, 4.6], [118, 6, 6, 4], [78, 30, 4, 3.4], [124, 38, 11, 6], [90, -2, 8, 5], [108, -8, 5, 3.8]].forEach(([x, z, h, r], i) => { const t = giantShroom(x, z, h, r, caps[i % 5][0], caps[i % 5][1]); if (i < 4) berry(x, t + 1, z); });
   shroom(82, 16, H(82, 16), 1); shroom(90, 18, H(90, 18), 1.1); shroom(99, 17, H(99, 17), 1.2, { power:24 }); shroom(108, 18, H(108, 18), 1.3, { power:27 });
-  pinecone(112, H(112, 26) - .3 + 17 + 7.5 * .42 + .6, 26);
+  pinecone(112, H(112, 26) - .3 + 17 + 7.5 * .42 + .6, 26, true, 0);
   // Crystal Hollow: glowing crystals in a violet bowl
   const cc = ['#b48cff', '#7ad8ff', '#ff9ad8', '#9cffd8'];
   for (let i = 0; i < 46; i++) { const a = rnd(0, 6.283), d = Math.pow(Math.random(), .7) * 30, x = 10 + Math.cos(a) * d, z = -98 + Math.sin(a) * d; if (lookPathD(x, z) > 2.5) crystal(x, z, i < 5 ? rnd(8, 13) : rnd(1, 4.5), cc[i % 4], rnd(-.3, .3)); }
-  pinecone(10, H(10, -98) + .7, -98);
+  pinecone(10, H(10, -98) + .7, -98, true, 1);
   { const pl = new BABYLON.PointLight('hollow', new V3(10, H(10, -98) + 7, -98), scene); pl.diffuse = hex('#b89cff'); pl.specular = C3.Black(); pl.range = 46; pl.intensity = 1.1; LV.disposables.push(pl); }
   // a glowing super-mushroom at the foot of the cliff throws him up to the high meadow; boulders make the cliff craggy
   shroom(10, 96.5, H(10, 96.5), 1.5, { power:38, glow:true });
@@ -2820,7 +2941,7 @@ function buildLook() {
   const kn = H(-31, 41);
   shroom(-31, 41, kn, 1.1, { power:24 });
   [[-38, 48, 3.2, kn + 5.5], [-46, 56, 3.2, kn + 10.5], [-54, 62, 3.4, kn + 15.5], [-63, 66, 3.4, kn + 20.5]].forEach(([x, z, r, t]) => { floater(x, z, r, t, 2.2); shroom(x - .6, z + .5, t, 1, { power:24 }); berry(x + 1.2, t + 1, z - 1); });
-  const SKY = kn + 25.5; floater(-76, 62, 11, SKY, 5); kit('tree_single_B', -79, 65, 11, { top:SKY - .2, r:.6 }); kit('tree_single_A', -72, 58, 8, { top:SKY - .2, r:.5 }); pinecone(-76, SKY + .7, 62);
+  const SKY = kn + 25.5; floater(-76, 62, 11, SKY, 5); kit('tree_single_B', -79, 65, 11, { top:SKY - .2, r:.6 }); kit('tree_single_A', -72, 58, 8, { top:SKY - .2, r:.5 }); pinecone(-76, SKY + .7, 62, true, 2);
   fallSheet(-80, 51.5, SKY - .2, wy, 3, .5); fallSheet(-86.5, 60, SKY - .2, H(-86.5, 60), 2, 1.5);
   [[-20, -70, 4, 9], [60, -50, 5, 13], [70, 70, 4.5, 16], [-110, 50, 6, 20], [30, 60, 3.5, 22]].forEach(([x, z, r, t]) => { floater(x, z, r, H(x, z) + t, 2.6); kit('tree_single_A', x, z, 6, { top:H(x, z) + t - .2 }); });
   // woods: single trees through the meadow, thick forest in clumps across the valley, elder trees up on the high meadow
@@ -2832,17 +2953,345 @@ function buildLook() {
     if (z < -8 && Math.abs(x) < 16 && d < 60) continue;                    // keep the view open down the valley
     if (fbm(x * .04, 12, z * .04) < .05 && d < 160) continue;               // clearings
     const elder = Z.plat > .9 && made % 5 === 0;
-    kit(['trees_A_large', 'trees_B_large', 'trees_A_medium', 'trees_B_medium', 'tree_single_A', 'tree_single_B'][made % 6], x, z, elder ? rnd(26, 34) : rnd(9, 14) * (d > 60 ? 1.25 : 1), { r:elder ? 2.4 : d < 150 ? 1.3 : 0, cast:d < 120, sink:.5, inst:true }); made++;
+    if (kit(['trees_A_large', 'trees_B_large', 'trees_A_medium', 'trees_B_medium', 'tree_single_A', 'tree_single_B'][made % 6], x, z, elder ? rnd(26, 34) : rnd(9, 14) * (d > 60 ? 1.25 : 1), { r:elder ? 2.4 : d < 150 ? 1.3 : 0, cast:d < 120, sink:.5, inst:true })) made++;
   }
   for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283 + .3; kit(i % 2 ? 'cloud_big' : 'cloud_small', Math.cos(a) * rnd(90, 220), 4 + Math.sin(a) * rnd(90, 220), rnd(14, 26), { cast:false, top:rnd(70, 110), glow:'#dfe6ee' }); }
   for (let i = 0; i < 90; i++) { const x = rnd(-150, 150), z = rnd(-140, 100); if (dry(x, z) && keepClear(x, z, 1.5) && lookPathD(x, z) > 3.2 && Math.hypot(x - 3, z - 22.5) > 7) kit('rock_single_' + 'ABCDE'[i % 5], x, z, rnd(.5, 2.2), { r:.5, low:true, sink:.2, inst:true }); }
   for (let i = 0; i < 160; i++) { const x = rnd(-70, 70), z = rnd(-66, 74); if (dry(x, z) && lookPathD(x, z) > 2.6 && Math.hypot(x - 3, z - 22.5) > 6) flora(x, x, z, z, H(x, z), 1); }
-  friend('mama', -2.5, 14.5, H(-2.5, 14.5), Math.PI + .2, () => [['mama', 'Look at our valley, Squatchy! Mushrooms as big as houses east over the bridge, crystals to the south, and islands in the sky past the windmill.']], { r:3.6 });
   LOOK_PATHS.forEach(pts => { for (let i = 0; i < pts.length - 1; i++) { const [x0, z0] = pts[i], [x1, z1] = pts[i + 1]; for (const u of [.3, .8]) { const x = lerp(x0, x1, u), z = lerp(z0, z1, u); if (dry(x, z)) berry(x, H(x, z) + 1, z); } } });
-  pinecone(-27, H(-27, 31.5) + .7, 31.5); pinecone(-84, H(-84, -5) + .7, -5); pinecone(24, H(24, 120) + .7, 120);
+  pinecone(-27, H(-27, 31.5) + .7, 31.5, true, 3); pinecone(-70, H(-70, 125) + .7, 125, true, 4); pinecone(24, H(24, 120) + .7, 120, true, 5);
+  pinecone(120, H(120, -60) + .7, -60, true, 6); pinecone(-120, H(-120, -70) + .7, -70, true, 7); pinecone(-70, H(-70, 2) + .7, 2, false, 8); pinecone(72, H(72, 40) + .7, 40, true, 9);
   tip(30, 16, 5, 'Over the bridge: the Mushroom Grove. Bounce on the red ones to reach the giant caps!');
   tip(10, 90, 6, 'The cliff is too steep to walk up. That glowing mushroom looks extra bouncy...');
   tip(-25, 33, 5, 'Bounce from the red mushroom up to the floating islands. Hold Jump in the air to go higher, press it again to glide.');
+}
+/* ---- Wildflower Meadow, rebuilt in the new look: a rolling spring meadow with a stream, a lily pond,
+   Bramble Hollow across the water, a chain of sky islands and Flower Hill ringed with giant blooms ---- */
+const MEADOW_PATH = [[0, -116], [4, -94], [-6, -72], [2, -50], [0, -30], [0, -8], [10, 12], [6, 34], [-4, 54], [0, 74], [0, 104]];
+const meadowPathD = (x, z) => polyD(MEADOW_PATH, x, z);
+const meadowZone = () => ({ grove:0, hollow:0, plat:0 });
+function meadowH(x, z) {
+  let h = 1.8 + fbm(x * .03, 1.7, z * .03) * 2.2 + fbm(x * .09, 4, z * .09) * .5;
+  h = lerp(h, 1.6 + fbm(x * .05, 9, z * .05) * .4, 1 - sstep(2, 7, meadowPathD(x, z)));                          // the trail is easy going
+  h += 7 * (1 - sstep(3, 15, Math.hypot(x - 34, z + 66)));                                                       // the lookout knoll
+  h += 14 * (1 - sstep(4, 36, Math.hypot(x, z - 104)));                                                          // Flower Hill
+  h = lerp(h, -7.5, 1 - sstep(3, 8.5, Math.abs(z + 20 - Math.sin(x * .06) * 6)));                                // the stream
+  { const pd = Math.hypot((x + 38) / 22, (z - 30) / 17); h = lerp(h, -16, 1 - sstep(.5, 1.05, pd)); h = Math.max(h, .5 - Math.max(0, Math.hypot(x + 38, z - 30) - 3.2) * 4); }   // the lily pond and its islet
+  h += sstep(.86, 1.06, Math.max(Math.abs(x) / 84, Math.abs(z + 4) / 150)) * 52 * (1 + fbm(x * .02, 6, z * .02) * .3);   // hills all round
+  return h;
+}
+function giantFlower(x, z, Hh, col, mid = '#ffd23a') {
+  const b = meadowH(x, z) - .3, lean = (Math.random() - .5) * .25, stem = finish(at(cylT(.22, .4, Hh, 8, mat('#4f9e3c')), x, b + Hh / 2, z));
+  const head = new BABYLON.TransformNode('bloom', scene); head.parent = LV.root; head.position.set(x, b + Hh, z); head.rotation.set(.5 + lean, Math.random() * 6.28, lean);
+  const pm = mat(col, { emit:hex(col).scale(.18).toHexString() }), n = 9, R0 = Hh * .2 + .5;
+  for (let i = 0; i < n; i++) { const a = i / n * 6.283, p = sphere(1, 10); p.parent = head; p.position.set(Math.cos(a) * R0, 0, Math.sin(a) * R0); p.scaling.set(R0 * 1.15, R0 * .22, R0 * .62); p.rotation.y = -a; p.material = pm; p.isPickable = false; shadows.addShadowCaster(p); }
+  const c = sphere(1, 12); c.parent = head; c.scaling.set(R0 * 1.1, R0 * .5, R0 * 1.1); c.material = mat(mid, { emit:'#6a4a00' }); c.isPickable = false;
+  [0, 1].forEach(i => { const l = sphere(1, 8); l.parent = LV.root; l.position.set(x + (i ? .9 : -.9), b + Hh * (.3 + i * .2), z); l.scaling.set(1.5, .12, .6); l.rotation.z = i ? -.5 : .5; l.material = mat('#5cae44'); l.isPickable = false; });
+  addCyl(x, z, .35, b + Hh, b - 2, { block:true, noClimb:true });
+  return b + Hh;
+}
+function buildMeadowNew() {
+  LV.swimTold = true; LV.climb = true; LV.glide = true; LV.startSeason = 0; LV.noSeasonTurn = true;
+  LV.onSwim = () => { const h = meadowH(P.x, P.z); if (h > LV.waterY - .55) { P.swimming = false; P.diving = false; P.y = h + .02; P.vy = 0; } };
+  landGround({ H:meadowH, zone:meadowZone, pathD:meadowPathD }); lookSky();
+  const H = meadowH, wy = LV.waterY, rnd = (a, b) => a + Math.random() * (b - a), dry = (x, z) => H(x, z) > wy + .5;
+  for (let i = 0; i < MEADOW_PATH.length - 1; i++) { const [x0, z0] = MEADOW_PATH[i], [x1, z1] = MEADOW_PATH[i + 1]; LV.paths.push([x0, z0, x1, z1, 4.4]); for (let k = 0; k < 5; k++) LV.keep.push([lerp(x0, x1, k / 5), lerp(z0, z1, k / 5), 2.8]); }
+  // the start: Clover's burrow camp
+  camp(4, -112, H(4, -112), { lit:true }); LV.cp = { x:0, y:H(0, -110) + .1, z:-110, face:0 };
+  tip(2, -106, 4, () => `${KEYS.walk()}, and ${KEYS.jump()}. Follow the berries!`);
+  kit('building_home_A_green', -12, -116, 7, { rot:2.5, r:2.8, sink:.15 }); kit('fence_wood_straight', -6, -121, 1.4, { rot:0 });
+  // the lookout knoll: a bouncy mushroom up to the first golden pinecone
+  { const kx = 34, kz = -66, kt = H(kx, kz); tip(26, -62, 6, 'Red mushrooms are bouncy! Hop on, and hold Jump to go way up high.');
+    shroom(30, -62, H(30, -62), 1.1); floater(kx + 2, kz - 3, 3.2, kt + 6.5, 2.2); pinecone(kx + 2, kt + 7.2, kz - 3);
+    for (let i = 0; i < 4; i++) berry(30 + i * .6, H(30, -62) + 3 + i * 1.3, -62 - i * .8);
+    kit('trees_B_medium', 42, -74, 9, { r:1.2, sink:.5 }); }
+  // the stream: a plank bridge, or swim it
+  plankBridge(0, -20, 17, 0); camp(9, -4, H(9, -4), { side:1 });
+  [[-22, -19], [-30, -21], [24, -17], [34, -20]].forEach(([x, z]) => lily(x, z + Math.sin(x * .06) * 6));
+  tip(0, -32, 5, 'A stream! Take the bridge... or jump in. Squatchy can swim.');
+  // the lily pond, its islet and Bramble Hollow on the far side
+  [-18.5, -22.5, -26.5, -30.5].forEach((x, i) => { lily(x, 30 + (i % 2) * 1.2); berry(x, wy + 1, 30 + (i % 2) * 1.2); });
+  [-45.5, -49.5, -53.5, -57].forEach((x, i) => lily(x, 30.5 - (i % 2) * 1.2));
+  pinecone(-38, H(-38, 30) + .7, 30); kit('tree_single_A', -38.5, 32.5, 6, { r:.4, sink:.3 });
+  tip(-10, 30, 5, 'Lily pads sink if you stand still. Keep hopping!');
+  [[-66, 22], [-70, 36], [-62, 46], [-74, 28], [-58, 16]].forEach(([x, z]) => bush(x, z, 1.5, H(x, z)));
+  kit('rock_single_C', -72, 42, 3, { r:1.2, sink:.5 }); kit('rock_single_A', -60, 12, 2.2, { r:1, sink:.4 });
+  // the sky islands: bounce up the chain to the third pinecone, then glide for Flower Hill
+  { const b = H(24, 42); shroom(24, 42, b, 1.1, { power:24 });
+    [[30, 48, 3, b + 5.5], [37, 54, 3, b + 10.5], [44, 61, 3.2, b + 15.5]].forEach(([x, z, r, t]) => { floater(x, z, r, t, 2.2); shroom(x - .5, z + .4, t, 1, { power:24 }); berry(x + 1.1, t + 1, z - 1); });
+    const top = b + 20.5; floater(52, 70, 8, top, 4.5); kit('tree_single_B', 55, 73, 9, { top:top - .2, r:.5 }); pinecone(50, top + .7, 68); fallSheet(46.5, 64, top - .2, H(46.5, 64), 2.4, .8);
+    tip(22, 38, 5, 'Mushroom steps into the sky! From the top island, press Jump in the air to glide.'); }
+  // Flower Hill, ringed with giant blooms
+  camp(-9, 66, H(-9, 66), { side:-1 });
+  { const cols = ['#ff7fb0', '#ffb347', '#b58cff', '#ff6b6b', '#6fc8ff', '#ffe066'];
+    for (let i = 0; i < 11; i++) { const a = i / 11 * 6.283 + .4, r = 15 + (i % 3) * 6, x = Math.cos(a) * r, z = 104 + Math.sin(a) * r; if (meadowPathD(x, z) > 3.5) giantFlower(x, z, 6 + (i * 5 % 7), cols[i % 6]); }
+    [[-30, 84], [28, 86], [-34, 122], [34, 120], [0, 142]].forEach(([x, z], i) => giantFlower(x, z, 9 + i * 1.5, cols[(i + 2) % 6])); }
+  goal(0, 104, H(0, 104), 'flowers');
+  // berries along the whole trail
+  for (let i = 0; i < MEADOW_PATH.length - 1; i++) { const [x0, z0] = MEADOW_PATH[i], [x1, z1] = MEADOW_PATH[i + 1]; for (const u of [.2, .5, .8]) { const x = lerp(x0, x1, u), z = lerp(z0, z1, u); if (dry(x, z)) berry(x, H(x, z) + 1, z); } }
+  [[-64, 24], [-68, 32], [-64, 40]].forEach(([x, z]) => berry(x, H(x, z) + 1, z));
+  // woods along the sides, rocks, clouds and wildflowers everywhere
+  for (let tries = 0, made = 0; made < 190 && tries < 6000; tries++) {
+    const x = rnd(-120, 120), z = rnd(-170, 170); if (!dry(x, z) || meadowPathD(x, z) < 9 || !keepClear(x, z, 3)) continue;
+    const edge = Math.max(Math.abs(x) / 84, Math.abs(z + 4) / 150), woods = fbm(x * .04, 2.5, z * .04); if (edge < .62 && (woods < .22 || Math.hypot(x, z - 104) < 40)) continue;
+    if (kit(['trees_A_large', 'trees_B_large', 'trees_A_medium', 'trees_B_medium', 'tree_single_A', 'tree_single_B'][made % 6], x, z, rnd(9, 14) * (edge > .8 ? 1.3 : 1), { r:edge < 1 ? 1.3 : 0, cast:edge < .95, sink:.5, inst:true })) made++;
+  }
+  for (let i = 0; i < 40; i++) { const x = rnd(-76, 76), z = rnd(-130, 130); if (dry(x, z) && keepClear(x, z, 1.5) && meadowPathD(x, z) > 3.2) kit('rock_single_' + 'ABCDE'[i % 5], x, z, rnd(.5, 2), { r:.5, low:true, sink:.25, inst:true }); }
+  for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283 + .3; kit(i % 2 ? 'cloud_big' : 'cloud_small', Math.cos(a) * rnd(90, 200), Math.sin(a) * rnd(90, 200), rnd(14, 26), { cast:false, top:rnd(70, 105), glow:'#dfe6ee' }); }
+  for (let i = 0; i < 420; i++) { const x = rnd(-78, 78), z = rnd(-135, 140); if (dry(x, z) && meadowPathD(x, z) > 2.6 && keepClear(x, z, .5)) flora(x, x, z, z, H(x, z), 1); }
+}
+// the meadow's story pieces, placed on the new land
+function meadowExtraNew() {
+  { // the secret way down: a glowing ring on the bed of the lily pond
+    const x = -30, z = 24, y = meadowH(x, z) + .25, gm = mat('#7ff2ff', { unlit:true, emit:'#7ff2ff' });
+    const ring = own(BABYLON.MeshBuilder.CreateTorus('door', { diameter:3.4, thickness:.22, tessellation:28 }, scene)); ring.material = gm; at(ring, x, y, z); markDyn(ring);
+    const disc = own(at(cylT(1.6, 1.6, .06, 24, mat('#baffff', { unlit:true, alpha:.35 })), x, y, z)); markDyn(disc);
+    tip(-22, 22, 5, 'Something is glowing way down at the bottom of the pond...');
+    LV.anims.push(() => {
+      ring.rotation.y = LV.t * .6; ring.scaling.setAll(1 + Math.sin(LV.t * 2) * .06);
+      if (state === 'play' && P.swimming && P.y < y + 2.6 && Math.hypot(P.x - x, P.z - z) < 2.6) {
+        state = 'respawning'; const first = !(SAVE.secrets && SAVE.secrets.grotto); SAVE.secrets = SAVE.secrets || {}; SAVE.secrets.grotto = true; persist(); if (first) sfx.present();
+        startPlace(GROTTO);
+      }
+    });
+  }
+  const H = meadowH;
+  friend('bunny', -2.5, -106, H(-2.5, -106), Math.PI * .8, () => STORY.meadow.talk, { who:'clover' });
+  [[-11, -70, Math.PI / 2], [15, 14, -Math.PI / 2], [-66, 38, .15]].forEach(([x, z, f]) => trailCam(x, z, H(x, z), f));
+  [[6, -86], [36, -69], [-70, 26], [-66, 44], [12, 92]].forEach(([x, z]) => pickup('carrot', x, H(x, z), z));
+}
+/* ---- Salmon Falls, rebuilt in the new look: an autumn river valley. Three grassy banks step up Rushing Creek
+   (lily pads, then rolling logs), to the fishing pool under the falls and the climb to the giant salmon ---- */
+const SALMON_PATHS = [[[-6, -34], [-6, 2], [0, 12]], [[0, 27.5], [0, 35]], [[0, 58], [0, 74]]];
+const salmonPathD = (x, z) => { let b = 1e9; for (const p of SALMON_PATHS) b = Math.min(b, polyD(p, x, z)); return b; };
+function salmonH(x, z) {
+  const n = fbm(x * .07, 3.3, z * .07), ax = Math.abs(x), rect = (cx, cz, hw, hd) => Math.max(Math.abs(x - cx) - hw, Math.abs(z - cz) - hd);
+  let d = Math.min(rect(0, -12, 15, 26), rect(0, 31, 15, 5), rect(0, 66, 17, 9.5)) + n * 1.1;   // the three banks
+  d = Math.min(d, 34 - ax + n * 2, z + 52 + n * 2);                                              // the valley sides, and the shore downstream
+  let h = lerp(-9.5, .6 + n * .25, sstep(2.4, -1.2, d));
+  h += sstep(37, 72, ax) * 42 * (1 + n * .3) + sstep(-58, -95, z) * 42;                          // hills all round
+  const t = sstep(94.6, 95.8, z);                                                                // the cliff the falls pour over
+  if (ax > 22.6) h = lerp(h, 6.3 + n * .3 + sstep(37, 72, ax) * 42, t);
+  else if (z > 115.3) h = 5.85;
+  else h = lerp(h, -3.1, t);                                                                     // the rock of the falls itself is built on top
+  return h + sstep(124, 165, z) * 44;
+}
+function buildSalmonNew() {
+  LV.climb = true; LV.swimTold = true; LV.startSeason = 2; LV.noSeasonTurn = true;
+  landGround({ H:salmonH, zone:meadowZone, pathD:salmonPathD }); lookSky();
+  const H = salmonH, wy = LV.waterY, rnd = (a, b) => a + Math.random() * (b - a), dry = (x, z) => H(x, z) > wy + .8;
+  SALMON_PATHS.forEach(pts => { for (let i = 0; i < pts.length - 1; i++) { const [x0, z0] = pts[i], [x1, z1] = pts[i + 1]; LV.paths.push([x0, z0, x1, z1, 4]); for (let k = 0; k < 5; k++) LV.keep.push([lerp(x0, x1, k / 5), lerp(z0, z1, k / 5), 2.6]); } });
+  const stone = (x, z, r, t, name = 'rock_single_B') => {
+    const k = kit(name, x, z, 1, { top:0, rot:x * 1.7, cast:true }); if (k) { let b = k.getHierarchyBoundingVectors(true); k.scaling.scaleInPlace(r * 2.1 / Math.max(b.max.x - b.min.x, b.max.z - b.min.z)); b = k.getHierarchyBoundingVectors(true); k.position.y += t + .04 - b.max.y; }
+    addCyl(x, z, r * 1.05, t, -10); finish(at(cylT(r * .8, r * 1.25, 10 + t, 9, M.stone), x, (t - 10) / 2 - .35, z)); };   // each rock stands on a pillar that goes down to the river bed   // a rock to stand on, rising out of the water
+  // bank one: the otters' camp, then lily pads over the first channel
+  camp(-6, 3, H(-6, 3), { lit:true }); LV.cp = { x:-6, y:H(-6, .8) + .1, z:.8, face:0 };
+  tip(-6, 0, 3, `Hop the lily pads quick, they sink! Then ride the logs across the river.`);
+  [[-2, 16], [1.5, 18.8], [-1.5, 21.6], [2, 24.4]].forEach(([x, z]) => { lily(x, z); berry(x, .3, z); });
+  lily(6, 17.5); lily(9.5, 19); stone(12.8, 21, 1.6, .2, 'rock_single_D'); pinecone(12.8, .2, 21);
+  // bank two, and the rolling logs
+  camp(-8, 30, H(-8, 30), { side:-1 });
+  logLane(39.5, 2.4, 3); logLane(44, -3, 3); logLane(48.5, 2.6, 3); logLane(53, -3.4, 3);
+  stone(18, 46.25, 1.1, .6, 'rock_single_A'); pinecone(18, .6, 46.25);
+  // bank three, and the fishing pool below the falls
+  camp(-9, 61, H(-9, 61));
+  tip(0, 70, 4, 'Salmon leap out of the pool! Stand on the rocks (or jump) to catch 8.');
+  const ROCKS = [[-6, 79, .5, 1.6], [0, 80.5, .6, 1.8], [6, 79, .5, 1.6], [-8, 85, .8, 1.5], [-2, 87, .9, 1.6], [4, 86.5, .8, 1.7], [9, 84, .7, 1.4], [0, 91.5, 1.2, 1.8]];
+  ROCKS.forEach(([x, z, t, r], i) => stone(x, z, r, t, 'rock_single_' + 'ABCDE'[i % 5]));
+  // the cliff, with a secret cave hidden behind the middle of the falls
+  slab(-13, 105, 18, 20, 6, { side:M.rock }); slab(13, 105, 18, 20, 6, { side:M.rock }); slab(0, 109.5, 8.4, 11, 6, { side:M.rock, round:.3 });
+  secretCave();
+  waterfall(0, 93.4, 20, 6, -.8); fallSheet(-27, 94.1, 6.3, wy, 5, 0); fallSheet(28, 94.1, 6.3, wy, 4, 0);
+  tip(0, 89.6, 1.4, 'Listen... the falls sound hollow right here. Is something behind the water?');
+  stone(10, 88.2, 1.3, 1.4, 'rock_single_C'); stone(10.5, 91, 1, 1.9, 'rock_single_E');
+  slab(8, 94.2, 4, 1.6, 2.6, { bottom:-10, side:M.stone, cap:M.stone }); pinecone(8, 2.6, 94.2);
+  goal(0, 98.6, 6, 'salmon', { locked:true, noPedestal:true });   // the giant salmon waits at the top of the falls: the finish is a climb
+  LV.fish = []; LV.fishGot = 0; LV.need = 8;
+  ROCKS.slice(0, 7).forEach(([rx, rz, top], i) => {
+    const a = R() * 6.28, L = 3.6, m = makeItem('salmon'); m.parent = LV.root; m.scaling.setAll(.45); markDyn(m); m.setEnabled(false);
+    const ring = own(BABYLON.MeshBuilder.CreateTorus('rip', { diameter:1, thickness:.12, tessellation:20 }, scene)); ring.material = mat('#ffffff', { alpha:.7, emit:'#cfefff' }); markDyn(ring); ring.setEnabled(false);
+    LV.fish.push({ x0:rx - Math.cos(a) * L, z0:rz - Math.sin(a) * L, x1:rx + Math.cos(a) * L, z1:rz + Math.sin(a) * L, peak:top + 1.5, m, ring, wait:1 + i * .7, u:0, air:false, pos:{ x:0, y:-9, z:0 } });
+  });
+  LV.tick = (t, dt) => {
+    checkSecret();
+    for (const f of LV.fish) {
+      if (!f.air) { f.wait -= dt; if (f.wait <= 0) { f.air = true; f.u = 0; } continue; }
+      f.u += dt / 1.15;
+      if (f.u >= 1) { f.air = false; f.wait = 1.4 + R() * 2.4; continue; }
+      f.pos.x = lerp(f.x0, f.x1, f.u); f.pos.z = lerp(f.z0, f.z1, f.u); f.pos.y = lerp(LV.waterY, f.peak, Math.sin(Math.PI * f.u));
+    }
+  };
+  LV.render = (t, dt) => {
+    for (const f of LV.fish) {
+      f.m.setEnabled(f.air);
+      if (f.air) { f.m.position.set(f.pos.x, f.pos.y, f.pos.z); f.m.rotation.y = Math.atan2(f.x1 - f.x0, f.z1 - f.z0); f.m.rotation.x = -Math.cos(Math.PI * f.u) * .9; f.m.rotation.z = 0; }
+      const tell = !f.air && f.wait < .8;
+      f.ring.setEnabled(tell || (f.air && f.u < .2));
+      if (f.ring.isEnabled()) { const s = tell ? 1 + (.8 - f.wait) * 2 : 2.6 + f.u * 6; f.ring.position.set(f.x0, LV.waterY + .05, f.z0); f.ring.scaling.set(s, 1, s); }
+    }
+  };
+  berries([[0, 58], [0, 74]], 2.2, H(0, 66) + .7); berries([[-6, -8], [-6, -1]], 2.2, H(-6, -4) + .7); berries([[0, 28], [0, 34]], 2, H(0, 31) + .7);
+  // Rushing Creek earns its name: Squatchy can swim, but the current sweeps him downstream to the bank below
+  const CUR = 7.5;
+  LV.onSplash = () => {   // a dunking costs him some of his catch, until he has all 8
+    if (!LV.fishGot || LV.fishGot >= LV.need) return;
+    const lose = Math.min(2, LV.fishGot), t = questTask('salmon'); LV.fishGot -= lose; if (t) { t.n = LV.fishGot; LV.questDirty = true; }
+    LV.sweptTold = true; toast(`Splash! ${lose} salmon wriggled free. ${LV.fishGot} of ${LV.need} left.`, 3);
+  };
+  const out = (x, z) => { splashAt(P.x, P.z, { d:1.4, grow:2.5, drops:24 }); P.swimming = false; P.diving = false; P.x = x; P.z = z; P.y = H(x, z) + .05; P.vy = 5; P.vx = P.vz = 0; P.coyote = 0; sfx.jump(); };
+  LV.onSwim = dt => {
+    if (H(P.x, P.z) > wy - .55) { P.swimming = false; P.diving = false; P.y = H(P.x, P.z) + .02; P.vy = 0; return; }   // wade out wherever the bed comes up
+    LV.current = P.z > -36 && !P.diving; if (!LV.current) return;
+    if (!LV.sweptTold) { LV.sweptTold = true; toast('Whoa! The creek is too fast to swim. It sweeps Squatchy back downstream!', 3.6); }
+    P.coyote = 0; P.jumpBuf = 0; P.vz = Math.min(P.vz, 1.5);              // no hopping out onto pads, logs or rocks, and no swimming upstream
+    P.z -= CUR * dt; if (Math.abs(P.x) > 11) P.x -= Math.sign(P.x) * 3.5 * dt;   // carried down the middle of the creek
+    P.face = lerp(P.face, Math.PI + Math.sin(LV.t * 5) * .5, .08);      // tumbling along feet first
+    if (H(P.x, P.z - 1.5) > wy + .6) { out(P.x, P.z - 2.4); P.face = Math.PI; }   // washed up against a bank: scramble out there
+  };
+  { // foam streaks racing downstream, so the current shows
+    const fm = mat('#ffffff', { unlit:true, alpha:.3 }), streaks = [];
+    for (let i = 0; i < 44; i++) { const f = own(box(.16 + Math.random() * .12, .02, 1.4 + Math.random() * 2.2, fm)); markDyn(f); streaks.push({ m:f, x:-32 + Math.random() * 64, z:-40 + Math.random() * 132, v:CUR * (.8 + Math.random() * .5) }); }
+    LV.anims.push(dt => { for (const k of streaks) { k.z -= k.v * dt; if (k.z < -40 || H(k.x, k.z) > wy - .3) { k.z = 60 + Math.random() * 32; k.x = -32 + Math.random() * 64; } k.m.position.set(k.x, LV.waterY + .04, k.z); } });
+  }
+  // autumn woods up both sides of the valley, boulders in the shallows, and clouds
+  for (let tries = 0, made = 0; made < 170 && tries < 6000; tries++) {
+    const x = rnd(-110, 110), z = rnd(-90, 170), ax = Math.abs(x); if (!dry(x, z) || !keepClear(x, z, 3) || salmonPathD(x, z) < 6) continue;
+    if (ax < 22.6 && z > 94) continue;                                    // not on the falls
+    if (ax < 34 && z > -50 && z < 94 && Math.random() < .86) continue;    // only a few on the banks themselves
+    if (kit(['trees_A_large', 'trees_B_large', 'trees_A_medium', 'trees_B_medium', 'tree_single_A', 'tree_single_B'][made % 6], x, z, rnd(9, 14) * (ax > 50 ? 1.3 : 1), { r:ax < 70 ? 1.2 : 0, cast:ax < 60, sink:.5, inst:true })) made++;
+  }
+  for (let i = 0; i < 26; i++) { const x = rnd(-34, 34), z = rnd(-40, 92); if (H(x, z) < wy - 1.5 && Math.abs(x) > 19 && z < 84) {   // boulders standing in the river: solid, so he can land on them
+      const m = kit('rock_single_' + 'ABCDE'[i % 5], x, z, rnd(2.5, 5), { top:-3.6, cast:false }); if (!m) continue;
+      const b = m.getHierarchyBoundingVectors(true), rr = Math.min(b.max.x - b.min.x, b.max.z - b.min.z) * .4;
+      if (b.max.y > wy + .2) { addCyl(x, z, rr, b.max.y - .12, -12); finish(at(cylT(rr * .9, rr * 1.2, 9, 9, M.stone), x, b.min.y - 4.3, z)); } } }
+  for (let i = 0; i < 30; i++) { const x = rnd(-40, 40), z = rnd(-45, 75); if (dry(x, z) && keepClear(x, z, 1.5) && salmonPathD(x, z) > 3) kit('rock_single_' + 'ABCDE'[i % 5], x, z, rnd(.5, 1.8), { r:.5, low:true, sink:.25, inst:true }); }
+  for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283 + .3; kit(i % 2 ? 'cloud_big' : 'cloud_small', Math.cos(a) * rnd(90, 200), Math.sin(a) * rnd(90, 200), rnd(14, 26), { cast:false, top:rnd(70, 105), glow:'#dfe6ee' }); }
+  for (let i = 0; i < 160; i++) { const x = rnd(-16, 16), z = rnd(-36, 75); if (dry(x, z) && salmonPathD(x, z) > 2.4 && keepClear(x, z, .5)) flora(x, x, z, z, H(x, z), 1); }
+}
+function salmonExtraNew() {
+  const H = salmonH;
+  friend('otter', 3, 7, H(3, 7), Math.PI, () => STORY.salmon.talk, { who:'ollie' }); friend('beaver', -3.5, 7.5, H(-3.5, 7.5), Math.PI, null, { who:'bram' });
+  trailCam(9, 30.5, H(9, 30.5), -Math.PI / 2); trailCam(13, 63, H(13, 63), -Math.PI / 2); trailCam(-6, 104, 6, Math.PI / 2);
+  shroom(8.8, 94.2, 2.6, .7);
+  berries([[-14, 98, 6], [-14, 110, 6], [12, 110, 6]], 2);
+}
+/* ---- Pinecone Campground, rebuilt in the new look: a moonlit clearing in the pines, with a creek along one side.
+   The sneaking course itself is unchanged, so the campground floor stays level ---- */
+const CAMP_PATH = [[-14, -34], [-14, 4], [0, 32], [0, 46], [0, 54], [-1, 70], [0, 100]];
+const campPathD = (x, z) => polyD(CAMP_PATH, x, z);
+function campH(x, z) {
+  const n = fbm(x * .06, 7.7, z * .06), d = Math.max(Math.abs(x) - 22.6, Math.abs(z - 51) - 58.5);   // how far outside the fence
+  let out = .5 + n * 1.6 + sstep(4, 30, d) * 2.5;
+  const cx = 37 + Math.sin(z * .045) * 5; out = lerp(out, -7.5, sstep(6, 2, Math.abs(x - cx)));      // the creek
+  const gd = Math.hypot(x - 41.6, z - 166);                                                              // the hidden glade, up the creek
+  const open = Math.max(z > 96 && z < 156 ? sstep(11, 6.5, Math.abs(x - cx)) : 0, sstep(22, 17, gd));   // the creek cuts a narrow canyon through the hills to reach it
+  out += sstep(52, 100, Math.max(Math.abs(x), Math.abs(z - 51) * .62)) * 46 * (1 + n * .3) * (1 - open);   // wooded hills all round
+  if (gd < 22) out = lerp(out, lerp(lerp(1 + n * .5, -7.5, z < 166 ? sstep(6, 2, Math.abs(x - cx)) : 0), -10, sstep(8.5, 4, gd)), sstep(22, 15, gd));   // the creek runs right into the pool           // a mossy bowl with a deep little pool
+  return lerp(0, out, sstep(.5, 7, d));
+}
+function buildCampNew() {
+  LV.startSeason = 1; LV.noSeasonTurn = true; LV.startHour = 21.6; LV.holdHour = true;
+  landGround({ H:campH, zone:meadowZone, pathD:campPathD }); lookSky();
+  const H = campH, rnd = (a, b) => a + Math.random() * (b - a), wy = LV.waterY;
+  for (let i = 0; i < CAMP_PATH.length - 1; i++) { const [x0, z0] = CAMP_PATH[i], [x1, z1] = CAMP_PATH[i + 1]; LV.paths.push([x0, z0, x1, z1, 4]); }
+  fence(-22, -6, -22, 108); fence(22, -6, 22, 108); fence(-22, -6, -17.5, -6); fence(-10.5, -6, 22, -6); fence(-22, 108, 22, 108);   // a gate where the trail comes in
+  camp(-14, 3, 0, { lit:true });
+  tip(-14, 1, 3, 'Rangers! Stay out of their flashlight beams.');
+  tip(-8, 11, 3.5, 'Hide inside a bush when a beam comes near. Rangers never look up, either!');
+  // part one: a ranger walking back and forth
+  tentMesh(-12, 13, 3, 3, 2.2, '#4f8a5a'); tentMesh(13, 23, 3, 3, 2.2, '#c86a3a');
+  [[-4, 16], [5, 24], [-9, 27], [-18.5, 29], [-16.5, 32]].forEach(([x, z]) => bush(x, z));
+  pinecone(-20, 0, 25.5, false);
+  ranger([[-15, 20], [15, 20]]);
+  berries([[-12, 6], [-6, 12], [-4, 16], [2, 22], [5, 24]], 2);
+  // part two: the campfire circle
+  camp(12, 35, 0, { side:-1 });
+  { const f = campfireMesh(0, 50, 0, 1.7); LV.bigFire = f; addCyl(0, 50, 1.2, 1.2, -1); fireLight.position.set(0, 2.5, 50); LV.fireOn = true; }
+  [[-3.2, 47], [3.2, 47]].forEach(([x, z]) => logBar(x, z, 2.4, .6));
+  stump(2.6, 53.4, .5, .6); pinecone(2.6, .6, 53.4, false);
+  watcher({ x:-3, z:52.6, spin:.55, range:8.5, fov:.45, kind:'ranger' });
+  ranger([[-14, 41], [14, 41], [14, 63], [-14, 63]], { pause:.8 });
+  [[-9, 46], [9, 46], [-9, 58], [9, 58]].forEach(([x, z], i) => tentMesh(x, z, 3, 3, 2.2, ['#4fa3d9', '#e0b03a', '#6bbf59', '#e05a5a'][i]));
+  [[0, 44], [-5, 53], [5, 56], [-17, 50]].forEach(([x, z]) => bush(x, z, 1.4));
+  crate(-19, 38, 1.3); for (let z = 40; z <= 63; z += 1.3) crateStack(-19.2, z, 2.6);
+  berries([[-19, 38, 1.3], [-19.2, 40, 2.6], [-19.2, 62, 2.6]], 2);
+  // part three: the searchlight tower and the ranger cabin
+  camp(-1, 69, 0);
+  const lamp = tower(15, 84, 6);
+  const sl = watcher({ x:15, z:84, kind:'light', face:-Math.PI / 2, sweep:1.05, speed:.55, range:22, fov:.2, maxY:99 }); sl.lamp = lamp;
+  [[-6, 78, 2, 'A'], [4, 88, 2, 'C'], [-8, 94, 2.2, 'D'], [7, 76, 1.6, 'B']].forEach(([x, z, s, k]) => {   // boulders to hide behind
+    const m = kit('rock_single_' + k, x, z, 1, { top:0, rot:x, cast:true }); if (m) { let b = m.getHierarchyBoundingVectors(true); m.scaling.scaleInPlace(s * 2.3 / Math.max(b.max.x - b.min.x, b.max.z - b.min.z)); b = m.getHierarchyBoundingVectors(true); m.position.y += -.15 - b.min.y; }
+    addCyl(x, z, s * .95, s * 1.1, -1, { block:true });
+  });
+  [[2, 80], [-3, 90.5], [6, 96], [-14, 84], [-12, 99]].forEach(([x, z]) => bush(x, z));
+  ranger([[-10, 99.5], [10, 99.5]]);
+  cabin(0, 106, 12, 6, 3.6);
+  crate(-9.2, 101.6, 1.2); crateStack(-7.6, 104, 2.4, 1.2);
+  pinecone(0, 3.6, 106);
+  goal(4, 101.6, 0, 'marshmallows');
+  [[-6, 8], [6, 8], [-6, 30], [6, 32], [0, 74], [10, 92], [-10, 88]].forEach(([x, z]) => lampPost(x, z));
+  berries([[0, 72], [-3, 80], [-3, 90.5], [2, 97]], 2);
+  // the pines all round, taller ones up the hills, and a few boulders along the creek
+  for (let tries = 0, made = 0; made < 210 && tries < 7000; tries++) {
+    const x = rnd(-120, 120), z = rnd(-70, 175), d = Math.max(Math.abs(x) - 22.6, Math.abs(z - 51) - 58.5); if (d < 7 || H(x, z) < wy + .8 || campPathD(x, z) < 5 || Math.hypot(x - 41.6, z - 166) < 19) continue;   // well back from the fence, so the pines never hide the camp from the camera
+    if (kit(['trees_A_large', 'trees_B_large', 'trees_A_medium', 'trees_B_medium', 'tree_single_A', 'tree_single_B'][made % 6], x, z, rnd(10, 15) * (d > 30 ? 1.35 : 1), { r:d < 25 ? 1.2 : 0, cast:d < 30, sink:.5, inst:true })) made++;
+  }
+  for (let i = 0; i < 24; i++) { const z = rnd(-40, 150), x = 37 + Math.sin(z * .045) * 5 + rnd(-6, 6); kit('rock_single_' + 'ABCDE'[i % 5], x, z, rnd(.8, 2.6), { cast:false, sink:.3, inst:true }); }
+  for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283 + .5; kit(i % 2 ? 'cloud_big' : 'cloud_small', Math.cos(a) * rnd(110, 200), 51 + Math.sin(a) * rnd(110, 200), rnd(14, 24), { cast:false, top:rnd(75, 105), glow:'#2a3350' }); }
+  { // the hidden glade: follow the creek upstream through the canyon to find it
+    const GX = 41.6, GZ = 166, COLS = ['#6fe8ff', '#b78cff', '#7dffb0', '#ffd86a'];
+    tip(30, 70, 7, 'This creek comes down from somewhere up in the hills. Where does it start?');
+    [[-11, -8], [12, -6], [-13, 7], [10, 10], [0, 14]].forEach(([dx, dz], i) => giantShroom(GX + dx, GZ + dz, 6 + i * 1.6, 3 + (i % 3), COLS[i % 4], '#ffffff'));
+    for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283, r = 9.5 + (i % 3) * 2.2; crystal(GX + Math.cos(a) * r, GZ + Math.sin(a) * r, 1.2 + (i % 4) * .8, COLS[i % 4], (i % 5 - 2) * .14); }
+    treasureChest(GX, GZ, 'A chest of old gold, hidden where no ranger ever looks.', 'campGlade');
+    berries([[GX - 6, GZ - 9], [GX - 11, GZ], [GX - 6, GZ + 9], [GX + 6, GZ + 9], [GX + 11, GZ], [GX + 6, GZ - 9]], 2.4, H(GX - 11, GZ) + .7);
+    fireflies(26, GX - 14, GX + 14, GZ - 14, GZ + 14, '#9af5ff');
+    let told = false; LV.anims.push(() => { if (!told && state === 'play' && Math.hypot(P.x - GX, P.z - GZ) < 15) { told = true; const first = !(SAVE.secrets && SAVE.secrets.campValley); SAVE.secrets = SAVE.secrets || {}; SAVE.secrets.campValley = true; persist(); if (first) sfx.present(); banner('Firefly Hollow', 'A secret glade, hidden up the creek', 3.5); } });
+  }
+  flora(-20, 20, -4, 106, 0, 120);
+  for (let i = 0; i < 120; i++) { const x = rnd(-60, 60), z = rnd(-40, 150), d = Math.max(Math.abs(x) - 22.6, Math.abs(z - 51) - 58.5); if (d > 1 && H(x, z) > wy + .8) flora(x, x, z, z, H(x, z), 1); }
+  { // fireflies drifting over the clearing
+    const fm = mat('#f6ff9a', { unlit:true, emit:'#e8ff70' }), flies = [];
+    for (let i = 0; i < 46; i++) { const f = own(sphere(.14, 5)); f.material = fm; markDyn(f); f.isPickable = false; flies.push({ m:f, x:rnd(-45, 45), z:rnd(-20, 125), y:rnd(.8, 3.6), p:rnd(0, 6.28), s:rnd(.4, 1) }); }
+    LV.anims.push(() => { const t = LV.t; for (const k of flies) { k.m.position.set(k.x + Math.sin(t * k.s + k.p) * 1.6, Math.max(H(k.x, k.z), 0) + k.y + Math.sin(t * 1.3 * k.s + k.p * 2) * .5, k.z + Math.cos(t * k.s * .8 + k.p) * 1.6); k.m.scaling.setAll(.6 + .6 * Math.max(0, Math.sin(t * 2.2 * k.s + k.p * 3))); } });
+  }
+}
+/* ---- Glowmoss Grotto: a secret place, found only by diving to the glowing ring at the bottom of the meadow's lily pond ---- */
+const GROTTO = { id:'grotto', name:'Glowmoss Grotto', where:'Deep under the lily pond', item:'agate', itemName:'the Moon Agate', theme:'look', node:[0, 0], build:buildGrotto,
+  blurb:'A hidden cavern of glowing mushrooms, far under the lily pond.', chal:{ text:'Finish in under 4:00', ok:() => LV.time < 240, hud:() => '⏱ under 4:00' } };
+function fireflies(n, x0, x1, z0, z1, col = '#f6ff9a') {
+  const fm = mat(col, { unlit:true, emit:col }), flies = [], rnd = (a, b) => a + Math.random() * (b - a);
+  for (let i = 0; i < n; i++) { const f = own(sphere(.14, 5)); f.material = fm; markDyn(f); f.isPickable = false; flies.push({ m:f, x:rnd(x0, x1), z:rnd(z0, z1), y:rnd(.8, 3.6), p:rnd(0, 6.28), s:rnd(.4, 1) }); }
+  LV.anims.push(() => { const t = LV.t; for (const k of flies) { k.m.position.set(k.x + Math.sin(t * k.s + k.p) * 1.6, Math.max(LV.hf(k.x, k.z), LV.waterY) + k.y + Math.sin(t * 1.3 * k.s + k.p * 2) * .5, k.z + Math.cos(t * k.s * .8 + k.p) * 1.6); k.m.scaling.setAll(.6 + .6 * Math.max(0, Math.sin(t * 2.2 * k.s + k.p * 3))); } });
+}
+function grottoH(x, z) {
+  const n = fbm(x * .06, 9.1, z * .06), r = Math.hypot(x, z);
+  let h = 1.3 + n * 1.3;
+  h = lerp(h, -5.6, sstep(15, 9.5, r));                                   // the moon pool in the middle
+  h = lerp(h, -4.2, sstep(7.5, 4, Math.hypot(x, z + 47)));                // the little pool he comes up in
+  h += sstep(23, 8, Math.hypot(x, z - 46)) * 8.5;                         // the knoll the Moon Agate sits on
+  return h + sstep(62, 76, r + n * 5) * 70;                               // cavern walls all round
+}
+function buildGrotto() {
+  LV.swimTold = true; LV.climb = true; LV.glide = true; LV.startSeason = 1; LV.noSeasonTurn = true; LV.startHour = 23; LV.holdHour = true;
+  landGround({ H:grottoH, zone:() => ({ grove:.5, hollow:1, plat:0 }), pathD:() => 99 }); lookSky();
+  const H = grottoH, rnd = (a, b) => a + Math.random() * (b - a), wy = LV.waterY, COLS = ['#6fe8ff', '#b78cff', '#7dffb0', '#ff8ad8', '#ffd86a'];
+  camp(4, -37, H(4, -37), { lit:true }); LV.cp = { x:0, y:H(0, -39) + .1, z:-39, face:0 };
+  tip(0, -39, 4, 'A secret grotto under the pond! Dive in the moon pool, bounce on the mushrooms, and find the Moon Agate.');
+  for (let i = 0, made = 0; made < 16 && i < 400; i++) {   // giant glowing mushrooms
+    const a = rnd(0, 6.283), r = rnd(22, 60), x = Math.cos(a) * r, z = Math.sin(a) * r; if (H(x, z) < wy + .8 || Math.hypot(x, z - 46) < 14 || Math.hypot(x, z + 42) < 10 || !keepClear(x, z, 5)) continue;
+    giantShroom(x, z, rnd(7, 15), rnd(4, 7.5), COLS[made % 5], '#ffffff'); LV.keep.push([x, z, 5]); made++;
+  }
+  for (let i = 0; i < 70; i++) { const a = rnd(0, 6.283), r = rnd(16, 64), x = Math.cos(a) * r, z = Math.sin(a) * r; if (H(x, z) > wy + .6 && keepClear(x, z, 1.5)) crystal(x, z, rnd(1.2, 4.5), COLS[i % 5], rnd(-.35, .35)); }
+  for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283; crystal(Math.cos(a) * 9, Math.sin(a) * 9, rnd(1.5, 3), '#6fe8ff', rnd(-.3, .3)); }   // crystals glowing down in the moon pool
+  // three golden pinecones: one at the bottom of the moon pool, two up on the floating rocks
+  pinecone(0, H(0, 0) + .8, 0);
+  { const b = H(-30, 8); shroom(-30, 8, b, 1); floater(-37, 12, 3.2, b + 6.5, 2.2); pinecone(-37, b + 7.2, 12); }
+  { const b = H(31, -8); shroom(31, -8, b, 1); floater(38, -4, 3.2, b + 6.5, 2.2); shroom(38, -4, b + 6.5, .8); floater(45, 4, 3, b + 12.5, 2.2); pinecone(45, b + 13.2, 4); }
+  berries([[0, -32], [-16, -20], [-22, 0], [-16, 22], [0, 34]], 2.4, 2.2); berries([[16, -20], [22, 0], [16, 22]], 2.4, 2.2);
+  goal(0, 46, H(0, 46), 'agate');
+  fireflies(70, -55, 55, -55, 55, '#9af5ff');
+  for (let i = 0; i < 260; i++) { const a = rnd(0, 6.283), r = rnd(16, 62), x = Math.cos(a) * r, z = Math.sin(a) * r; if (H(x, z) > wy + .8 && keepClear(x, z, .5)) flora(x, x, z, z, H(x, z), 1); }
 }
 function buildIsland() {
   LV.swim = true; LV.swimBox = [-58, 58, -40, 92]; LV.climb = true; LV.glide = true;
@@ -3803,7 +4252,7 @@ function stepSwim(dt, m) {
     if (P.air <= 0 && !P.outOfAir) { P.outOfAir = true; toast('Squatchy needs air! Back to the top!', 2); }
     const up = input.jumpHeld || input.gpJump, want = P.outOfAir ? 6 : diveKey ? -4.2 : up ? 4.2 : 1;
     P.vy = lerp(P.vy, want, Math.min(1, dt * (P.vy < -4.5 ? 1.6 : 5)));
-    const bed = LV.bedY + .1;
+    const bed = (LV.hf ? Math.max(LV.bedY, LV.hf(P.x, P.z)) : LV.bedY) + .1;
     if (P.y < bed) { P.y = bed; P.vy = Math.max(0, P.vy); }
     if (P.y >= top && P.vy > 0 && !diveKey) { P.diving = false; P.outOfAir = false; P.y = top; P.vy = 0; splashAt(P.x, P.z, { d:1.4, grow:2.5, drops:20 }); sfx.splash(); }
   } else {
@@ -4570,6 +5019,7 @@ function applyTheme(th, env) {
   cloudRoot.setEnabled(!!th.clouds);
   lantern.setEnabled(!!th.lantern);
   shadows.setDarkness(th.night ? .55 : .35);
+  bladeMat.diffuseColor = C3.White(); bladeMat.emissiveColor = C3.Black(); snowfall.color1.set(1, 1, 1, .9); snowfall.color2.set(.9, .95, 1, .7); snowfall.minSize = .12; snowfall.maxSize = .3; snowfall.emitRate = 220; scene.environmentIntensity = .85;
   if (th.snowfall) snowfall.start();
   pipe.imageProcessing.exposure = th.exposure ?? 1.2;
 }
