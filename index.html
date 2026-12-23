@@ -2647,6 +2647,7 @@ async function lookStart() {
   Object.assign(PLACES[3], { theme:'look', build:buildCaveNew }); ENV.cave = ENV.look;
   PLACES.forEach(p => { if (p.theme === 'desert') p.theme = 'lookDesert'; });
   Object.assign(PLACES[5], { build:buildPerrineNew });
+  Object.assign(ISLAND, { theme:'look', build:buildIslandNew }); ENV.island = { floor:-14, waterY:-.7, killY:-13 };
   // the new map, with Glowmoss Grotto on it once it has been found
   GROTTO.node = [228, 668]; GROTTO.hint = 'Something glows at the bottom of a pond...'; WORLDS.push(GROTTO); NODES.push(GROTTO); ICONS.grotto = '🍄'; paintMapBgNew(); $('mapScreen').style.background = '#1f5a48';
   Object.assign(PLACES[7], { theme:'look', build:buildFrostyNew });
@@ -3417,6 +3418,81 @@ function buildIsland() {
   friend('otter', 4, 2, 0, Math.PI * .85, () => STORY.island.talk, { who:'ollie' });
   // swim far enough south and Squatchy heads home
   LV.onSwim = () => { if (P.z < -30 && state === 'play') { state = 'respawning'; toast('Swimming home to Squatch Valley...', 2); startPlace(VALLEY); } };
+}
+/* ---- Secret Island in the new look: one sculpted island in the middle of a deep round lake, with a sandy shore
+   all the way round, four little sandbar islets and wooded hills on the far shore ---- */
+const ISLETS = [[-36, 8, 3.2], [37, 22, 3], [-33, 60, 3.4], [31, 66, 3]];
+function islandH(x, z) {
+  const n = fbm(x * .07, 3.7, z * .07), n2 = fbm(x * .2, 8.2, z * .2);
+  const e = Math.hypot(x / 24.5, (z - 26) / 34.5) + n * .05;                      // 1 at the waterline of the main island
+  const flat = Math.max(sstep(15, 9, Math.hypot(x - 6, z - 34)), sstep(9, 5, Math.hypot(x + 15, z - 19)));   // level round the lookout and Big Rock
+  const top = lerp(.3, 1.6, sstep(1, 11, z)) + (n * .5 + n2 * .15) * (1 - flat) * sstep(4, 12, z);
+  let h = lerp(-9, .12, sstep(1.13, .9, e)); h = lerp(h, top, sstep(.93, .7, e));   // a shelving sandy shore, then the grassy middle
+  for (const [ix, iz, r] of ISLETS) h = Math.max(h, lerp(-9, .32, sstep(r + 8.5, r - .6, Math.hypot(x - ix, z - iz))));
+  const far = Math.hypot(x, z - 26); h = Math.max(h, lerp(-9, 1 + (.6 + n * .4) * sstep(100, 185, far) * 44, sstep(92, 108, far)));   // the far shore and its hills
+  return h;
+}
+function buildIslandNew() {
+  LV.swim = true; LV.swimBox = [-104, 104, -78, 130]; LV.climb = true; LV.glide = true; LV.startSeason = 1; LV.noSeasonTurn = true; LV.startHour = 10;
+  const H = islandH, rnd = (a, b) => a + Math.random() * (b - a), G = 1.6, UP = 1.2;   // the grassy middle stands 1.2 higher than the old flat island
+  landGround({ H, zone:() => KN_ZONE, pathD:() => 99 }); lookSky();
+  LV.cp = { x:0, y:H(0, -3), z:-3, face:0 };
+  tip(0, -1, 3, () => `Squatchy can swim here too! Some shells are out on the little islands.`);
+  tip(-6, -5.5, 2, () => `${isTouch ? 'Tap Dive' : 'Hold Shift'} while swimming to dive under the water!`);
+  rocketShip(-13.5, 2.5, H(-13.5, 2.5) - .1, .9);   // a rocket ship on the beach: once the island's secret is found, it flies to the Moon
+  if (SAVE.done.island) { LV.ship = { x:-13.5, z:2.5, r:3 }; tip(-10, 0, 3.5, 'The rocket\'s hatch is open! Walk right up to it to blast off.'); }
+  else tip(-10, 0, 3.5, 'A rocket ship! Its hatch is locked. Maybe there\'s a clue up in the old lookout...');
+  // a little rowboat pulled up on the sand, and an old one sunk in the deep
+  { const by = H(12, -2), hull = finish(at(box(1.6, .7, 3.6, M.wood), 12, by + .3, -2)); hull.rotation.y = .5; addBox(12, -2, 1.3, 1.8, by + .65, by - 1);
+    const SB = LV.bedY, sk = new BABYLON.TransformNode('sunk', scene); sk.parent = LV.root; sk.position.set(-14, SB + .5, -16); sk.rotation.set(.12, -.5, .25);
+    const dk = mat('#5a4430');
+    [[0, -.35, 0, 2.2, .15, 4.6], [-1.05, .1, 0, .15, 1, 4.6], [1.05, .1, 0, .15, 1, 4.6], [0, .1, 2.25, 2.2, 1, .15], [0, .1, -2.25, 2.2, 1, .15], [0, .35, .6, 2.1, .12, .5]].forEach(([x, y, z, w, h, d]) => { const b = box(w, h, d, dk); b.parent = sk; at(b, x, y, z); b.isPickable = false; shadows.addShadowCaster(b); });
+    const mast = cylT(.16, .2, 3, 6, dk); mast.parent = sk; at(mast, .2, 1.2, -.6); mast.rotation.z = .9; mast.isPickable = false;
+    pinecone(-14, SB + .3, -16);
+    for (let k = 0; k < 6; k++) berry(-14 + Math.sin(k) * .6, SB + 1.8 + k * 1, -16 + Math.cos(k) * .6);
+    tip(-9, -5, 3.2, () => `Something golden glints way down by the old sunken boat... ${isTouch ? 'tap Dive' : 'hold Shift'} to swim under!`); }
+  // Big Rock: climb the boulders for a golden pinecone
+  kit('rock_single_C', -12, 12, 2.4, { r:1.3, low:true, sink:.4 });
+  mesa(-15, 16, 1.5, 1.8 + UP, { side:M.stone, cap:M.stone }); mesa(-17.5, 19.5, 1.4, 3.2 + UP, { side:M.stone, cap:M.stone }); mesa(-15.5, 23.5, 1.6, 4.6 + UP, { side:M.stone, cap:M.stone });
+  pinecone(-15.5, 4.6 + UP, 23.5);
+  berries([[-12.5, 14.5, 1.4 + UP], [-15, 16, 1.8 + UP]], 1.2); berry(-17.5, 4 + UP, 19.5);
+  // the old fire lookout: hop up the crates and platforms round it to the top
+  const TX = 6, TZ = 34, TOP = 11 + UP;
+  lookoutTower(TX, TZ, TOP);
+  const steps = [[10.5, 27.5, 1.6], [13, 31.5, 2.8], [12, 36.5, 4.0], [8, 40.5, 5.2], [3, 40, 6.4], [-.5, 35.5, 7.6], [1, 30.5, 8.8], [5, 27.5, 10]];
+  steps.forEach(([x, z, t0], i) => { const t = t0 + UP;
+    if (i < 2) slab(x, z, 2.8, 2.8, t, { crisp:true, cap:M.wood, side:M.wood, bottom:G - .3 });
+    else { slab(x, z, 3.1, 3.1, t, { crisp:true, cap:M.wood, side:M.wood, bottom:t - .35 }); finish(at(cylT(.16, .16, t - G + .4, 6, M.wood), x, (t + G - .4) / 2, z)); }
+    berry(x, t + .8, z);
+  });
+  pinecone(12, 4.0 + UP, 36.5);
+  goal(TX, TZ, TOP, 'spyglass');
+  LV.keep.push([TX, TZ, 10], [-15, 18, 6], [0, 0, 8]);
+  // the little islands all round: swim out for the shells
+  ISLETS.forEach(([x, z, r], i) => { kit('rock_single_' + 'ABDE'[i], x + r * .4, z + r * .3, 1.3, { r:.6, low:true, sink:.2 }); LV.keep.push([x, z, r + 1]); });
+  [[-36, 8], [-33, 60], [31, 66], [14, 3], [-4, 52]].forEach(([x, z]) => pickup('shell', x, H(x, z) + .02, z));
+  berries([[35, 20, .35], [39, 24, .35]], 1.3);
+  // floating berries show the way out to each little island
+  [[-22, 8, -33, 8], [23, 22, 34, 22], [-16, 54, -30, 59], [16, 58, 28, 65]].forEach(([ax, az, bx, bz]) => { for (let k = 0; k <= 4; k++) berry(lerp(ax, bx, k / 4), LV.waterY + .5, lerp(az, bz, k / 4)); });
+  [[0, 3], [3, 14], [9, 24]].forEach(([x, z]) => berry(x, H(x, z) + 1.1, z));
+  // woods on the island, and all along the far shore
+  { let made = 0; for (let i = 0; i < 900 && made < 44; i++) { const x = rnd(-21, 21), z = rnd(9, 57); if (!keepClear(x, z, 2.4) || H(x, z) < 1) continue; if (kit(['tree_single_A', 'tree_single_B', 'trees_A_small', 'tree_single_A'][made % 4], x, z, rnd(4.5, 7.5), { r:.6 })) made++; } }
+  { let made = 0; for (let i = 0; i < 1600 && made < 150; i++) { const a = rnd(0, 6.283), d = rnd(104, 170), x = Math.cos(a) * d, z = 26 + Math.sin(a) * d; if (kit(['trees_A_medium', 'trees_B_medium', 'trees_A_large', 'tree_single_A', 'trees_A_small', 'tree_single_B'][made % 6], x, z, rnd(6, 11), { inst:true, cast:false })) made++; } }
+  [[-6, 46], [9, 50], [-9, 30], [16, 14]].forEach(([x, z]) => bush(x, z, 1.4, H(x, z)));
+  for (let i = 0; i < 160; i++) { const x = rnd(-21, 21), z = rnd(8, 57); if (!keepClear(x, z) || H(x, z) < 1.1) continue; const f = FLORA_SRC.flowers[i % FLORA_SRC.flowers.length]; for (let j = 0; j < 4; j++) { const px = x + rnd(-.8, .8), pz = z + rnd(-.8, .8), t = f.createInstance('f'); t.parent = LV.root; t.position.set(px, H(px, pz), pz); t.scaling.setAll(rnd(.8, 1.3)); t.rotation.y = rnd(0, 6); t.isPickable = false; } }
+  for (let i = 0; i < 60; i++) { const a = rnd(0, 6.283), d = rnd(.98, 1.08), x = Math.cos(a) * 24.5 * d, z = 26 + Math.sin(a) * 34.5 * d; if (H(x, z) < LV.waterY - .2 && H(x, z) > LV.waterY - 2.2) kit(i % 2 ? 'waterplant_A' : 'waterplant_B', x, z, rnd(.7, 1.3), { top:H(x, z), cast:false, inst:true }); }
+  // lake life round the island
+  LV.fishSrc = {};
+  fishSchool('trout', -30, 20, -4, 10, 5); fishSchool('sun', 30, 36, -3.5, 9, 4.5); fishSchool('dace', -2, 72, -5, 12, 5); fishSchool('sun', -24, -16, -3.5, 7, 3); fishSchool('trout', 36, 0, -4.5, 8, 4);
+  duckFamily(-30, 34, 6, 3);
+  turtleSwim(24, 44, -5.5, 6); turtleSwim(-40, 40, -4.5, 5);
+  turtleBask(37 - 1.4, 22 - 1, H(35.6, 21) + .02, Math.PI / 2);
+  bubbleRings([[-6, -4.5, -14, 0], [-1, -5.5, -18, .5], [6, -5, -19, 1.2], [11, -4, -16, 1.8], [13, -3.5, -11, 2.4]]);
+  // Ollie the otter has a secret holiday spot out here
+  friend('otter', 4, 2, H(4, 2), Math.PI * .85, () => STORY.island.talk, { who:'ollie' });
+  // swim far enough south and Squatchy heads home
+  const landSwim = LV.landSwim;
+  LV.onSwim = () => { landSwim(); if (P.swimming && P.z < -52 && state === 'play') { state = 'respawning'; toast('Swimming home to Squatch Valley...', 2); startPlace(VALLEY); } };
 }
 const ISLAND = { id:'island', name:'Secret Island', where:'Out in Hidden Lake', item:'spyglass', itemName:'an old brass spyglass', theme:'day', node:[92, 448], hint:'Not found yet. They say there is something out in Hidden Lake, if only a squatch could swim...',
   blurb:'A secret island you can only reach by swimming. Find the shells and climb the old lookout!',
