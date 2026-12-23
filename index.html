@@ -2647,6 +2647,7 @@ async function lookStart() {
   Object.assign(PLACES[3], { theme:'look', build:buildCaveNew }); ENV.cave = ENV.look;
   PLACES.forEach(p => { if (p.theme === 'desert') p.theme = 'lookDesert'; });
   Object.assign(PLACES[5], { build:buildPerrineNew });
+  Object.assign(PLACES[6], { theme:'look', build:buildYetiNew }); ENV.yeti = { floor:-14, waterY:-.6, killY:-13 };
   Object.assign(PLACES[4], { build:buildKnievelNew }); STORY.knievel.extra = () => trailCam(9, 188, 0, Math.PI, { scale:2.4, task:'bigcam', fov:.36 });   // the Snake River Canyon keeps its real shape, in golden-hour light with the new water
   $('loading').style.display = 'none'; startPlace(VALLEY);
 }
@@ -2705,7 +2706,7 @@ function landGround(L) {
     mix(moss, Z.grove * .8); mix(violet, Z.hollow * .85); mix(high, Z.plat * .6);
     mix(dirt, 1 - sstep(1.3, 2.7, L.pathD(x, z) + fbm(x * .5, 7, z * .5) * .5));
     { const band = .5 + .5 * Math.sin(h * 1.3 + fbm(x * .06, 3, z * .06) * 5), rk = BABYLON.Color3.Lerp(rock, rock2, band); mix(rk, sstep(.7, 1.1, slope)); } mix(snow, sstep(34, 44, h));
-    if (h < wy + 1.4 && Z.hollow < .2) mix(sand, 1 - sstep(.35, 1.2, Math.abs(h - wy - .1)));
+    if (!L.noSand && h < wy + 1.4 && Z.hollow < .2) mix(sand, 1 - sstep(.35, 1.2, Math.abs(h - wy - .1)));
     if (h < wy - .2) mix(bed, sstep(.2, 2.6, wy - h));
     col.push(c.r, c.g, c.b, 1);
     GK.push(clamp((c.g - Math.max(c.r, c.b)) * 6, 0, 1) * (1 - Z.hollow)); SK.push((h > wy + .4 ? 1 : 0) * (1 - sstep(.7, 1.1, slope)) * (1 - Z.hollow * .8));
@@ -4221,6 +4222,70 @@ function buildYetiMtn() {
   goal(3, 145, 13.6, 'snowglobe');
   sideTrees([-12, 12], -5, 11, 0, [2]); sideTrees([-12.5, 12.5], 33, 41, 0, [2]); sideTrees([-11, 11], 63, 77, 3.6, [2]); sideTrees([-11.5, 11.5], 134, 151, 13.6, [2]);
   flora(-12, 12, -5, 11, 0, 30, 'snow');
+}
+
+/* ---- Yeti Mountain in the new look: one sculpted winter mountain. A frozen pond, Grumbo's snowball slope,
+   a knife-edge ridge in the wind, and the ski lift up a cliff to Yuki's summit. ---- */
+const yetiSlope = z => 3.6 * clamp((z - 42) / 20, 0, 1);
+function yetiH(x, z) {
+  const n = fbm(x * .05, 4.4, z * .05), ax = Math.abs(x);
+  let h = z < 127 ? yetiSlope(z) : lerp(3.6, 13.6, sstep(127, 132, z));          // the trail climbs in steps: slope, ridge, then the lift cliff
+  const w = z < 12 ? 13 : z < 33 ? (x < 0 ? 23 : 14.5) : z < 42 ? 13 : z < 63 ? 11.5 : z < 78 ? 13 : z < 100 ? 15 : z < 132 ? 10.5 : 12, d = ax - w;
+  if (z > 76 && z < 102) {                                                       // the windy ridge: a narrow spine over an icy chasm
+    const rw = 2 + 2.3 * Math.max(sstep(3.4, 1.4, Math.abs(z - 84)), sstep(3.4, 1.4, Math.abs(z - 94)));
+    h = lerp(h, lerp(3.6, -7, sstep(rw, rw + 4.2, ax)), sstep(78, 80.5, z) * sstep(100, 97.5, z));
+  }
+  { const pd = Math.max(x - 13.5, -21.5 - x, 12 - z, z - 32); if (pd < 0) h = lerp(h, -7, sstep(0, -2.2, pd)); }   // the pond under the ice
+  h += sstep(1, 48, d) * 52 * (1 + n * .35) + sstep(0, 5, d) * n * .8;           // the mountain shoulders in on both sides
+  h += sstep(-9, -34, z) * 42 * (1 + n * .3) + sstep(153, 178, z) * 60 * (1 + n * .3);   // and closes the valley behind and the peak ahead
+  return h;
+}
+function buildYetiNew() {
+  LV.startSeason = 3; LV.noSeasonTurn = true; LV.startHour = 12.5;
+  const H = yetiH, rnd = (a, b) => a + Math.random() * (b - a), SNOW = { cap:M.snow, side:M.rock }, ICE = { cap:M.ice, side:M.ice, bottom:-.95, c:{ ice:true } };
+  landGround({ H, zone:() => KN_ZONE, pathD:() => 99, noSand:true }); lookSky(); snowPrints(H);
+  camp(-6, 2, 0, { lit:true });
+  tip(-6, 0, 3, 'The pond is frozen. Ice is slippery, so steer carefully round the holes!');
+  // the frozen pond: thick floes over deep water. Fall through a hole and you can swim under the ice
+  slab(-8.5, 22, 9, 20, 0, ICE); slab(8.5, 22, 9, 20, 0, ICE);
+  slab(0, 14, 8, 4, 0, ICE); slab(0, 22, 8, 4, 0, ICE); slab(0, 30, 8, 4, 0, ICE);
+  mesa(-17.5, 22, 2, .1, { cap:M.ice, side:M.ice, c:{ ice:true }, bottom:-3 }); pinecone(-17.5, .1, 22);
+  treasureChest(-17.5, 26.5, 'A frozen treasure under the ice!', 'yetiPond');
+  tip(0, 10, 3, 'Fell through a hole? Dive and swim under the ice to the open water at the side of the pond.');
+  camp(-7, 36, 0, { side:-1 });
+  tip(0, 40, 3, 'Uh oh, a grumpy yeti! Dodge the snowballs. Keep to the edges of the slope to stay safe.');
+  // Grumbo's slope: snowballs roll down four lanes
+  slab(-10.3, 53, 2.6, 2.4, yetiSlope(53) + 2.2, SNOW); pinecone(-10.3, yetiSlope(53) + 2.2, 53);
+  [-6, -2, 2, 6].forEach((x, i) => snowLane(x, 63, 42, yetiSlope, 3.4, i * .85 + (i % 2) * 1.3));
+  const grump = getYeti(0); grump.root.position.set(0, 3.6, 66.5); grump.root.rotation.y = Math.PI; LV.grump = grump;
+  addCyl(0, 66.5, 1.4, 40, 0);
+  camp(-7, 72, 3.6);
+  // the windy ridge
+  tip(0, 77, 3, 'Windy! Gusts push Squatchy sideways. Wait behind the big rocks.');
+  [84, 94].forEach(z => { kit('rock_single_B', -2.6, z, 3.2, { top:3.2, rot:z }); addCyl(-2.6, z, 1.25, 6, 2, { block:true }); });
+  wind(-10, 10, 78, 100, 1, 4.4, 4.8, 2.2, [[0, 84, 2.4], [0, 94, 2.4]]);
+  [80, 89, 99].forEach(z => { finish(at(cylT(.12, .12, 3, 6, M.wood), 1.6, 5.1, z)); const f = own(at(box(.05, .6, 1, mat('#e05a5a')), 1.6, 6.2, z + .5)); markDyn(f); LV.flags.push(f); });
+  berries([[0, 79, 3.6], [0, 99, 3.6]], 2);
+  LV.anims.push(() => { if (state === 'play' && P.z > 76 && P.z < 102 && P.y < 1.2 && (P.grounded || P.swimming)) { LV.falls++; sfx.splash(); splashAt(P.x, P.z); toast('Brrr! Back up onto the ridge.', 2.2); placeAt({ x:0, y:3.65, z:clamp(P.z, 79.5, 98.5), face:0 }, 'walk'); P.inv = .6; } });   // off the ridge and into the chasm
+  // the ski lift up the cliff to the top
+  camp(6, 104, 3.6);
+  tip(0, 110, 3, 'Hop on a chair to ride the lift to the top!');
+  for (let k = 0; k < 5; k++) {
+    const seat = box(2.6, .3, 2.6, mat('#3b82c4'));
+    const back = box(2.6, 1.2, .2, mat('#3b82c4')); back.parent = seat; at(back, 0, .7, 1.2);
+    const rod = cylT(.1, .1, 5.4, 6, RM.grey); rod.parent = seat; at(rod, 0, 2.8, .2);
+    moving(2.6, 2.6, .3, t => { const s = ((t * 2 + k * 4) % 20); return [0, 3.6 + s * .5, 112 + s]; }, null, { mesh:seat });
+  }
+  { const L = Math.hypot(20, 10); const cab = own(at(box(.12, .12, L + 6, RM.grey), 0, 3.6 + 5.5 + 5, 122)); cab.rotation.x = -Math.atan2(10, 20); }
+  [[109, 3.6], [135, 13.6]].forEach(([z, t]) => finish(at(cylT(.5, .6, 7, 8, RM.grey), 2, t + 3.5, z)));
+  floater(5.5, 124, 1.4, 9.4, 1.4, { cap:M.ice }); pinecone(5.5, 9.4, 124);
+  camp(-7, 137, 13.6, { side:-1 });
+  const pal = getYeti(1); pal.root.position.set(-3, 13.6, 146); pal.root.rotation.y = Math.PI * .9; LV.pal = pal; addCyl(-3, 146, 1.4, 40, 13);
+  goal(3, 145, 13.6, 'snowglobe');
+  for (let z = -6; z <= 150; z += 4) LV.keep.push([0, z, 7]);
+  // snowy pines up the mountainsides, and boulders poking through the snow
+  { let made = 0; for (let i = 0; i < 1400 && made < 230; i++) { const x = (Math.random() < .5 ? -1 : 1) * rnd(10, 46), z = rnd(-26, 170); if (z > 76 && z < 102 && Math.abs(x) < 17) continue; if (z > 10 && z < 34 && x > -23 && x < 15) continue; if (kit(['tree_single_A', 'tree_single_B', 'trees_A_small', 'trees_B_medium', 'trees_A_medium', 'tree_single_A'][made % 6], x, z, rnd(4.5, 8), { inst:true, cast:made % 3 === 0 })) made++; } }
+  for (let i = 0; i < 60; i++) { const x = rnd(-60, 60), z = rnd(-20, 165), h = rnd(.8, 2.6); if (keepClear(x, z, 2) && H(x, z) > .3 && Math.abs(H(x + 1.5, z) - H(x - 1.5, z)) < 2.5) kit('rock_single_' + 'ABCDE'[i % 5], x, z, h, { r:h * .42, low:true, sink:h * .2, inst:true }); }
 }
 
 /* ---------- 8. Frosty Peak: snowboard race against the Yeti ---------- */
