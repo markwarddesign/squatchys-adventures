@@ -1837,6 +1837,7 @@ const THEMES = {
   cave:  { sky:['#0a0814', '#120e22', '#120e22'], fog:'#120e22', fogS:18, fogE:64, exposure:1.35, hemi:.28, hemiCol:'#b8a0ff', ground:'#2a2040', sun:.12, sunCol:'#c0b0ff', water:'#140c26', lantern:true, night:true },
   desert:{ sky:['#4d9ede', '#f0c48a', '#fbe3bd'], fog:'#efd2a6', fogS:90, fogE:330, exposure:1.05, hemi:.8, hemiCol:'#fff0d8', ground:'#8a7050', sun:.95, sunCol:'#ffe2b8', water:'#3d8fae', clouds:true },
   space: { sky:['#02030a', '#060918', '#0c1230'], stars:true, fog:'#05060f', fogS:130, fogE:420, hemi:.62, hemiCol:'#dfe6ff', ground:'#30323c', sun:1, sunCol:'#ffffff', water:'#05060f', night:true },
+  lookDesert:{ sky:['#2c66c8', '#f2b676', '#ffe3b8'], fog:'#f1cda4', fogS:170, fogE:720, exposure:1.1, hemi:.5, hemiCol:'#ffe9d0', ground:'#8a7050', sun:1.6, sunCol:'#ffc88a', water:'#3d8fae', clouds:false, sunDir:[-.72, -.4, .34], pbrWater:true },   // the canyon at golden hour: a low sun raking across the basalt
   look:  { sky:['#0f58c8', '#3d9cf0', '#bfe2f8'], fog:'#cfe6f3', fogS:140, fogE:620, exposure:1.12, hemi:.42, hemiCol:'#eaf2ff', ground:'#5a7a4a', sun:1.5, sunCol:'#ffe0b0', water:'#2f9fc4', clouds:false, sunDir:[-.62, -.6, .5], pbrWater:true },
   jungle:{ sky:['#3f9fd8', '#9fdcc8', '#e4f5c8'], fog:'#bfe6c0', fogS:60, fogE:210, hemi:.8, hemiCol:'#f4ffe0', ground:'#3f6a3a', sun:.9, sunCol:'#fff0c0', water:'#2fa890', clouds:true },
   snow:  { sky:['#7fb8e6', '#cfe6f5', '#eef6fb'], fog:'#e3eef6', fogS:70, fogE:260, exposure:.88, hemi:.62, hemiCol:'#f4f8ff', ground:'#8aa0b0', sun:.85, sunCol:'#fff8ee', water:'#5aa0c8', clouds:true, snowfall:true },
@@ -2644,6 +2645,9 @@ async function lookStart() {
   Object.assign(PLACES[1], { theme:'look', build:buildSalmonNew }); ENV.salmon = { floor:-14, waterY:-.7, killY:-13 }; STORY.salmon.extra = salmonExtraNew;
   Object.assign(PLACES[2], { theme:'look', build:buildCampNew }); ENV.camp = ENV.look; ENV.grotto = ENV.look;
   Object.assign(PLACES[3], { theme:'look', build:buildCaveNew }); ENV.cave = ENV.look;
+  PLACES.forEach(p => { if (p.theme === 'desert') p.theme = 'lookDesert'; });
+  Object.assign(PLACES[5], { build:buildPerrineNew });
+  Object.assign(PLACES[4], { build:buildKnievelNew }); STORY.knievel.extra = () => trailCam(9, 188, 0, Math.PI, { scale:2.4, task:'bigcam', fov:.36 });   // the Snake River Canyon keeps its real shape, in golden-hour light with the new water
   $('loading').style.display = 'none'; startPlace(VALLEY);
 }
 let LOOK_TREE = null;
@@ -2690,7 +2694,7 @@ function lookH(x, z) {
 }
 function landGround(L) {
   const N = 236, S = 440, wy = LV.waterY, pos = [], col = [], GK = [], SK = [], idx = [], lin = c => hex(c).toLinearSpace(), HT = new Float32Array((N + 1) * (N + 1));
-  const g1 = lin('#5fae3c'), g2 = lin('#3f8f34'), g3 = lin('#86c44a'), dirt = lin('#a9783f'), rock = lin('#93897a'), rock2 = lin('#5f5a58'), sand = lin('#e6d2a0'), bed = lin('#3f7f78'), moss = lin('#2f9a80'), violet = lin('#3d3270'), high = lin('#9ad066'), snow = lin('#f2f6fa');
+  const pc = L.pal || {}, g1 = lin(pc.g1 || '#5fae3c'), g2 = lin(pc.g2 || '#3f8f34'), g3 = lin(pc.g3 || '#86c44a'), dirt = lin(pc.dirt || '#a9783f'), rock = lin(pc.rock || '#93897a'), rock2 = lin(pc.rock2 || '#5f5a58'), sand = lin('#e6d2a0'), bed = lin('#3f7f78'), moss = lin('#2f9a80'), violet = lin('#3d3270'), high = lin(pc.high || '#9ad066'), snow = lin('#f2f6fa');
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) HT[j * (N + 1) + i] = L.H((i / N - .5) * S, 4 + (j / N - .5) * S);
   const cell = S / N, hAt = (i, j) => HT[clamp(j, 0, N) * (N + 1) + clamp(i, 0, N)];
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
@@ -2721,7 +2725,7 @@ function landGround(L) {
       if (Math.max(h, L.H(P.x + 1.3, P.z), L.H(P.x - 1.3, P.z), L.H(P.x, P.z + 1.3), L.H(P.x, P.z - 1.3)) < LV.waterY + 1.9) { P.swimming = false; P.diving = false; P.y = h + .02; P.vy = 0; } else { P.x = sx; P.z = sz; P.vx = P.vz = 0; } }; }
   { let lo = 0; for (let x = -216; x <= 216; x += 3) for (let z = -210; z <= 222; z += 3) lo = Math.min(lo, L.H(x, z)); LV.bedY = Math.max(lo, LV.waterY - 18) - .05; }   // the deepest bed, so he can dive wherever there is water
   addBox(0, 4, S / 2, S / 2, 90, -14, { noClimb:true, hf:(x, z) => { const h = L.H(x, z); return h < wy - .55 ? h - 3 : h; } });
-  for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283; addCyl(Math.cos(a) * 200, 4 + Math.sin(a) * 200, 17, 140, -14, { block:true, noClimb:true }); }
+  for (let i = 0, rr = L.ringR || 200; i < 44; i++) { const a = i / 44 * 6.283; addCyl(Math.cos(a) * rr, 4 + Math.sin(a) * rr, 17, 140, -14, { block:true, noClimb:true }); }
   // grass grows in a ring round Squatchy and is re-sown as he travels, so the whole valley is grassy
   const hg = (x, z) => { const fi = clamp((x / S + .5) * N, 0, N - 1.001), fj = clamp(((z - 4) / S + .5) * N, 0, N - 1.001), i = Math.floor(fi), j = Math.floor(fj), u = fi - i, v = fj - j; return lerp(lerp(hAt(i, j), hAt(i + 1, j), u), lerp(hAt(i, j + 1), hAt(i + 1, j + 1), u), v); };
   const src = makeClump('#4a9a34', '#b4e070'); src.material = bladeMat; own(src); src.receiveShadows = true; src.alwaysSelectAsActiveMesh = true;
@@ -2805,7 +2809,7 @@ function lookClock(ridgeM, disc, planetM, ringM) {
     const S = SEASONS[LV.season = sn];
     if (LV.paintGround) LV.paintGround(sn);
     if (LOOK_TREE) { LOOK_TREE.albedoColor = new C3(...S.tree); LOOK_TREE.emissiveColor = hex(S.emit); }
-    bladeMat.diffuseColor = new C3(...S.grass); bladeMat.emissiveColor = hex(S.gEmit);
+    bladeMat.diffuseColor = new C3(...(LV.grassTint || S.grass)); bladeMat.emissiveColor = hex(LV.grassEmit || S.gEmit);
     snowfall.stop(); if (S.fall) { const a = hex(S.fall[0]), b = hex(S.fall[1]); snowfall.color1.set(a.r, a.g, a.b, .95); snowfall.color2.set(b.r, b.g, b.b, .8); snowfall.emitRate = S.fall[2]; snowfall.minSize = S.fall[3]; snowfall.maxSize = S.fall[4]; snowfall.start(); }
     if (!quiet) banner(S.name, S.sub, 3);
   };
@@ -3894,6 +3898,87 @@ function buildKnievel() {
   flora(-90, 90, -150, -6, 0, 420, 'sage'); flora(-80, 80, 108, 230, 0, 360, 'sage');
   [[-40, -30], [32, -28], [-56, -128], [44, -136], [-26, 150], [30, 196], [-40, 200], [50, 160]].forEach(([x, z]) => tree(x, z, 3, 1 + R() * .5));
 }
+/* ---- Knievel Hill in the new look: the Snake River Canyon cut through a sculpted sagebrush plateau, at golden hour.
+   The canyon itself (basalt columns, talus, river) keeps its real shape; the rims are rolling land instead of flat slabs. ---- */
+const KN_ROADS = [[0, -150, 0, -18, 4.4], [-30, -124, -30, -84, 2.4], [-75, -108, -75, -74, 2.4], [60, -124, 60, -84, 2.4], [0, 101, 0, 152, 6.5], [0, 152, 0, 204, 2.2]], KN_ZONE = { grove:0, hollow:0, plat:0 };
+function knPathD(x, z) { let d = 1e9; for (const [x0, z0, x1, z1, w] of KN_ROADS) { const dx = x1 - x0, dz = z1 - z0, t = clamp(((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz), 0, 1); d = Math.min(d, Math.hypot(x - x0 - dx * t, z - z0 - dz * t) - w + 2); } return d; }
+function knievelH(x, z) {
+  if (z > .4 && z < 99.6) return -45;                                   // the canyon: the cliffs, talus and river are built over this
+  const n = fbm(x * .03, 3.3, z * .03), n2 = fbm(x * .11, 9.1, z * .11), rimD = z < 50 ? -z : z - 100;
+  const lane = (cx, z0, z1, w) => sstep(w + 8, w, Math.max(Math.abs(x - cx), z0 - z, z - z1));
+  const flat = Math.max(lane(0, -152, 0, 9), lane(-30, -124, -58, 5), lane(-75, -108, -54, 5), lane(60, -124, -58, 5), lane(0, 100, 160, 48), lane(0, 150, 208, 26));   // level where the stunt needs it
+  let h = (n * 2.8 + n2 * .5 + .5) * (1 - flat) * (.3 + .7 * sstep(0, 26, rimD));
+  h = lerp(h, -7, sstep(1.6, -.4, Math.max(Math.abs(x + 75) - 35, Math.abs(z + 66) - 6)));   // the dry coulee
+  h += Math.max(sstep(160, 204, Math.abs(x)), sstep(-170, -206, z), sstep(209, 221, z)) * 27 * (1 + n * .3);   // golden hills close the plateau in; the canyon runs on between them
+  return lerp(-45, h, z <= .4 ? sstep(.4, -1.6, z) : sstep(99.6, 101.6, z));
+}
+function buildKnievelNew() {
+  LV.startSeason = 1; LV.noSeasonTurn = true; LV.startHour = 18.3; LV.holdHour = true; LV.grassTint = [3.6, 1.05, .45]; LV.grassEmit = '#241a06';   // an evening jump, in dry bunchgrass
+  LV.cp = { x:0, y:0, z:-140, face:0, mode:'rocket' };
+  const H = knievelH, rnd = (a, b) => a + Math.random() * (b - a);
+  landGround({ H, zone:() => KN_ZONE, pathD:knPathD, ringR:224, pal:{ g1:'#b29a60', g2:'#8f8a58', g3:'#cdb67c', dirt:'#c9a56e', rock:'#6c625a', rock2:'#3e3a38', high:'#cdb67c' } }); lookSky();
+  const C = snakeCanyon({ zS:0, zN:100, bankY:-28.5, cliffH:19, riverW:38, bankW:8, noSouth:true, noNorth:true });
+  [-1, 1].forEach(s => { slab(s * 282, -110, 124, 220, 0, { bottom:C.cY - 1 }); slab(s * 282, 160, 124, 120, 0, { bottom:C.cY - 1 }); });   // the rims carry on past the sculpted land
+  addBox(0, 129, 47, 29, .02, -2, { landing:true });                    // the far rim: touch down anywhere here
+  LV.anims.push(() => { if (state === 'play' && P.grounded && P.y < -3.5 && Math.abs(P.x + 75) < 38 && Math.abs(P.z + 66) < 8) fallOut(); });   // down in the coulee
+  boostPad(-3, -100, 0); boostPad(3, -72, 0); boostPad(-2.5, -44, 0);
+  const boulder = (x, z, h) => kit('rock_single_' + 'ABCDE'[Math.floor(Math.random() * 5)], x, z, h, { r:h * .42, low:true, sink:h * .14, inst:true });
+  [[-7, -110], [7, -88], [-7, -60], [7, -32]].forEach(([x, z]) => boulder(x, z, rnd(1.4, 2)));
+  // Evel's earthen ramp: a dirt berm right at the rim with a steel launch rail on top
+  const RZ0 = -18, RZ1 = -1, RY = 6.5;
+  addBox(0, (RZ0 + RZ1) / 2, 4, (RZ1 - RZ0) / 2, RY, -1, { ramp:{ z0:RZ0, y0:0, k:RY / (RZ1 - RZ0), lo:0, hi:RY } });
+  berm(RZ0, RZ1, RY, 8, 1.3);
+  const railM = mat('#6b6f76', { spec:.4 }), parts = [];
+  [-1.5, 1.5].forEach(x => strut(parts, new V3(x, .25, RZ0), new V3(x, RY + .25, RZ1), .35, railM));
+  for (let i = 0; i <= 8; i++) { const u = i / 8; parts.push(at(box(3.6, .14, .4, railM), 0, .1 + RY * u, lerp(RZ0, RZ1, u))); parts[parts.length - 1].rotation.x = -Math.atan(RY / (RZ1 - RZ0)); }
+  finish(merge(parts));
+  signBoard(10, 2.6, -24, 6, 2.6, -.5, [['EVEL KNIEVEL', 54], ['Snake River Canyon Jump', 34], ['September 8, 1974', 30]], '#8a2a2a');
+  windsock(-7, -10, 0, 1); windsock(-9, 108, 0, 1);
+  friend('owl', -6, -136, 0, .4, null, { who:'hoot', ghost:true });
+  tip(0, -132, 4, () => isTouch ? 'Push the stick up to roll and steer left and right. Find the 3 fuel cans before you jump!' : 'Hold ↑ to roll, steer with ← →. Find the 3 fuel cans before you try the big jump!');
+  // fuel can 1: off a kicker ramp, grab it in the air
+  boostPad(-30, -110, 0); ramp(-30, -100, -92, 5, 0, 3, { mat:TAN, bottom:-1 }); pickup('fuel', -30, 4.6, -82);
+  tip(-30, -116, 3, 'Hit the boost pad, ride up the kicker and grab the fuel can in the air!');
+  // fuel can 2: jump the dry coulee
+  boostPad(-75, -94, 0); ramp(-75, -84, -75, 6, 0, 3, { mat:TAN, bottom:-1 }); pickup('fuel', -75, 4.4, -66);
+  tip(-75, -100, 3, 'Jump the coulee! Hit the boost pad and the kicker, and go straight.');
+  // fuel can 3: way up high. You need a rocket boost to reach it
+  boostPad(60, -110, 0); ramp(60, -100, -92, 5, 0, 3, { mat:TAN, bottom:-1 }); pickup('fuel', 60, 9, -80);
+  tip(60, -116, 3, () => `This one's high! ${isTouch ? 'Tap Jump' : 'Press Space'} right after you take off for a rocket boost. You get one boost for every fuel can you've found.`);
+  [[-30, -96], [-75, -80], [60, -96]].forEach(([x, z]) => { [-1, 1].forEach(s => boulder(x + s * 4.8, z, 1.4)); });
+  // the canyon itself: wind and drones
+  wind(-80, 80, 4, 99, 1, 5.5, 5, 2);
+  tip(0, -24, 5, () => `Watch the windsock! Gusts blow you sideways over the canyon. Steer into the gap in the far rocks and ${isTouch ? 'tap Jump' : 'press Space'} to boost on the way down.`);
+  drone(t => [Math.sin(t * .62) * 9, 8.6 + Math.sin(t * 1.3) * 1.6, 28]);
+  drone(t => [Math.sin(t * .55 + 2) * 9, 8.8 + Math.sin(t * 1.1 + 1) * 1.8, 54]);
+  drone(t => [Math.sin(t * .7 + 4) * 9, 7.4 + Math.sin(t * 1.2 + 2) * 1.6, 80]);
+  // the far rim: rimrock everywhere except the landing strip
+  for (let x = -46; x <= 46; x += 3.3) if (Math.abs(x) > 8) { const rx = x + rnd(-.5, .5), rz = 103 + rnd(0, 2.2), h = rnd(2.8, 4.4); kit('rock_single_' + 'ABCDE'[Math.floor(Math.random() * 5)], rx, rz, h, { top:-.6, inst:true }); addCyl(rx, rz, 1.6, h * .7, -2, { block:true }); }
+  LV.bullZ = 122;
+  [[7, '#ffffff'], [5.2, '#e05a5a'], [3.4, '#ffffff'], [1.8, '#e05a5a']].forEach(([r, c], i) => { const d = own(at(cylT(r * 2, r * 2, .05, 32, mat(c)), 0, .04 + i * .01, LV.bullZ)); d.receiveShadows = true; });
+  camp(-12, 150, 0, { face:0 });
+  // Penny's giant camera, watched over by Penny herself
+  [[-9, 164], [9, 166], [-15, 176], [16, 178], [0, 156]].forEach(([x, z]) => bush(x, z, 1.7, 0));
+  watcher({ path:[[-18, 170], [18, 170]], speed:1.7, pause:2.4, range:9, fov:.5, kind:'penny' });
+  goal(0, 204, 0, 'medal');
+  // things to find
+  pinecone(0, 14.5, 36, false); pinecone(-75, 6, -60, false); pinecone(28, 0, 112);
+  for (let i = 0; i < 6; i++) berry(0, 7.5 + Math.sin((i + 1) / 7 * Math.PI) * 4, 2 + i * 4.5);
+  berries([[0, -128], [0, -112]], 2); berries([[-30, -104], [-30, -96]], 2);
+  // Evel's landing spot down on the south bank, a golf green across the river, and Shoshone Falls up the canyon
+  skycycle(-6, C.prof(.98), 26.5, .6);
+  signBoard(-1, C.prof(.98) + 1.9, 27, 5, 1.8, Math.PI, [['Evel\'s Skycycle', 40], ['landed here in 1974!', 32]], '#2f5fb8');
+  { const g = own(at(cylT(14, 14, .06, 28, mat('#5fbf4a')), 34, -28.45, 72)); g.receiveShadows = true; finish(at(cylT(.08, .08, 3, 6, mat('#ffffff')), 35, -27, 73)); const f = own(at(box(.05, .7, 1, mat('#e03a3a')), 35, -26, 73.5)); markDyn(f); LV.flags.push(f); }
+  shoshoneFalls(165, C);
+  for (let z = -146; z < 0; z += 4) LV.keep.push([0, z, 5.5]);
+  [-30, -75, 60].forEach(x => { for (let z = -120; z < -60; z += 4) LV.keep.push([x, z, 4]); });
+  for (let z = 100; z < 210; z += 4) LV.keep.push([0, z, 8]);
+  // sagebrush, pebbles and boulders over the rims, each sitting on the ground it grows from
+  const open = (x, z) => (z < -3 || z > 104) && keepClear(x, z, 1.5) && knPathD(x, z) > 3 && H(x, z) > -2.5 && Math.abs(H(x + 1.5, z) - H(x - 1.5, z)) + Math.abs(H(x, z + 1.5) - H(x, z - 1.5)) < 3;
+  for (let i = 0; i < 1100; i++) { const x = rnd(-200, 200), z = Math.random() < .6 ? rnd(-200, -3) : rnd(104, 216); if (!open(x, z)) continue; const t = (i % 5 ? FLORA_SRC.sage : FLORA_SRC.pebble).createInstance('f'); t.parent = LV.root; t.position.set(x, H(x, z) + (i % 5 ? .2 : .05), z); t.scaling.setAll(i % 5 ? rnd(.7, 1.6) : rnd(1, 2)); t.rotation.y = rnd(0, 6); t.isPickable = false; }
+  for (let i = 0; i < 70; i++) { const x = rnd(-190, 190), z = Math.random() < .6 ? rnd(-195, -8) : rnd(108, 212); if (open(x, z) && knPathD(x, z) > 7) boulder(x, z, rnd(.8, 3)); }
+  [[-40, -30], [32, -28], [-56, -128], [44, -136], [-26, 150], [30, 190], [-40, 192], [50, 160]].forEach(([x, z], i) => kit(i % 2 ? 'tree_single_A' : 'tree_single_B', x, z, rnd(5, 7), { r:.7 }));
+}
 // Shoshone Falls: the "Niagara of the West", a wide curtain of water up the canyon
 function shoshoneFalls(x, C) {
   const top = C.cY + 2, bot = LV.waterY;
@@ -3990,6 +4075,101 @@ function buildPerrine() {
   waterfall(-120, -47.2, 4, -.3, C.prof(.55), 0); waterfall(-120, -45, 7, C.prof(.55) + .5, C.prof(1), .25);
   [[-60, -70], [-48, -92], [20, -80], [34, -64], [-40, 70], [24, 76], [52, 90], [-70, 84]].forEach(([x, z]) => tree(x, z, 3, 1 + R() * .5));
   flora(-110, 70, -150, -52, 0, 380, 'sage'); flora(-110, 70, 52, 150, 0, 300, 'sage');
+}
+
+/* ---- Perrine Bridge in the new look: the bridge and canyon keep their real shape, the rims are sculpted sagebrush land ---- */
+function perrinePathD(x, z) { return Math.min(Math.abs(x) - 5, Math.max(Math.abs(x + 26) - 12, Math.abs(z + 78) - 10)) + 2; }
+function perrineH(x, z) {
+  if (Math.abs(z) < 47.6) return -60;                                  // the canyon: cliffs, talus and river are built over this
+  const n = fbm(x * .03, 5.3, z * .03), n2 = fbm(x * .11, 2.1, z * .11), rimD = Math.abs(z) - 48;
+  const yard = sstep(8, 0, Math.max(Math.abs(x + 25) - 21, Math.abs(z + 73) - 25)), road = sstep(16, 8, Math.abs(x));   // level round the visitor centre and beside US-93
+  let h = (n * 2.6 + n2 * .5 + 3) * (1 - Math.max(yard, road)) * (.25 + .75 * sstep(0, 26, rimD));
+  h -= .5 * sstep(6.3, 5.5, Math.abs(x));                              // the road deck lies on top of the ground
+  h += Math.max(sstep(160, 204, Math.abs(x)), sstep(168, 204, Math.abs(z))) * 27 * (1 + n * .3) * sstep(9, 22, Math.abs(x));   // golden hills close the plateau in; the highway runs on between them
+  return lerp(-60, h, sstep(47.6, 49.6, Math.abs(z)));
+}
+function buildPerrineNew() {
+  LV.startSeason = 1; LV.noSeasonTurn = true; LV.startHour = 9.5; LV.grassTint = [1, .55, .2]; LV.grassEmit = '#5a4410';
+  const H = perrineH, rnd = (a, b) => a + Math.random() * (b - a);
+  landGround({ H, zone:() => KN_ZONE, pathD:perrinePathD, pal:{ g1:'#b29a60', g2:'#8f8a58', g3:'#cdb67c', dirt:'#c9a56e', rock:'#6c625a', rock2:'#3e3a38', high:'#cdb67c' } }); lookSky();
+  const C = snakeCanyon({ zS:-48, zN:48, bankY:-44.5, cliffH:26, riverW:34, bankW:6, focus:-30, noSouth:true, noNorth:true });
+  [-1, 1].forEach(sx => [-1, 1].forEach(sz => slab(sx * 282, sz * 134, 124, 172, 0, { bottom:C.cY - 1 })));   // the rims carry on past the sculpted land
+  const steel = mat('#aab5ae', { spec:.3 }), steelDk = mat('#8c9890', { spec:.2 }), conc = mat('#c4bfb4'), asph = mat('#56585c');
+  const W = 12, xw = -W / 2, xe = W / 2;
+  // the deck: four lanes of US-93, a sidewalk on the downstream (west) side
+  finish(at(box(W, .4, 340, asph), 0, -.2, 0), { cam:true }); addBox(0, 0, W / 2, 170, 0, -1.6);
+  finish(at(box(2.4, .25, 340, conc), xw + 1.2, .12, 0)); addBox(xw + 1.2, 0, 1.2, 170, .25, -1.6);
+  [-.85, 3.75].forEach(x => { for (let z = -168; z < 168; z += 6) own(at(box(.18, .03, 3, mat('#ffffff')), x, .02, z)); });
+  [1.3, 1.6].forEach(x => own(at(box(.12, .03, 340, mat('#f2c94c')), x, .02, 0)));
+  finish(at(box(.5, .8, 340, conc), xw + 2.65, .4, 0)); addBox(xw + 2.65, 0, .25, 170, 40, -1);   // jersey barrier
+  [xw, xe].forEach(x => finish(at(box(.4, 1.5, 120, steel), x, -.95, 0)));
+  railZ(xw + .1, -60, -1.4, .25, steel); railZ(xw + .1, 1.4, 60, .25, steel); railZ(xe - .1, -60, 60, 0, steel);
+  // the BASE jump platform
+  slab(xw - 1.4, 0, 3, 2.4, .25, { bottom:-.3, cap:mat('#ff7a2f'), side:steel, crisp:true });
+  // two big steel truss arches under the deck, with columns holding up the road
+  const uOf = z => (48 - Math.abs(z)) / (48 - C.tN), SPR = 41, ySpr = C.prof(uOf(SPR)) - .5, crown = -4.6;
+  const yB = z => ySpr + (crown - ySpr) * (1 - (z / SPR) * (z / SPR)), dep = z => 2.2 + 1.4 * (z / SPR) * (z / SPR), yT = z => yB(z) + dep(z);
+  const parts = [], PN = 20;
+  [-3.8, 3.8].forEach(x => {
+    for (let i = 0; i < PN; i++) {
+      const za = -SPR + i * 2 * SPR / PN, zb = za + 2 * SPR / PN;
+      strut(parts, new V3(x, yB(za), za), new V3(x, yB(zb), zb), .7, steel);
+      strut(parts, new V3(x, yT(za), za), new V3(x, yT(zb), zb), .55, steel);
+      strut(parts, new V3(x, yB(za), za), new V3(x, yT(za), za), .3, steelDk);
+      strut(parts, i % 2 ? new V3(x, yB(za), za) : new V3(x, yT(za), za), i % 2 ? new V3(x, yT(zb), zb) : new V3(x, yB(zb), zb), .28, steelDk);
+      if (i % 2 === 0) { const ht = -1.6 - yT(za); if (ht > .4) parts.push(at(box(.5, ht, .5, steel), x, yT(za) + ht / 2, za)); }
+    }
+    // approach columns from the slopes up to the deck
+    [-1, 1].forEach(s => [SPR + 2.5, SPR + 5.5].forEach(z => { const y0 = C.prof(uOf(z)) - .5, ht = -1.6 - y0; parts.push(at(box(.8, ht, .8, steel), x, y0 + ht / 2, s * z)); }));
+  });
+  for (let i = 0; i <= PN; i += 2) { const z = -SPR + i * 2 * SPR / PN; strut(parts, new V3(-3.8, yT(z), z), new V3(3.8, yT(z + 2 * SPR / PN * (i < PN ? 1 : -1)), z + 2 * SPR / PN * (i < PN ? 1 : -1)), .25, steelDk); strut(parts, new V3(-3.8, yB(z), z), new V3(3.8, yB(z), z), .3, steelDk); }
+  finish(merge(parts));
+  [-1, 1].forEach(s => { finish(at(box(10, 4, 4, conc), 0, ySpr - 1.4, s * (SPR + .5))); });
+  // the Twin Falls Visitor Center and its overlook on the south rim
+  { const wall = mat('#e2d4b8'), stone = mat('#8a7a68', { tex:TX.rock }), glass = mat('#3a5a78', { spec:.9 }), roof = mat('#6a4a36');
+    finish(at(box(16, 4.4, 8, wall), -24, 2.2, -70)); finish(at(box(16.3, 1.1, 8.3, stone), -24, .55, -70));
+    const rf = finish(at(box(18, .45, 10.5, roof), -24, 4.75, -70)); rf.rotation.x = -.08;
+    [-65.9, -74.1].forEach(z => { for (let i = 0; i < 5; i++) finish(at(box(2.2, 2.2, .1, glass), -30.4 + i * 3.2, 2.5, z)); });
+    finish(at(box(2, 3, .12, mat('#4a3020')), -24, 1.5, -74.12));
+    addBox(-24, -70, 8.2, 4.2, 40, -1, { block:true }); }
+  signBoard(-24, 2.4, -79, 9, 1.6, 0, [['TWIN FALLS VISITOR CENTER', 40]], '#4a6a3a');
+  own(at(box(22, .04, 14, asph), -26, .02, -86)).receiveShadows = true;
+  [[-33, -86, '#e05a5a'], [-27, -86, '#4fa3d9'], [-21, -86, '#f2c94c']].forEach(([x, z, c]) => { const k = car(c); k.position.set(x, 0, z); addBox(x, z, 1, 2.2, 1.6, 0, { block:true }); });
+  railZ(-40, -54, -50, 0); railZ(-14, -54, -50, 0);
+  finish(at(box(26, .12, .12, RM.grey), -27, 1.1, -49.6)); addBox(-27, -49.6, 13, .15, 40, -1);
+  camp(-30, -60, 0, { lit:true, face:Math.PI / 2 });
+  LV.cpMode = 'walk';
+  tip(-26, -58, 4, 'This is the Perrine Bridge, 486 feet above the Snake River. Walk out along the sidewalk to the orange platform in the middle!');
+  tip(xw - 1.2, 0, 2.2, () => `Step off the platform! ${isTouch ? 'Tap Jump' : 'Press Space'} to open your parachute, steer through the rings and land on the sandbar.`);
+  // traffic on US-93 (cars stay on their side of the barrier)
+  const LANES = [-1.96, .31, 2.6, 4.9];
+  const cars = ['#e05a5a', '#ffffff', '#4fa3d9', '#2a2a2a', '#f2c94c', '#6bbf59', '#c07ad8'].map((c, i) => { const L = i % 4, k = { n:car(c), x:LANES[L], lane:L < 2 ? -1 : 1, z:-160 + i * 48, v:12 + (i % 3) * 3 }; k.n.rotation.y = k.lane > 0 ? 0 : Math.PI; return k; });
+  LV.anims.push(dt => cars.forEach(k => { k.z += k.lane * k.v * dt; if (k.z > 170) k.z = -170; if (k.z < -170) k.z = 170; k.n.position.set(k.x, 0, k.z); }));
+  // other BASE jumpers drifting down to the river
+  ['#ff5a8a', '#38c0a8'].forEach((c, i) => {
+    const n = new BABYLON.TransformNode('jumper', scene); n.parent = LV.root; markDyn(n);
+    const can = sphere(4, 14); can.parent = n; can.scaling.set(1.4, .35, .8); at(can, 0, 3.4, 0); can.material = mat(c); can.isPickable = false;
+    const guy = sphere(.7, 8); guy.parent = n; guy.material = mat('#3a3a50'); guy.isPickable = false;
+    [-1, 1].forEach(s => { const l = box(.03, 3.2, .03, mat('#dddddd')); l.parent = n; at(l, s * 1.2, 1.7, 0); l.rotation.z = s * .38; l.isPickable = false; });
+    LV.anims.push(() => { const u = ((LV.t + i * 9) % 18) / 18; n.position.set(xw - 3 - u * (55 + i * 20), lerp(-2, LV.waterY + 2, u), Math.sin(u * 6 + i) * 8 + (i ? 10 : -12)); n.setEnabled(u < .97); n.rotation.y = -Math.PI / 2 + Math.cos(u * 6 + i) * .5; });
+  });
+  // rings to fly through, flying downstream
+  [[-12, -11, 0], [-23, -19, 3], [-34, -26, -2], [-45, -32, 2], [-56, -37.5, -1], [-66, -42, 0]].forEach(([x, y, z]) => {
+    const r = own(BABYLON.MeshBuilder.CreateTorus('ring', { diameter:4.4, thickness:.35, tessellation:28 }, scene)); at(r, x, y, z); r.rotation.x = Math.PI / 2; r.material = mat('#ffc83a', { emit:'#c08000' }); markDyn(r);
+    LV.rings.push({ x, y, z, m:r, got:false, yaw:Math.PI / 2 });
+  });
+  pinecone(-18, -20, -4.5, false); pinecone(-40, -29, 5, false); pinecone(-60, -40, -4, false);
+  slab(-80, 0, 22, 14, LV.waterY + .55, { cap:M.sand, side:M.sand, bottom:LV.waterY - 8, c:{ beach:true } });
+  goal(-82, 0, LV.waterY + .55, 'agate');
+  // Perrine Coulee Falls pours off the south rim just downstream
+  waterfall(-120, -47.2, 4, -.3, C.prof(.55), 0); waterfall(-120, -45, 7, C.prof(.55) + .5, C.prof(1), .25);
+  for (let z = -170; z <= 170; z += 4) LV.keep.push([0, z, 8]);
+  for (let x = -44; x <= -6; x += 5) for (let z = -96; z <= -50; z += 5) LV.keep.push([x, z, 4]);
+  // sagebrush, pebbles and boulders over the rims, each sitting on the ground it grows from
+  const open = (x, z) => Math.abs(z) > 52 && keepClear(x, z, 1.5) && Math.abs(H(x + 1.5, z) - H(x - 1.5, z)) + Math.abs(H(x, z + 1.5) - H(x, z - 1.5)) < 3;
+  for (let i = 0; i < 1000; i++) { const x = rnd(-200, 200), z = (Math.random() < .5 ? -1 : 1) * rnd(52, 196); if (!open(x, z)) continue; const t = (i % 5 ? FLORA_SRC.sage : FLORA_SRC.pebble).createInstance('f'); t.parent = LV.root; t.position.set(x, H(x, z) + (i % 5 ? .2 : .05), z); t.scaling.setAll(i % 5 ? rnd(.7, 1.6) : rnd(1, 2)); t.rotation.y = rnd(0, 6); t.isPickable = false; }
+  for (let i = 0; i < 70; i++) { const x = rnd(-190, 190), z = (Math.random() < .5 ? -1 : 1) * rnd(56, 190), h = rnd(.8, 3); if (open(x, z)) kit('rock_single_' + 'ABCDE'[i % 5], x, z, h, { r:h * .42, low:true, sink:h * .14, inst:true }); }
+  [[-60, -70], [-48, -98], [20, -80], [34, -64], [-40, 70], [24, 76], [52, 90], [-70, 84]].forEach(([x, z], i) => kit(i % 2 ? 'tree_single_A' : 'tree_single_B', x, z, rnd(5, 7), { r:.7 }));
 }
 
 /* ---------- 7. Yeti Mountain: ice, snowballs, wind and the ski lift ---------- */
@@ -4541,7 +4721,7 @@ function step(dt, gp) {
   }
   const ox = P.x, oz = P.z;
   P.x += P.vx * dt; P.z += P.vz * dt;
-  if (LV.hf && P.mode === 'walk' && !P.swimming && !P.climbing) {   // sculpted land: cliffs and cave walls are solid, he can't walk up or into them
+  if (LV.hf && !P.swimming && !P.climbing) {   // sculpted land: cliffs and cave walls are solid, he can't walk up or into them
     const h0 = LV.hf(ox, oz), onLand = P.grounded && Math.abs(P.y - h0) < .35;
     const wall = (x, z) => { const h = LV.hf(x, z), d = Math.hypot(x - ox, z - oz); if (onLand) return h - h0 > d * 1.6 + .01;
       if (h > P.y + .45) return true; if (P.grounded || d < 1e-5 || h < P.y - .7) return false;   // standing on a bridge or rock: only a real wall stops him
@@ -5033,6 +5213,7 @@ const ENV = {
   space:{ floor:-40, waterY:-80, killY:-16 },
 };
 const THEME_MATS = {
+  get lookDesert() { return this.desert; },
   day:{ cap:M.grass, side:M.dirt, side2:M.rock }, river:{ cap:M.grass, side:M.dirt, side2:M.rock }, night:{ cap:M.grass, side:M.dirt, side2:M.rock },
   cave:{ cap:M.caveTop, side:M.cave, side2:M.cave, pillar:M.cave, rock:mat('#5a5070') },
   desert:{ cap:M.sage, side:M.basalt, side2:M.basalt, pillar:M.basalt, rock:mat('#5a504a') },
@@ -5152,7 +5333,7 @@ function loadPlace(p) {
   const st = STORY[p.id]; if (st) { if (st.extra) st.extra(); questInit(st.tasks); }
   LV.blockers = COL.filter(c => c.block);
   growGrass();
-  if (!th.night && !th.snowfall && p.theme !== 'desert') spawnButterflies(LV.hub ? 18 : 14);
+  if (!th.night && !th.snowfall && !/esert/.test(p.theme)) spawnButterflies(LV.hub ? 18 : 14);
   if (th.night) flies.start(); else if (!th.snowfall) motes.start();
   waterStd.emissiveFresnelParameters.leftColor = th.night ? hex(th.water).scale(1.4) : hex(th.sky[2]).scale(.75);
   LV.berryTotal = LV.berries.length;
