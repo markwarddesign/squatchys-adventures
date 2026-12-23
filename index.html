@@ -71,6 +71,8 @@
   #placeCard .big { min-width:0; padding:14px 26px; }
   #placeCard .big:disabled { background:#bbb; box-shadow:0 5px 0 #999; }
   #mapBack { position:absolute; left:calc(14px + env(safe-area-inset-left)); top:calc(12px + env(safe-area-inset-top)); border:none; border-radius:22px; background:rgba(255,250,240,.92); color:#3b2a1e; font:700 17px Fredoka, sans-serif; padding:9px 16px; box-shadow:0 3px 0 rgba(0,0,0,.15); cursor:pointer; }
+  #mapClub { position:absolute; right:calc(72px + env(safe-area-inset-right)); top:calc(12px + env(safe-area-inset-top)); border:none; border-radius:22px; background:rgba(255,250,240,.92); color:#3b2a1e; font:700 17px Fredoka, sans-serif; padding:9px 16px; box-shadow:0 3px 0 rgba(0,0,0,.15); cursor:pointer; }
+  @media (max-width:560px) { #mapClub { right:auto; left:calc(14px + env(safe-area-inset-left)); top:calc(58px + env(safe-area-inset-top)); } }
   #mapMute { position:absolute; right:calc(14px + env(safe-area-inset-right)); top:calc(12px + env(safe-area-inset-top)); }
   @media (max-height:520px) { #placeCard { padding:8px 14px; } #placeCard h3 { font-size:21px; } #placeCard p { display:none; } }
   /* touch controls */
@@ -92,6 +94,8 @@
   body.touch.swim.playing #diveBtn { display:flex; }
   #airMeter { position:fixed; left:50%; top:calc(64px + env(safe-area-inset-top)); transform:translateX(-50%); width:180px; height:16px; border-radius:9px; background:rgba(10,40,70,.45); border:2px solid rgba(255,255,255,.8); opacity:0; transition:opacity .3s; z-index:6; pointer-events:none; }
   #airMeter span { display:block; height:100%; width:100%; border-radius:7px; background:linear-gradient(90deg, #7fd6ff, #d8f4ff); }
+  #scubaHint { position:fixed; left:50%; bottom:calc(18px + env(safe-area-inset-bottom)); transform:translateX(-50%); padding:7px 16px; border-radius:18px; background:rgba(10,50,90,.6); color:#fff; font:700 15px Fredoka, sans-serif; white-space:nowrap; z-index:6; pointer-events:none; display:none; }
+  body.scuba.playing #scubaHint { display:block; } body.scuba #airMeter::before { content:'🤿 tank'; left:-66px; }
   #airMeter.on { opacity:1; } #airMeter.low span { background:linear-gradient(90deg, #ff7a6a, #ffc0a8); }
   #airMeter::before { content:'🫧 air'; position:absolute; left:-58px; top:-3px; color:#fff; font:700 14px Fredoka, sans-serif; text-shadow:0 1px 3px rgba(0,0,0,.5); }
   #underwater { position:fixed; inset:0; pointer-events:none; opacity:0; transition:opacity .25s; z-index:2;
@@ -152,12 +156,14 @@
 <div id="trickBtn">Trick</div>
 <div id="diveBtn">Dive</div>
 <div id="airMeter"><span></span></div>
+<div id="scubaHint"></div>
 <div id="underwater"></div>
 
 <div id="mapScreen">
   <canvas id="mapC"></canvas>
   <button id="mapBack">‹ Back to the valley</button>
   <button class="round" id="mapMute" aria-label="Sound">♪</button>
+  <button id="mapClub">‹ Game Clubhouse</button>
   <div id="placeCard">
     <div class="txt">
       <div class="where" id="pcWhere"></div>
@@ -183,7 +189,7 @@
   <h1>Paused</h1>
   <h2 id="pauseSub"></h2>
   <div class="goals" id="pauseGoals"></div>
-  <div class="btns"><button class="big" id="resumeBtn">Resume</button><button class="big alt" id="restartBtn">Start this place over</button><button class="big home" id="toMapBtn">Back to Squatch Valley</button><button class="big home" id="travelBtn">Map (fast travel)</button></div>
+  <div class="btns"><button class="big" id="resumeBtn">Resume</button><button class="big alt" id="restartBtn">Start this place over</button><button class="big home" id="toMapBtn">Back to Squatch Valley</button><button class="big home" id="travelBtn">Map (fast travel)</button><button class="big home" id="pauseClub">‹ Game Clubhouse</button></div>
   <p class="keys" id="pauseKeys"></p>
 </div></div>
 
@@ -1356,6 +1362,8 @@ function makeItem(kind) {
     [[.34, 1.1, -.5], [.28, .9, .4], [.22, .7, 1.15]].forEach(([r, l, z]) => { const c = p(cylT(r * 2, r * 2, l, 16), 0, 0, z, brass); c.rotation.x = Math.PI / 2; });
     [-.05, .85].forEach(z => { const c = p(cylT(.66, .66, .12, 16), 0, 0, z, dk); c.rotation.x = Math.PI / 2; });
     n.rotation.y = .6; n.rotation.x = -.3;
+  } else if (kind === 'gpearl') {
+    p(sphere(1.5, 18), 0, 0, 0, mat('#ffd24a', { spec:1, emit:'#a87a10' })); p(sphere(1.9, 12), 0, 0, 0, mat('#fff0b0', { alpha:.25, emit:'#806a20' }));
   } else if (kind === 'agate') {
     const a = p(BABYLON.MeshBuilder.CreateIcoSphere('ag', { radius:.6, subdivisions:2 }, scene), 0, 0, 0, mat('#e0763c', { spec:.9, emit:'#5a2008' })); a.scaling.set(1.2, .8, 1);
     p(sphere(.75, 12), 0, .02, 0, mat('#ffd2a8', { alpha:.35, spec:.9 })).scaling.set(1.3, .85, 1.1);
@@ -1721,6 +1729,7 @@ function pickup(kind, x, y, z) {
   }
   if (kind === 'star') { const sm = mat('#ffe45a', { emit:'#b08a00', spec:.9 }); prt(sphere(.5, 10), n, 0, 0, 0, sm); for (let i = 0; i < 5; i++) { const a = i * 1.2566; prt(cylT(0, .4, .6, 4), n, Math.sin(a) * .47, Math.cos(a) * .47, 0, sm).rotation.z = -a; } }
   if (kind === 'banana') { const b = prt(bananaMesh(), n, 0, .25, 0, mat('#ffd83a', { emit:'#6a5200', spec:.4 })); b.scaling.setAll(1.7); n.rotation.z = .35; }
+  if (kind === 'pearl') { prt(sphere(.62, 14), n, 0, 0, 0, mat('#fff6fb', { spec:1, emit:'#8a7a90' })); prt(sphere(.9, 10), n, 0, 0, 0, mat('#ffe6f6', { alpha:.25, emit:'#806a78' })); }
   if (kind === 'shell') {
     const sm = mat('#ffc6d8', { spec:.8, emit:'#5a2838' }), sh = prt(sphere(.75, 12), n, 0, 0, 0, sm); sh.scaling.set(1, .35, .85);
     for (let k = -2; k <= 2; k++) { const r = prt(box(.06, .08, .7), n, k * .13, .12, 0, mat('#ff9ab8')); r.rotation.y = k * .28; }
@@ -1862,6 +1871,13 @@ const STORY = {
     tasks:[{ id:'banana', text:'Find Bob\'s bananas', need:8 }, { id:'goal', text:'Climb the Great Tree for the golden bananas' }],
     talk:[['bob', 'Jump at a vine to grab it. Push forward to swing higher, then press Jump to let go at the top of the swing!']],
     outro:[['squatchy', 'Golden bananas! I can see the whole jungle from up here.'], ['bob', 'That\'s my cousin! Come back and swing any time. Bring Mama next time!']],
+  },
+  reef:{
+    goalText:'Find 8 pearls and the Great Golden Pearl',
+    intro:[['bob', 'Cousin! You found my dive flag. Welcome to Coral Cove!'], ['squatchy', 'It\'s so blue! But I can only hold my breath for a little while...'], ['bob', 'Not with THIS. My scuba tank! Pop on the mask and you can stay under as long as you like.'], ['bob', 'The giant clams are full of pearls. Find 8, then swim through the Arch to the old shipwreck. Mind the jellyfish!']],
+    tasks:[{ id:'pearl', text:'Find pearls in the giant clams', need:8 }, { id:'goal', text:'Find the Great Golden Pearl in the shipwreck' }],
+    talk:[['bob', 'Dive down and look inside the giant clams. The shipwreck is past the Arch, straight out from the beach. My raft goes back to the jungle.']],
+    outro:[['squatchy', 'The Great Golden Pearl! It was sitting on the deck of a real pirate ship!'], ['bob', 'Best dive buddy ever. Keep the tank, cousin. The cove is yours any time.']],
   },
   grotto:{
     goalText:'Find the Moon Agate',
@@ -2262,7 +2278,7 @@ function animalSrc(name, parts) {
   return src;
 }
 function fishSrc(kind) {
-  const c = kind === 'trout' ? ['#8fa486', '#e89aa0', '#dfe6e0'] : kind === 'sun' ? ['#5b8fb0', '#f0a040', '#cfe0ea'] : ['#6c7a6a', '#9aa58a', '#c8ccc0'];
+  const c = kind === 'clown' ? ['#ff7a1a', '#ffffff', '#ffd9b0'] : kind === 'tang' ? ['#2a6cf0', '#ffd92a', '#9cc4ff'] : kind === 'angel' ? ['#ffd92a', '#3a3a4a', '#fff3b0'] : kind === 'trout' ? ['#8fa486', '#e89aa0', '#dfe6e0'] : kind === 'sun' ? ['#5b8fb0', '#f0a040', '#cfe0ea'] : ['#6c7a6a', '#9aa58a', '#c8ccc0'];
   const body = mat(c[0], { spec:.6 }), side = mat(c[1], { spec:.4 }), belly = mat(c[2], { spec:.5 });
   const tail = cylT(0, .7, .55, 3); const fin = cylT(0, .4, .3, 3);
   return animalSrc('fish-' + kind, [
@@ -2569,6 +2585,197 @@ function buildJungle() {
   pinecone(-10.5, 8.3, 27); pinecone(12, 3.6, 63.5); pinecone(0, 10, 75.5);
 }
 
+/* ---- Banana Jungle in the new look: one sculpted jungle island. A beach and a mossy floor that shelve into the lake,
+   then two cliff-sided banks cut off by rivers, crossed on the vines. ---- */
+const JG_VOLC = [128, 168];
+const JG_ISLETS = [[-26, 12], [27, 44], [-27, 74], [26, 100], [-24, 112]], JG_ZONE = { grove:.75, hollow:0, plat:0 };
+function jungleH(x, z) {
+  const n = fbm(x * .07, 5.9, z * .07), n2 = fbm(x * .22, 1.3, z * .22), ax = Math.abs(x), B = -8, edge = 16 + n * 1.3;
+  const soft = sstep(edge + 7, edge - 5, ax), hard = sstep(edge, edge - 1.5, ax);
+  const topA = lerp(.25, 1, sstep(6, 12, z)) + (n * .3 + n2 * .12) * sstep(10, 15, z) * sstep(4, 8, ax);                    // the beach and the jungle floor
+  let h = lerp(B, topA, sstep(-15, -3, z) * sstep(38.2, 36.8, z) * soft);
+  h = Math.max(h, lerp(B, 3, sstep(51.2, 52.6, z) * sstep(66.9, 65.5, z) * hard));                                           // the middle bank
+  h = Math.max(h, lerp(B, 6, sstep(83.2, 84.6, z) * sstep(109, 107.6, z) * hard));                                           // the Great Tree's hill
+  h = Math.max(h, lerp(B, lerp(3, -2.8, sstep(65.5, 76.5, z)), sstep(-8.4, -9.8, x) * sstep(-15.2, -14, x) * sstep(78, 76.5, z) * sstep(64.5, 65.6, z)));   // a muddy slide back up out of the wide river
+  for (const [ix, iz] of JG_ISLETS) h = Math.max(h, lerp(B, .3, sstep(11.5, 4.6, Math.hypot(x - ix, z - iz))));
+  const far = Math.hypot(x, z - 50), flute = Math.pow(Math.abs(Math.sin(Math.atan2(z - 50, x) * 15 + n * 1.6)), .55);
+  h = Math.max(h, lerp(B, 1.1 + sstep(122, 150, far) * (26 + 44 * sstep(140, 200, far)) * (.5 + .5 * flute) + n * 2 * sstep(122, 132, far), sstep(110, 124, far)));   // a thin beach, then fluted green cliffs straight up, like the Na Pali coast
+  const vd = Math.hypot(x - JG_VOLC[0], z - JG_VOLC[1]); h = Math.max(h, Math.min(92 - vd * 1.75, 70 + vd * 1.2) + n * 3 * sstep(60, 20, vd));   // the volcano, with a crater on top
+  return h;
+}
+function buildJungleNew() {
+  LV.swim = true; LV.levelSwim = true; LV.swimTold = true; LV.swimBox = [-124, 124, -72, 172]; LV.climb = true; LV.glide = true; LV.startSeason = 1; LV.noSeasonTurn = true; LV.startHour = 11;
+  const H = jungleH, rnd = (a, b) => a + Math.random() * (b - a);
+  LV.waterTint = '#12b4bc'; lookWater().albedoColor = hex(LV.waterTint);   // warm turquoise sea
+  landGround({ H, zone:() => JG_ZONE, pathD:() => 99, noSnow:true, pal:{ g1:'#3fb23a', g2:'#2c9636', g3:'#6ccf4a', dirt:'#9a4a2a', rock:'#3f7a3c', rock2:'#4a4440', high:'#4fb548' } }); lookSky();   // lush green all the way up the cliffs, red dirt, and dark lava showing through
+  LV.cp = { x:0, y:H(0, -2), z:-2, face:0 };
+  raft(-8, -10.5, -.3);
+  // ---- Hawaii: the volcano's glow and smoke, waterfalls down the cliffs, a rainbow, a beach hut, tiki torches and surfboards ----
+  { const [vx, vz] = JG_VOLC, vy = H(vx, vz), lava = own(at(cylT(17, 12, 1.2, 14, mat('#ff6a1a', { unlit:true, emit:'#ff5a10' })), vx, vy + .8, vz));
+    const sm = mat('#e8e4e0', { alpha:.5, emit:'#8a8684' }), puffs = Array.from({ length:9 }, (_, i) => { const b = own(sphere(9, 8)); b.material = sm; markDyn(b); return { b, t:i / 9 }; });
+    LV.anims.push(dt => { lava.scaling.x = lava.scaling.z = 1 + Math.sin(LV.t * 1.3) * .04; for (const p of puffs) { p.t = (p.t + dt * .035) % 1; p.b.position.set(vx + p.t * 34 + Math.sin(p.t * 9) * 3, vy + 3 + p.t * 46, vz - p.t * 10); p.b.scaling.setAll(.5 + p.t * 2.1); p.b.visibility = Math.sin(p.t * Math.PI) * .9; } }); }
+  { const wm = mat('#f4fdff', { unlit:true, alpha:.82, emit:'#dff6ff' });   // thin white falls streaking down the cliffs, following the rock
+    [.2, .95, 2.1, 2.7, 3.4, 4.1, 4.7, 5.5].forEach((a, i) => { const cx = Math.cos(a + .02), sz = Math.sin(a + .02), path = []; for (let d = 122; d <= 168; d += 2.5) { const x = cx * d + Math.sin(d * .3 + i) * .8, z = 50 + sz * d + Math.cos(d * .27 + i) * .8; path.push(new V3(x, Math.max(LV.waterY, H(x, z)) + .35, z)); }
+      const t = own(BABYLON.MeshBuilder.CreateTube('fall', { path, radius:.9 + (i % 3) * .35, tessellation:6 }, scene)); t.material = wm; glow.addExcludedMesh(t);
+      const f = own(at(sphere(7, 8), cx * 122, LV.waterY + .2, 50 + sz * 122)); f.scaling.y = .25; f.material = mat('#ffffff', { alpha:.7, emit:'#c8e8f2' }); }); }
+  waterfall(9.5, 83, 3.4, 6, LV.waterY, 0); waterfall(-10, 51.2, 3, 3, LV.waterY, 0);
+  [['#ff4a4a', 0], ['#ffa23a', 1], ['#ffe24a', 2], ['#5fd06a', 3], ['#4aa8ff', 4], ['#8a6aff', 5]].forEach(([col, k]) => { const t = own(BABYLON.MeshBuilder.CreateTorus('rainbow', { diameter:210 - k * 5, thickness:2.6, tessellation:48 }, scene)); t.material = mat(col, { unlit:true, alpha:.32, emit:col }); t.rotation.x = Math.PI / 2; t.rotation.y = .5; at(t, -40, -6, 150); glow.addExcludedMesh(t); });
+  { const hx = -8, hz = 5, hy = H(hx, hz), straw = mat('#c9a24a'), dkw = mat('#6a4a2a');   // Bob's thatched beach hut
+    [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]].forEach(([dx, dz]) => { finish(at(cylT(.22, .26, 3, 7, dkw), hx + dx, hy + 1.5, hz + dz)); addCyl(hx + dx, hz + dz, .2, hy + 3, hy - 1, { block:true, noClimb:true }); });
+    finish(at(cylT(.3, 6, 2.4, 10, straw), hx, hy + 4.1, hz)); finish(at(cylT(5.2, 6.4, .5, 10, mat('#b08a3a')), hx, hy + 2.9, hz)); }
+  const flames = [], fm = mat('#ffb02a', { unlit:true, emit:'#ff8a10' });
+  [[-4, -3], [5, -3], [-5.5, 12], [6, 13], [-3, 55], [4, 88]].forEach(([x, z]) => { const y = H(x, z); finish(at(cylT(.14, .18, 2.2, 6, mat('#7a5a34')), x, y + 1.1, z)); finish(at(cylT(.5, .2, .4, 8, mat('#3a2a1a')), x, y + 2.3, z)); const f = own(at(cylT(0, .42, .9, 6, fm), x, y + 2.95, z)); markDyn(f); flames.push(f); });
+  LV.anims.push(() => flames.forEach((f, i) => { f.scaling.y = 1 + Math.sin(LV.t * 11 + i * 2) * .22; f.scaling.x = f.scaling.z = 1 + Math.cos(LV.t * 13 + i) * .12; }));
+  [[10.5, -4, '#ff5a6a', .25], [11.6, -3.4, '#3ac0d8', -.2], [-11, 1, '#ffd23a', .15]].forEach(([x, z, col, lean]) => { const y = H(x, z), b = finish(at(sphere(1, 12), x, y + 1.5, z)); b.scaling.set(.8, 3.3, .13); b.rotation.z = lean; b.material = mat(col, { spec:.7 }); const st = finish(at(sphere(1, 8), x, y + 1.5, z + .02), { cast:false }); st.scaling.set(.16, 3.1, .15); st.rotation.z = lean; st.material = mat('#ffffff'); });
+  { const petal = cylT(.9, .9, .06, 5), mid = cylT(.2, .2, .3, 6); mid.position.y = .12; const hs = [['#ff3a4a', '#7a1018'], ['#ff7ac0', '#7a2a50'], ['#ffd23a', '#7a5a08']].map(([c, e], i) => { const m = i ? petal.clone('pt') : petal; m.material = mat(c, { emit:e }); own(m); m.position.y = -999; m.isPickable = false; return m; }); mid.dispose();   // hibiscus
+    for (let i = 0, made = 0; i < 600 && made < 70; i++) { const x = rnd(-15, 15), z = rnd(-6, 107), g = H(x, z); if (g < .6 || Math.abs(x) < 3 || Math.abs(H(x + 1, z) - H(x - 1, z)) + Math.abs(H(x, z + 1) - H(x, z - 1)) > 1) continue; const t = hs[made % 3].createInstance('hib'); t.parent = LV.root; t.position.set(x, g + rnd(.5, 1), z); t.rotation.set(rnd(-.5, .5), rnd(0, 6), rnd(-.5, .5)); t.scaling.setAll(rnd(.45, .75)); t.isPickable = false; made++; } }
+  friend('bob', 3.5, 6, H(3.5, 6), Math.PI + .25, () => STORY.jungle.talk);
+  // the three vines: one over the first river, then two in a row over the wide one
+  vine(0, jungleTree(-8, 33, .4, 14.5, 0, 41) - .5, 41, 9.7);
+  vine(0, jungleTree(8.5, 62.5, 3, 14.5, 0, 70) - .5, 70, 10.2);
+  vine(0, jungleTree(-9, 87.5, 6, 12.5, 0, 79.5) - .5, 79.5, 10.7);
+  tip(0, 31, 4.5, () => `Run and jump at the vine to grab it! Push forward to swing higher, then ${isTouch ? 'tap Jump' : 'press Space'} to let go.`);
+  tip(0, 61.5, 4, 'Two vines this time! Let go of the first one and fly to the second.');
+  tip(0, 90, 4.5, 'Push into the Great Tree to climb it. The golden bananas are right at the top!');
+  tip(-12, 74, 3.5, 'A muddy slide! Walk up it to get back onto the bank.');
+  diveBuoy(22, -26); LV.portals = [{ x:22, z:-26, r:3.2, swim:true, to:REEF, msg:'Diving down to Coral Cove...' }];
+  tip(8, -4, 5, 'See the red dive flag out in the bay? Bob keeps his scuba gear out there. Swim out to it!');
+  camp(-6, 57, 3); camp(7, 89, 6);
+  // the Great Tree
+  { const X = 0, Z = 99, T = 6, TH = 15;
+    finish(at(cylT(4.9, 6.4, TH, 16, M.bark), X, T + TH / 2, Z), { cam:true });
+    for (let i = 0; i < 7; i++) { const a = i * .9, r = finish(at(cylT(.4, 1.8, 4.6, 6, M.bark), X + Math.cos(a) * 3.2, T + 1.8, Z + Math.sin(a) * 3.2)); r.rotation.set(0, -a, -.42); }
+    addCyl(X, Z, 2.55, T + TH, T - 1, { block:true, tree:true, pad:.3 });
+    const lm = [M.leaf1, M.leaf2, mat('#3f9a3c')];
+    for (let i = 0; i < 12; i++) { const a = i * .5236, r = 5.2 + (i % 2) * 1.6, c = BABYLON.MeshBuilder.CreateIcoSphere('crown', { radius:2.8 + (i % 3) * .5, subdivisions:2 }, scene); c.scaling.y = .55; at(c, X + Math.cos(a) * r, T + TH - 1.6 + (i % 3) * .5, Z + Math.sin(a) * r); c.material = lm[i % 3]; c.convertToFlatShadedMesh(); finish(c); }
+    goal(X, Z, T + TH, 'bananas', { noPedestal:true });
+  }
+  // palms, ferns and flowers, each standing on the ground it grows from
+  [[-12, -3, 1.1], [12, 0, 1], [-13, 8, .9], [13, 9, 1.15], [-13, 15, 1.2], [13.5, 17, 1], [14, 34, .9], [-14, 25, 1.05], [4, 26, .85], [-12, 55, 1], [12.5, 56, 1.1], [-12, 64, .9], [-12.5, 104, 1.1], [12, 94, 1], [12.5, 106, .9], [-13, 95, 1]].forEach(([x, z, s]) => { const px = clamp(x, -12, 12); palm(px, z, s, H(px, z)); });
+  palm(-10.5, 27, 1, 1, true); palm(10.5, 30, 1.1, 1, true);
+  JG_ISLETS.forEach(([x, z], i) => jungleTree(x, z, -1.2, [16, 17, 18, 16, 15][i]));
+  for (let i = 0; i < 120; i++) { const x = rnd(-14, 14), z = rnd(-5, 107), g = H(x, z); if (Math.abs(x) > 5 && g > .2 && Math.abs(H(x + 1, z) - H(x - 1, z)) + Math.abs(H(x, z + 1) - H(x, z - 1)) < 1) fern(x, z, g, rnd(.45, .85)); }
+  for (let i = 0; i < 90; i++) { const x = rnd(-14, 14), z = rnd(12, 107), g = H(x, z); if (g < .9 || !keepClear(x, z) || Math.abs(H(x + 1, z) - H(x - 1, z)) + Math.abs(H(x, z + 1) - H(x, z - 1)) > 1) continue; const f = FLORA_SRC.flowers[i % FLORA_SRC.flowers.length]; for (let j = 0; j < 4; j++) { const px = x + rnd(-.8, .8), pz = z + rnd(-.8, .8), t = f.createInstance('f'); t.parent = LV.root; t.position.set(px, H(px, pz), pz); t.scaling.setAll(rnd(.8, 1.3)); t.rotation.y = rnd(0, 6); t.isPickable = false; } }
+  for (let i = 0, made = 0; i < 900 && made < 90; i++) { const a = rnd(0, 6.283), d = rnd(113, 127), x = Math.cos(a) * d, z = 50 + Math.sin(a) * d, g = H(x, z); if (g > .3 && g < 7) { palm(x, z, rnd(1, 1.7), g); made++; } }   // coconut palms along the far beaches
+  // bananas, berries and golden pinecones
+  [[-9, 17], [8, 21], [-3, 32]].forEach(([x, z]) => pickup('banana', x, H(x, z), z)); pickup('banana', 10.5, 8.9, 30);
+  pickup('banana', 0, 4.6, 47); pickup('banana', -9, 3, 60); pickup('banana', 9, 3, 57); pickup('banana', -10, 6, 91); pickup('banana', 9, 6, 105);
+  [[0, 1.4, 13], [-5, 2, 20], [5, 2, 26], [0, 2, 34], [0, 4, 55], [4, 4, 62], [-4, 4, 63], [0, 7, 87], [-6, 7, 98], [6, 7, 101], [0, 13, 95.9], [0, 17, 95.9]].forEach(([x, y, z]) => berry(x, y, z));
+  pinecone(-10.5, 8.9, 27); pinecone(12, 3.6, 63.5); pinecone(0, 10, 75.5);
+  // river life
+  LV.fishSrc = {}; fishSchool('sun', 0, 44, -3.5, 9, 4); fishSchool('trout', 4, 75, -4, 10, 5); fishSchool('dace', -30, 40, -4.5, 10, 5);
+}
+
+/* ---------- Coral Cove: a tropical scuba world, out past the dive flag in Banana Jungle's bay ---------- */
+// coral heads rising from the lagoon floor: [x, z, radius, top]
+const REEF_HEADS = [[-14, 36, 7, -4.5], [14, 46, 8, -4], [26, 28, 6, -5.5], [-20, 70, 8, -3.2], [10, 76, 6, -6], [-52, 50, 7, -7], [-62, 80, 8, -6], [70, 40, 9, -5], [-30, 118, 9, -6], [34, 122, 8, -7], [62, 104, 7, -6]];
+function reefH(x, z) {
+  const n = fbm(x * .06, 2.2, z * .06), n2 = fbm(x * .2, 7.1, z * .2), d0 = Math.hypot(x, z);
+  let h = -12.5 + n * 1.4 + n2 * .35;                                                        // the sandy lagoon floor
+  h = lerp(h, -8.6 + n * .8 + n2 * .3, sstep(48, 30, Math.hypot(x, z - 38)));                // the coral garden's shallow shelf
+  for (const [bx, bz, r, t] of REEF_HEADS) h = lerp(h, t + n2 * .5, sstep(r, r * .4, Math.hypot(x - bx, z - bz)));
+  h = lerp(h, -2.4 + n2 * .6, sstep(9, 3.5, Math.abs(z - 100)) * sstep(62, 52, Math.abs(x)) * sstep(6, 10.5, Math.abs(x)));   // the reef wall, with the Arch gap in the middle
+  h = lerp(h, -18, sstep(17, 8, Math.hypot(x - 46, z - 74)));                                // the Blue Hole
+  h = lerp(h, .9 + n2 * .1, sstep(25, 9, d0));                                               // Bob's little beach
+  const far = Math.hypot(x, z - 50); h = lerp(h, 1 + (.5 + n * .4) * sstep(150, 205, far) * 30, sstep(130, 150, far));   // the dunes all round the bay
+  return h;
+}
+// a floating dive flag
+function diveBuoy(x, z) {
+  const n = new BABYLON.TransformNode('buoy', scene); n.parent = LV.root; n.position.set(x, LV.waterY, z); markDyn(n);
+  const red = mat('#e0392f', { spec:.5 }), white = mat('#fffaf0');
+  prt(cylT(1.5, 1.1, .8, 14), n, 0, .15, 0, red); prt(cylT(1.52, 1.52, .22, 14), n, 0, .3, 0, white); prt(cylT(.1, .1, 3.2, 6), n, 0, 1.9, 0, white);
+  prt(box(1.3, .9, .06), n, .7, 3, 0, red); const st = prt(box(1.5, .2, .07), n, .7, 3, 0, white); st.rotation.z = -.6;
+  LV.anims.push(() => { n.position.y = LV.waterY + Math.sin(LV.t * 1.6) * .12; n.rotation.z = Math.sin(LV.t * 1.1) * .06; n.rotation.x = Math.cos(LV.t * .9) * .05; });
+}
+function buildReef() {
+  LV.swim = true; LV.swimBox = [-136, 136, -92, 192]; LV.scuba = true; LV.underFog = [22, 170, '#0a6aa8']; LV.stings = 0;
+  LV.startSeason = 1; LV.noSeasonTurn = true; LV.startHour = 12.5; LV.waterTint = '#12b4bc'; lookWater().albedoColor = hex(LV.waterTint);
+  const H = reefH, rnd = (a, b) => a + Math.random() * (b - a), far = (x, z) => Math.hypot(x, z - 50);
+  landGround({ H, zone:() => KN_ZONE, pathD:() => 99, bottom:-26, bare:() => true, pal:{ g1:'#dcc88e', g2:'#d2bc80', g3:'#e4d29c', dirt:'#cdb67a', rock:'#b8a67e', rock2:'#9a8c70', high:'#d8c68e', bed:'#8f9a78' } }); lookSky();
+  LV.cp = { x:0, y:H(0, 2), z:2, face:0 };
+  // Bob's beach: his raft, a gear crate and a few palms
+  raft(-9, -13, .4); LV.portals = [{ x:-9, z:-13, r:3, to:JUNGLE, msg:'Rafting back to Banana Jungle...' }];
+  friend('bob', 4, 5, H(4, 5), Math.PI + .5, () => STORY.reef.talk);
+  [[-6, 3, 1.1], [7, -2, 1], [-2, -7, .9], [9, 7, 1.05], [-9, -3, .95]].forEach(([x, z, s]) => palm(x, z, s, H(x, z)));
+  { const y = H(-3, 6); finish(at(box(1.4, 1, 1.4, M.wood), -3, y + .5, 6)); addBox(-3, 6, .7, .7, y + 1, y - 1); finish(at(cylT(.34, .34, 1.1, 10, mat('#ffcf3a', { spec:.6 })), -3, y + 1.55, 6)); }
+  for (let i = 0; i < 70; i++) { const a = rnd(0, 6.283), d = rnd(136, 178), x = Math.cos(a) * d, z = 50 + Math.sin(a) * d, g = H(x, z); if (g > .5) palm(x, z, rnd(.9, 1.5), g); }
+  tip(0, 6, 4, () => `Bob's scuba tank means Squatchy never runs out of air! ${isTouch ? 'Hold Dive to go down and Jump to come up.' : 'Hold Shift to dive down and Space to come up.'}`);
+  tip(0, 30, 6, 'The Coral Garden! Pearls hide inside the giant clams. Watch out for jellyfish.');
+  tip(0, 92, 7, 'The Arch! Swim down through the gap in the reef wall. The old shipwreck is on the other side.');
+  tip(46, 62, 6, 'The Blue Hole goes way, way down...');
+  // ---- coral, built once and stamped all over the reef ----
+  const src = (meshes, m) => { const s = meshes.length > 1 ? BABYLON.Mesh.MergeMeshes(meshes, true, true) : meshes[0]; s.material = m; own(s); s.position.y = -999; s.isPickable = false; return s; };
+  const cm = (c, e) => mat(c, { emit:e, spec:.2 }), stick = (h, d, x, z, rx, rz) => { const c = cylT(d * .55, d, h, 6); c.position.set(x, h / 2, z); c.rotation.set(rx, 0, rz); return c; };
+  const branch = () => [stick(1.6, .3, 0, 0, 0, 0), stick(1.1, .2, .32, .1, .2, -.7), stick(1, .2, -.3, -.1, -.2, .7), stick(.9, .18, .05, .3, .7, .1), stick(.8, .18, -.05, -.3, -.7, -.1)].map((c, i) => { if (i) c.position.y += .5; return c; });
+  const brain = () => { const s = BABYLON.MeshBuilder.CreateIcoSphere('br', { radius:.8, subdivisions:2 }, scene); s.scaling.y = .62; s.position.y = .3; s.bakeCurrentTransformIntoVertices(); s.convertToFlatShadedMesh(); return [s]; };
+  const tubes = () => [[0, 0, 1.5, .42], [.4, .1, 1.05, .36], [-.32, .28, .85, .32], [.05, -.4, 1.2, .34]].map(([x, z, h, d]) => { const c = cylT(d, d * .7, h, 8); c.position.set(x, h / 2, z); return c; });
+  const fan = () => { const d = BABYLON.MeshBuilder.CreateDisc('fan', { radius:1, tessellation:9, arc:.5, sideOrientation:BABYLON.Mesh.DOUBLESIDE }, scene); d.scaling.y = 1.25; return [d, stick(.5, .12, 0, 0, 0, 0)]; };
+  const star = () => { const c = cylT(1, 1, .12, 5); c.position.y = .06; return [c]; };
+  const kinds = [
+    [branch, [['#ff5f8a', '#7a1a34'], ['#ff9a3c', '#7a3a08'], ['#c77dff', '#4a1a7a'], ['#fff2c0', '#6a6040']]],
+    [brain, [['#ffd24a', '#6a5008'], ['#7be0c0', '#1a5a48'], ['#ff8f6a', '#6a2a18']]],
+    [tubes, [['#b66dff', '#42187a'], ['#ffe14a', '#6a5a08'], ['#4ad0ff', '#0a4a6a']]],
+    [fan, [['#ff4f6a', '#7a1428'], ['#ff9ad0', '#7a2a58'], ['#ffb03c', '#7a4808']]],
+    [star, [['#ff7a3c', '#6a2808'], ['#ff4f9a', '#6a1440']]],
+  ].map(([mk, cols]) => cols.map(([c, e]) => src(mk(), cm(c, e))));
+  const stamp = (s, x, y, z, sc, ry) => { const t = s.createInstance('c'); t.parent = LV.root; t.position.set(x, y, z); t.scaling.setAll(sc); t.rotation.y = ry; t.isPickable = false; return t; };
+  const nearHead = (x, z) => REEF_HEADS.some(([bx, bz, r]) => Math.hypot(x - bx, z - bz) < r * 1.1) || (Math.abs(z - 100) < 9 && Math.abs(x) > 6 && Math.abs(x) < 62) || Math.hypot(x, z - 38) < 40;
+  for (let i = 0, made = 0; i < 4000 && made < 620; i++) {
+    const x = rnd(-128, 128), z = rnd(-80, 180), g = H(x, z); if (far(x, z) > 128 || g > -2.2 || Math.hypot(x, z) < 24 || Math.hypot(x - 46, z - 74) < 9 || Math.hypot(x, z - 128) < 9) continue;
+    if (!nearHead(x, z) && Math.random() < .82) continue;
+    const k = Math.random() < .12 ? 4 : Math.floor(rnd(0, 4)), row = kinds[k], sc = k === 4 ? rnd(.5, .9) : rnd(.7, 1.9) * (k === 1 ? 1.3 : 1);
+    stamp(row[Math.floor(rnd(0, row.length))], x, g - .08, z, sc, rnd(0, 6.283)); made++;
+  }
+  // the kelp forest, swaying
+  { const ks = src([(() => { const p = BABYLON.MeshBuilder.CreatePlane('kelp', { width:.7, height:1, sideOrientation:BABYLON.Mesh.DOUBLESIDE }, scene); p.position.y = .5; p.bakeCurrentTransformIntoVertices(); return p; })()], mat('#3f9a4a', { emit:'#14401c' })), kelp = [];
+    for (let i = 0; i < 130; i++) { const x = rnd(-92, -34), z = rnd(24, 98), g = H(x, z); if (g > -5 || far(x, z) > 126) continue; const t = stamp(ks, x, g - .1, z, 1, rnd(0, 6.283)); t.scaling.set(rnd(.8, 1.4), Math.min(-1.6 - g, rnd(5, 10)), 1); markDyn(t); kelp.push([t, rnd(0, 6)]); }
+    LV.anims.push(() => { for (const [t, ph] of kelp) { t.rotation.z = Math.sin(LV.t * .9 + ph) * .13; t.rotation.x = Math.cos(LV.t * .7 + ph) * .08; } }); }
+  // giant clams with a pearl in each
+  const shellM = mat('#e9dff2', { spec:.6, emit:'#3a304a' }), lipM = mat('#7a5cff', { emit:'#2a1a7a' });
+  [[-14, 36], [14, 46], [26, 28], [-52, 50], [-62, 80], [50, 80], [0, 100], [-7, 122], [-20, 70]].forEach(([x, z], i) => { const g = H(x, z);
+    const b = finish(at(sphere(2.6, 12), x, g + .1, z), { cast:false }); b.scaling.set(1, .38, .8); b.material = shellM; const lip = finish(at(sphere(2.2, 12), x, g + .42, z), { cast:false }); lip.scaling.set(1, .12, .78); lip.material = lipM;
+    const lid = finish(at(sphere(2.6, 12), x, g + .95, z - .85), { cast:false }); lid.scaling.set(1, .3, .8); lid.rotation.x = -1; lid.material = shellM; lid.rotation.y = 0;
+    pickup('pearl', x, g + .05, z); });
+  // the old shipwreck beyond the Arch, with the Great Golden Pearl on its deck
+  { const WX = 0, WZ = 128, g = H(WX, WZ), sk = new BABYLON.TransformNode('wreck', scene); sk.parent = LV.root; sk.position.set(WX, g + 1.2, WZ); sk.rotation.set(.1, .5, .16);
+    const dk = mat('#5a4430'), dk2 = mat('#463424');
+    [[0, -1, 0, 7, .4, 16, dk], [-3.4, .5, 0, .4, 3, 16, dk2], [3.4, .5, 0, .4, 3, 16, dk2], [0, .5, 8, 7, 3, .4, dk2], [0, .2, -8, 7, 2.4, .4, dk2], [0, 1.2, 5.4, 6.8, .3, 5, dk], [0, 2.6, 6.6, 5, 2.6, 2.6, dk2]].forEach(([x, y, z, w, h, d, m]) => { const b = box(w, h, d, m); b.parent = sk; at(b, x, y, z); b.isPickable = false; shadows.addShadowCaster(b); });
+    const mast = cylT(.4, .55, 12, 8, dk); mast.parent = sk; at(mast, 0, 4.6, -1); mast.rotation.z = .5; mast.isPickable = false; const yard = cylT(.25, .25, 7, 6, dk); yard.parent = sk; at(yard, -2.4, 8, -1); yard.rotation.x = Math.PI / 2; yard.rotation.z = .5; yard.isPickable = false;
+    goal(WX - 1, WZ - 2, g + 1, 'gpearl', { noPedestal:true, r:3 }); LV.keep.push([WX, WZ, 10]);
+    pickup('pearl', 9, H(9, 136) + .2, 136); }
+  // the Blue Hole: a chest at the very bottom
+  treasureChest(46, 74, 'Pirate treasure, way down in the Blue Hole! +10 berries', 'reefHole');
+  for (let k = 0; k < 7; k++) berry(46 + Math.sin(k * 1.4) * 2.5, -4 - k * 2, 74 + Math.cos(k * 1.4) * 2.5);
+  // berries: a trail down into the garden, through the Arch and over the wreck
+  [[0, -2, 16], [0, -4, 22], [-5, -5, 28], [0, -6, 60], [0, -7, 80], [0, -8, 92], [0, -9, 100], [0, -9, 108], [0, -8, 116], [-30, -4, 112], [34, -5, 118], [-52, -5, 62], [-60, -4, 72], [70, -3, 40]].forEach(([x, y, z]) => berry(x, y, z));
+  pinecone(-20, -2, 70); pinecone(70, -3.6, 40); pinecone(0, H(0, 128) + 9.5, 127);
+  // jellyfish: pretty, but they sting! They drift and bob in place.
+  { const bell = BABYLON.MeshBuilder.CreateSphere('jb', { diameter:1.6, segments:10, slice:.5 }, scene), parts = [bell];
+    for (let k = 0; k < 6; k++) { const a = k * 1.047, c = cylT(.05, .09, 1.6, 4); c.position.set(Math.cos(a) * .45, -.8, Math.sin(a) * .45); parts.push(c); }
+    const js = src(parts, mat('#ff8fe0', { emit:'#c040a0', alpha:.78, spec:.6 })), jl = [];
+    [[-5, -6, 94], [5, -9, 97], [0, -4, 104], [-3, -10, 106], [6, -6.5, 109], [-48, -6, 40], [-58, -5, 62], [-44, -8, 76], [-66, -6, 90], [38, -8, 64], [54, -6, 66], [56, -9, 84], [36, -5, 84], [-8, -7, 118], [10, -5, 120], [-18, -6, 52], [20, -5.5, 60]].forEach(([x, y, z], i) => { const t = stamp(js, x, y, z, rnd(.9, 1.4), 0); markDyn(t); jl.push({ t, x, y, z, ph:i * 1.7, r:rnd(1.5, 3.2) }); });
+    LV.anims.push(() => { for (const j of jl) { const a = LV.t * .35 + j.ph, px = j.x + Math.cos(a) * j.r, pz = j.z + Math.sin(a * 1.3) * j.r, py = Math.min(LV.waterY - 1.2, j.y + Math.sin(LV.t * .9 + j.ph) * 1.6), pu = 1 + Math.sin(LV.t * 2.6 + j.ph) * .12;
+      j.t.position.set(px, py, pz); j.t.scaling.y = j.t.scaling.x * (2 - pu);
+      if (state === 'play' && P.swimming && !(P.inv > 0) && Math.hypot(P.x - px, P.z - pz) < 1.5 && Math.abs(P.y + 1 - py) < 1.7) { const dx = P.x - px, dz = P.z - pz, d = Math.hypot(dx, dz) || 1; P.vx = dx / d * 9; P.vz = dz / d * 9; P.inv = 1.2; LV.stings++; sfx.land(); toast('Zap! A jellyfish. Swim round them!', 2); } } }); }
+  // reef life: bright fish everywhere, turtles, and a big gentle manta ray gliding over the wreck
+  LV.fishSrc = {};
+  [['clown', -14, 36, -3, 9, 4], ['tang', 14, 46, -2.5, 12, 5], ['angel', 26, 28, -4, 8, 4], ['clown', 10, 76, -4.5, 9, 4], ['tang', -52, 50, -5, 11, 5], ['angel', -62, 80, -4, 9, 5], ['tang', 0, 100, -6, 14, 5], ['clown', 0, 128, -7, 12, 6], ['angel', 46, 74, -9, 10, 6], ['tang', 70, 40, -3.5, 10, 5], ['clown', -30, 118, -4.5, 8, 4], ['sun', 34, 122, -5, 9, 4.5]].forEach(a => fishSchool(...a));
+  turtleSwim(-20, 60, -5, 9); turtleSwim(40, 40, -6, 8); turtleSwim(-56, 66, -7, 7);
+  { const body = sphere(1, 12); body.scaling.set(2.4, .3, 2.2); const tail = cylT(.02, .12, 3.4, 5); tail.rotation.x = Math.PI / 2; tail.position.z = -2.6; const wl = cylT(0, 3.2, 2.6, 3); wl.scaling.z = .12; wl.rotation.z = Math.PI / 2; wl.position.x = -1.8; const wr = cylT(0, 3.2, 2.6, 3); wr.scaling.z = .12; wr.rotation.z = -Math.PI / 2; wr.position.x = 1.8;
+    [body, tail, wl, wr].forEach(m => { m.rotation.y += 0; }); wl.scaling.set(1, 1, .12); wr.scaling.set(1, 1, .12);
+    const ms = BABYLON.Mesh.MergeMeshes([body, tail, wl, wr], true, true); ms.material = mat('#2f4a6a', { spec:.5, emit:'#0a1a2a' }); own(ms); markDyn(ms); let a = 0;
+    LV.anims.push(dt => { a += dt * .16; ms.position.set(Math.cos(a) * 17, -5 + Math.sin(LV.t * .5) * 1.2, 128 + Math.sin(a) * 15); ms.rotation.y = -a; ms.rotation.z = Math.sin(LV.t * 1.4) * .12; }); }
+  bubbleRings([[0, -3, 14, 0], [0, -5, 20, .5], [0, -8, 88, 1], [0, -9, 96, 1.5], [46, -8, 74, 2], [46, -13, 74, 2.5]]);
+  // his tank's bubbles
+  { const bm = mat('#e8fbff', { alpha:.55, emit:'#6ac0d8' }), bs = Array.from({ length:14 }, () => { const b = own(sphere(.22, 6)); b.material = bm; b.setEnabled(false); markDyn(b); return { b, life:0 }; }); let tmr = 0;
+    LV.anims.push(dt => { tmr -= dt; if (P.diving && tmr <= 0) { tmr = .32; const f = bs.find(o => o.life <= 0); if (f) { f.life = 2.6; f.b.setEnabled(true); f.b.position.set(P.x + Math.sin(P.face) * .5 + rnd(-.15, .15), P.y + 1.7, P.z + Math.cos(P.face) * .5 + rnd(-.15, .15)); f.b.scaling.setAll(rnd(.6, 1.3)); } }
+      for (const o of bs) if (o.life > 0) { o.life -= dt; o.b.position.y += dt * 2.6; o.b.position.x += Math.sin(LV.t * 5 + o.life * 3) * dt * .4; if (o.life <= 0 || o.b.position.y > LV.waterY) { o.life = 0; o.b.setEnabled(false); } } }); }
+}
+const REEF = { id:'reef', name:'Coral Cove', where:'Out past Banana Jungle', item:'gpearl', itemName:'the Great Golden Pearl', theme:'look', node:[54, 172], hint:'Not found yet. There is a red dive flag floating in the bay at Banana Jungle...',
+  blurb:'Scuba dive with Cousin Bob\'s tank! Find pearls in the giant clams, swim through the Arch and explore the old shipwreck.',
+  chal:{ text:'Never get stung by a jellyfish', ok:() => LV.stings === 0, hud:() => '🪼 No stings' }, build:buildReef };
+
 /* ---------- Squatch Moon: a little moon to explore, with low gravity ---------- */
 function rocketShip(x, z, top = 0, s = 1) {
   const n = new BABYLON.TransformNode('ship', scene); n.parent = LV.root; n.position.set(x, top, z); n.scaling.setAll(s);
@@ -2647,9 +2854,10 @@ async function lookStart() {
   Object.assign(PLACES[3], { theme:'look', build:buildCaveNew }); ENV.cave = ENV.look;
   PLACES.forEach(p => { if (p.theme === 'desert') p.theme = 'lookDesert'; });
   Object.assign(PLACES[5], { build:buildPerrineNew });
+  Object.assign(JUNGLE, { theme:'look', build:buildJungleNew }); ENV.jungle = { floor:-14, waterY:-.7, killY:-13 };
   Object.assign(ISLAND, { theme:'look', build:buildIslandNew }); ENV.island = { floor:-14, waterY:-.7, killY:-13 };
   // the new map, with Glowmoss Grotto on it once it has been found
-  GROTTO.node = [228, 668]; GROTTO.hint = 'Something glows at the bottom of a pond...'; WORLDS.push(GROTTO); NODES.push(GROTTO); ICONS.grotto = '🍄'; paintMapBgNew(); $('mapScreen').style.background = '#1f5a48';
+  GROTTO.node = [264, 648]; GROTTO.hint = 'Something glows at the bottom of a pond...'; WORLDS.push(GROTTO, REEF); NODES.push(GROTTO, REEF); ICONS.grotto = '🍄'; ICONS.reef = '🤿'; ENV.reef = { floor:-14, waterY:-.7, killY:-13 }; paintMapBgNew(); $('mapScreen').style.background = '#1f5a48';
   Object.assign(PLACES[7], { theme:'look', build:buildFrostyNew });
   Object.assign(PLACES[6], { theme:'look', build:buildYetiNew }); ENV.yeti = { floor:-14, waterY:-.6, killY:-13 };
   Object.assign(PLACES[4], { build:buildKnievelNew }); STORY.knievel.extra = () => trailCam(9, 188, 0, Math.PI, { scale:2.4, task:'bigcam', fov:.36 });   // the Snake River Canyon keeps its real shape, in golden-hour light with the new water
@@ -2699,7 +2907,7 @@ function lookH(x, z) {
 }
 function landGround(L) {
   const N = 236, S = 440, wy = LV.waterY, pos = [], col = [], GK = [], SK = [], idx = [], lin = c => hex(c).toLinearSpace(), HT = new Float32Array((N + 1) * (N + 1));
-  const pc = L.pal || {}, g1 = lin(pc.g1 || '#5fae3c'), g2 = lin(pc.g2 || '#3f8f34'), g3 = lin(pc.g3 || '#86c44a'), dirt = lin(pc.dirt || '#a9783f'), rock = lin(pc.rock || '#93897a'), rock2 = lin(pc.rock2 || '#5f5a58'), sand = lin('#e6d2a0'), bed = lin('#3f7f78'), moss = lin('#2f9a80'), violet = lin('#3d3270'), high = lin(pc.high || '#9ad066'), snow = lin('#f2f6fa');
+  const pc = L.pal || {}, g1 = lin(pc.g1 || '#5fae3c'), g2 = lin(pc.g2 || '#3f8f34'), g3 = lin(pc.g3 || '#86c44a'), dirt = lin(pc.dirt || '#a9783f'), rock = lin(pc.rock || '#93897a'), rock2 = lin(pc.rock2 || '#5f5a58'), sand = lin('#e6d2a0'), bed = lin(pc.bed || '#3f7f78'), moss = lin('#2f9a80'), violet = lin('#3d3270'), high = lin(pc.high || '#9ad066'), snow = lin('#f2f6fa');
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) HT[j * (N + 1) + i] = L.H((i / N - .5) * S, 4 + (j / N - .5) * S);
   const cell = S / N, hAt = (i, j) => HT[clamp(j, 0, N) * (N + 1) + clamp(i, 0, N)];
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
@@ -2709,7 +2917,7 @@ function landGround(L) {
     const mix = (to, k) => { c.r = lerp(c.r, to.r, k); c.g = lerp(c.g, to.g, k); c.b = lerp(c.b, to.b, k); };
     mix(moss, Z.grove * .8); mix(violet, Z.hollow * .85); mix(high, Z.plat * .6);
     mix(dirt, 1 - sstep(1.3, 2.7, L.pathD(x, z) + fbm(x * .5, 7, z * .5) * .5));
-    { const band = .5 + .5 * Math.sin(h * 1.3 + fbm(x * .06, 3, z * .06) * 5), rk = BABYLON.Color3.Lerp(rock, rock2, band); mix(rk, sstep(.7, 1.1, slope)); } mix(snow, sstep(34, 44, h));
+    { const band = .5 + .5 * Math.sin(h * 1.3 + fbm(x * .06, 3, z * .06) * 5), rk = BABYLON.Color3.Lerp(rock, rock2, band); mix(rk, sstep(.7, 1.1, slope)); } if (!L.noSnow) mix(snow, sstep(34, 44, h));
     if (!L.noSand && h < wy + 1.4 && Z.hollow < .2) mix(sand, 1 - sstep(.35, 1.2, Math.abs(h - wy - .1)));
     if (h < wy - .2) mix(bed, sstep(.2, 2.6, wy - h));
     col.push(c.r, c.g, c.b, 1);
@@ -4558,6 +4766,12 @@ const GEAR = (() => {
 })();
 // a pivot at Squatchy's middle so flips turn round his tummy, not his feet
 const PIVOT = new BABYLON.TransformNode('pivot', scene); PIVOT.parent = squatchy.root; PIVOT.position.y = 1;
+// scuba gear from cousin Bob: a mask you can still see his eyes through, and a yellow tank on his back (only worn in Coral Cove)
+const SCUBA = (() => { const yel = mat('#ffcf3a', { spec:.6 }), dk = mat('#2a3440'), lens = mat('#9fe6ff', { alpha:.34, spec:1, emit:'#1a5a70' }), out = [];
+  const put = (m, par, x, y, z, mt) => { m.parent = par; m.position.set(x, y, z); m.material = mt; m.isPickable = false; m.setEnabled(false); out.push(m); return m; };
+  put(box(.6, .3, .1), squatchy.head, 0, -.03, .5, yel); put(box(.5, .21, .08), squatchy.head, 0, -.03, .53, lens); [-1, 1].forEach(sx => put(box(.04, .08, .62), squatchy.head, sx * .51, -.02, .2, dk));
+  put(cylT(.3, .3, .66, 12), squatchy.torso, 0, .12, -.46, yel); put(cylT(.12, .16, .16, 8), squatchy.torso, 0, .52, -.46, dk); put(box(.88, .07, .74), squatchy.torso, 0, .22, -.02, dk);
+  return out; })();
 const INNER = new BABYLON.TransformNode('inner', scene); INNER.parent = PIVOT; INNER.position.y = -1;
 squatchy.model.parent = INNER; GEAR.all.forEach(n => { n.parent = INNER; });
 // the giant leaf Squatchy glides on: he holds the stem in both hands and hangs underneath
@@ -4675,24 +4889,26 @@ function toggleMute() { muted = !muted; try { localStorage.setItem('sqAdvMute', 
 const PR = .45, PH = 2.1, STEP_UP = .5, MAXV = 7.5, JUMP_V = 11.2, SWIM_D = 1.05;
 // swimming (home valley and Secret Island only): Squatchy floats chest-deep and paddles
 function stepSwim(dt, m) {
+  const wasWet = P.wetT; P.wetT = LV.time;   // bobbing at a bank is one splash, not hundreds
   if (!P.swimming) {
     const plunge = LV.bedY != null && (P.airDive || P.vy < -9);
     if (plunge) { P.diving = true; P.vy = clamp(P.vy * .55, -9, -3.5); P.airDive = false; }   // a big jump or a head-first dive goes deep, then he floats back up
     P.swimming = true; P.vx *= plunge ? .7 : .4; P.vz *= plunge ? .7 : .4; sfx.splash(); splashAt(P.x, P.z, { d:1.6, grow:3, a:.9, life:1, drops:40 });
-    if (LV.levelSwim) { LV.falls++; if (LV.onSplash) LV.onSplash(); if (!LV.swimTold) { LV.swimTold = true; toast('Splash! Squatchy can swim. Paddle into a bank to climb out.', 3.5); } }   // a splash still counts against a "stay dry" star
+    if (LV.levelSwim && LV.time - (wasWet ?? -9) > 1.5) { LV.falls++; if (LV.onSplash) LV.onSplash(); if (!LV.swimTold) { LV.swimTold = true; toast('Splash! Squatchy can swim. Paddle into a bank to climb out.', 3.5); } }   // a splash still counts against a "stay dry" star
     else if (!SAVE.swam) { SAVE.swam = true; persist(); toast(isTouch ? 'Squatchy can swim! Tap Jump for a big stroke (or to climb out at the bank). Hold Dive to go under!' : 'Squatchy can swim! Space = big stroke (or climb out at the bank). Hold Shift to dive under!', 5); }
   }
   const top = LV.waterY - SWIM_D, diveKey = keys.dive || input.diveHeld || input.gpDive;
-  if (diveKey && !P.diving && LV.bedY != null && P.air > .15) { P.diving = true; P.vy = -3; splashAt(P.x, P.z, { d:1.4, grow:2.5, drops:16 }); sfx.splash(); if (!SAVE.dove) { SAVE.dove = true; persist(); toast(`Under the water! ${isTouch ? 'Hold Jump' : 'Hold Space'} to swim up. Watch your air bubbles!`, 3.5); } }
+  if ((diveKey || (LV.scuba && m.mag > .3 && pitch > .8)) && !P.diving && LV.bedY != null && P.air > .15) { P.diving = true; P.vy = -3; splashAt(P.x, P.z, { d:1.4, grow:2.5, drops:16 }); sfx.splash(); if (!SAVE.dove) { SAVE.dove = true; persist(); toast(`Under the water! ${isTouch ? 'Hold Jump' : 'Hold Space'} to swim up. Watch your air bubbles!`, 3.5); } }
   if (P.diving) {   // underwater: swim down with Dive, up with Jump, and float gently up when you let go
     P.grounded = false; P.onC = null; P.coyote = 0; P.jumpBuf = 0;
-    P.air = Math.max(0, P.air - dt / 14);
+    P.air = LV.scuba ? 1 : Math.max(0, P.air - dt / 14);
     if (P.air <= 0 && !P.outOfAir) { P.outOfAir = true; toast('Squatchy needs air! Back to the top!', 2); }
-    const up = input.jumpHeld || input.gpJump, want = P.outOfAir ? 6 : diveKey ? -4.2 : up ? 4.2 : 1;
+    const up = input.jumpHeld || input.gpJump, look = LV.scuba && m.mag > .3 ? (pitch > .62 ? -clamp((pitch - .62) * 12, 0, 5.5) : pitch < .14 ? clamp((.14 - pitch) * 12, 0, 5.5) : 0) : 0;   // with the tank on he also swims where the camera looks: look down to go down, up to go up
+    const want = P.outOfAir ? 6 : LV.scuba ? (diveKey ? -6 : up ? 6 : look) : diveKey ? -4.2 : up ? 4.2 : 1;
     P.vy = lerp(P.vy, want, Math.min(1, dt * (P.vy < -4.5 ? 1.6 : 5)));
     const bed = (LV.hf ? Math.max(LV.bedY, LV.hf(P.x, P.z)) : LV.bedY) + .1;
     if (P.y < bed) { P.y = bed; P.vy = Math.max(0, P.vy); }
-    if (P.y >= top && P.vy > 0 && !diveKey) { P.diving = false; P.outOfAir = false; P.y = top; P.vy = 0; splashAt(P.x, P.z, { d:1.4, grow:2.5, drops:20 }); sfx.splash(); }
+    if (P.y >= top && P.vy > 0 && !diveKey && !(look < 0)) { P.diving = false; P.outOfAir = false; P.y = top; P.vy = 0; splashAt(P.x, P.z, { d:1.4, grow:2.5, drops:20 }); sfx.splash(); }
   } else {
     P.air = Math.min(1, (P.air ?? 1) + dt / 1.5);
     P.y = Math.max(top, P.y - 5 * dt); P.vy = 0;   // sink gently to chest-deep
@@ -5099,7 +5315,7 @@ function collect(dt) {
   // quest pickups, Penny's cameras, places to talk
   for (const it of LV.items) if (!it.got && Math.hypot(it.x - P.x, it.z - P.z) < it.r && Math.abs(it.y - cy) < it.r + .5) {
     it.got = true; it.t = 0; sfx.berry(); sfx.cone(); const n = questAdd(it.kind); squatchy.cheer = .6;
-    toast(it.kind === 'carrot' ? `A carrot! ${n} of ${questNeed('carrot')}` : it.kind === 'fuel' ? `Rocket fuel! ${n} of 3 · ${n} boost${n > 1 ? 's' : ''} per jump` : it.kind === 'shell' ? `A shiny shell! ${n} of ${questNeed('shell')}` : it.kind === 'banana' ? `A banana! ${n} of ${questNeed('banana')}` : it.kind === 'star' ? `A star piece! ${n} of ${questNeed('star')}` : 'Found it!', 2.2);
+    toast(it.kind === 'carrot' ? `A carrot! ${n} of ${questNeed('carrot')}` : it.kind === 'fuel' ? `Rocket fuel! ${n} of 3 · ${n} boost${n > 1 ? 's' : ''} per jump` : it.kind === 'shell' ? `A shiny shell! ${n} of ${questNeed('shell')}` : it.kind === 'banana' ? `A banana! ${n} of ${questNeed('banana')}` : it.kind === 'pearl' ? `A pearl! ${n} of ${questNeed('pearl')}` : it.kind === 'star' ? `A star piece! ${n} of ${questNeed('star')}` : 'Found it!', 2.2);
     if (it.kind === 'fuel' && riding() && !P.grounded) P.fuel++;
   }
   for (const w of LV.watchers) if (w.kind === 'cam' && !w.dead && Math.hypot(w.x - P.x, w.z - P.z) < 1.15 + .35 * w.scale && Math.abs(P.y - w.gy) < 2.5 && w.sus < .75) knockCam(w);
@@ -5114,6 +5330,11 @@ function collect(dt) {
     LV.ship = null; state = 'respawning'; const first = !(SAVE.secrets && SAVE.secrets.space);
     SAVE.secrets = SAVE.secrets || {}; SAVE.secrets.space = true; persist(); if (first) sfx.present();
     startPlace(SPACE); return;
+  }
+  if (LV.portals) for (const pt of LV.portals) if (Math.hypot(pt.x - P.x, pt.z - P.z) < pt.r && (!pt.swim || P.swimming)) {
+    LV.portals = null; state = 'respawning'; const first = !(SAVE.secrets && SAVE.secrets[pt.to.id]);
+    SAVE.secrets = SAVE.secrets || {}; SAVE.secrets[pt.to.id] = true; persist(); if (first) sfx.present();
+    toast(pt.msg, 2); startPlace(pt.to); return;
   }
   if (LV.raft && Math.hypot(LV.raft.x - P.x, LV.raft.z - P.z) < LV.raft.r) {
     LV.raft = null; state = 'respawning'; const first = !(SAVE.secrets && SAVE.secrets.jungle);
@@ -5138,7 +5359,7 @@ function collect(dt) {
 /* ---------- uh-ohs: falls, stings, getting spotted ---------- */
 function fade(fn) { const f = $('fade'); f.classList.add('on'); setTimeout(() => { fn(); setTimeout(() => f.classList.remove('on'), 90); }, 320); }
 function placeAt(sp, mode) {
-  P.vine = null; P.flingT = 0;
+  P.vine = null; P.flingT = 0; P.wetT = -9;
   Object.assign(P, { climbing:false, climbC:null, gliding:false, pushT:0, noClimb:0, swimming:false, diving:false, airDive:false, outOfAir:false, air:1, x:sp.x, y:sp.y, z:sp.z, vx:0, vy:0, vz:0, face:sp.face || 0, head:sp.face || 0, grounded:true, onC:null, bouncing:false, spd:0, fuel:fuelMax(), gvy:0, inv:1, trick:null, airTricks:[], airT:0 });
   P.onC = support(P.x, P.z, P.y + .1); if (!P.onC) P.grounded = false;
   P.mode = mode || 'walk'; setGear(P.mode);
@@ -5359,7 +5580,7 @@ function underwaterLook() {
   const under = !!(LV && LV.swim && camera.position.y < LV.waterY - .05);
   if (under === wasUnder) return;
   wasUnder = under; $('underwater').classList.toggle('on', under);
-  if (under) { fogSave = [scene.fogStart, scene.fogEnd, scene.fogColor.clone()]; scene.fogStart = 3; scene.fogEnd = 46; scene.fogColor = hex('#2a7d9e'); }
+  if (under) { fogSave = [scene.fogStart, scene.fogEnd, scene.fogColor.clone()]; const uf = LV.underFog || [3, 46, '#2a7d9e']; scene.fogStart = uf[0]; scene.fogEnd = uf[1]; scene.fogColor = hex(uf[2]); }
   else if (fogSave) { [scene.fogStart, scene.fogEnd, scene.fogColor] = fogSave; fogSave = null; }
 }
 function updateCamera(dt, gp) {
@@ -5369,7 +5590,7 @@ function updateCamera(dt, gp) {
   if (gp && (gp.cx || gp.cy)) { yaw += gp.cx * 2.6 * dt; pitch += gp.cy * 1.6 * dt; manual = true; }
   const now = performance.now() / 1000;
   if (manual) input.lastCam = now;
-  pitch = clamp(pitch, camMode === 'eye' ? -.6 : .05, 1.2);
+  pitch = clamp(pitch, camMode === 'eye' || (LV && LV.scuba && P.diving) ? -.6 : .05, 1.2);
   const flying = riding() || P.mode === 'chute' || P.mode === 'fall';
   const spd = Math.hypot(P.vx, P.vz);
   const eye = camMode === 'eye' && state !== 'win', follow = camMode === 'follow' || eye;
@@ -5461,7 +5682,7 @@ function applyTheme(th, env) {
   water.material = waterStd;
   water.material.diffuseColor = hex(th.water); water.material.emissiveColor = th.night ? hex(th.water).scale(.5) : C3.Black();
   water.position.y = env.waterY;
-  if (th.pbrWater) water.material = lookWater();
+  if (th.pbrWater) { water.material = lookWater(); lookWaterM.albedoColor = hex((LV && LV.waterTint) || '#1f8fb0'); }
   { const d = th.sunDir || [-.45, -1, .35]; sun.direction.set(d[0], d[1], d[2]); SUN_DIR.copyFrom(sun.direction).normalize(); }
   cloudRoot.setEnabled(!!th.clouds);
   lantern.setEnabled(!!th.lantern);
@@ -5590,6 +5811,7 @@ engine.runRenderLoop(() => {
 function render(dt) {
   const t = LV.t, ride = riding();
   // Squatchy
+  { const on = !!(LV && LV.scuba); if (SCUBA[0].isEnabled() !== on) { SCUBA.forEach(m => m.setEnabled(on)); document.body.classList.toggle('scuba', on); $('scubaHint').innerHTML = isTouch ? 'Hold <b>Dive</b> ↓ to go down · hold <b>Jump</b> ↑ to come up' : '<b>Shift</b> ↓ down · <b>Space</b> ↑ up · or look down / up and swim'; } }
   squatchy.root.position.set(P.x, P.y + (ride ? .12 : 0) + (P.mode === 'chute' ? Math.sin(t * 2) * .05 : 0), P.z);
   squatchy.root.rotation.y += angDiff(squatchy.root.rotation.y, P.face) * Math.min(1, dt * (ride ? 20 : 14));
   const spd = state === 'play' && P.mode === 'walk' ? Math.hypot(P.vx, P.vz) / MAXV : 0;
@@ -5890,7 +6112,9 @@ $('resumeBtn').onclick = togglePause;
 $('restartBtn').onclick = () => { sfx.click(); startPlace(LV.place); };
 $('toMapBtn').onclick = () => { sfx.click(); $('pause').classList.remove('on'); startPlace(VALLEY); };
 $('travelBtn').onclick = () => { sfx.click(); $('pause').classList.remove('on'); openMap(); };
-$('titleClub').onclick = () => { location.href = 'https://markwarddesign.github.io/'; };
+// back to the Game Clubhouse from anywhere: save first (the adventure picks up from the valley next time), then leave
+function toClubhouse() { try { sfx.click(); persist(); if (typeof cloudPush === 'function') cloudPush(true); } catch (e) {} setTimeout(() => { location.href = 'https://markwarddesign.github.io/'; }, 250); }
+$('titleClub').onclick = $('pauseClub').onclick = $('mapClub').onclick = toClubhouse;
 $('titleGo').onclick = () => { initAudio(); sfx.click(); startPlace(VALLEY); };
 $('mapBack').onclick = () => { sfx.click(); startPlace(VALLEY); };
 $('mapMute').onclick = () => { initAudio(); toggleMute(); };
@@ -6006,6 +6230,8 @@ function paintMapBgNew() {
   for (let i = 0; i < 26; i++) tint(900 + r() * 380, 70 + r() * 330, 30 + r() * 60, '190,210,232', .3);
   // Glowcap Cave country: a violet hollow
   tint(420, 320, 120, '92,72,170', .6); glow(420, 330, 60, 'rgba(160,255,230,.5)');
+  // the Snake River Canyon: rim, basalt walls and the river (painted before the sky, so it runs off behind the far ridges)
+  stroke(CANYON, 62, '#c79a62'); stroke(CANYON, 50, '#8a5f3e'); stroke(CANYON, 38, '#4a3428'); stroke(CANYON, 15, '#2f9fc4'); stroke(CANYON, 4, 'rgba(190,236,250,.8)', [14, 22]);
   // the sky along the top: far blue ridges and the ringed planet
   { const g = c.createLinearGradient(0, 0, 0, 120); g.addColorStop(0, '#0f58c8'); g.addColorStop(.6, '#3d9cf0'); g.addColorStop(1, '#bfe2f8'); c.fillStyle = g; c.fillRect(0, 0, MW, 96);
     c.save(); c.translate(905, 44); c.rotate(-.35); c.strokeStyle = 'rgba(255,236,200,.75)'; c.lineWidth = 4; c.beginPath(); c.ellipse(0, 0, 44, 11, 0, 0, 7); c.stroke(); c.restore();
@@ -6025,8 +6251,6 @@ function paintMapBgNew() {
   [[340, 285, 160, 110, 0], [470, 265, 140, 90, 0]].forEach(([x, y, w, h]) => mtn(x, y, w, h, false, '#6f6a98', '#4c4874'));
   // the cave mouth, glowing
   c.fillStyle = '#1d1630'; c.beginPath(); c.ellipse(405, 270, 24, 20, 0, Math.PI, 0); c.fill(); c.fillRect(381, 270, 48, 6); glow(405, 266, 20, 'rgba(120,255,220,.8)');
-  // the Snake River Canyon: rim, basalt walls and the river
-  stroke(CANYON, 62, '#c79a62'); stroke(CANYON, 50, '#8a5f3e'); stroke(CANYON, 38, '#4a3428'); stroke(CANYON, 15, '#2f9fc4'); stroke(CANYON, 4, 'rgba(190,236,250,.8)', [14, 22]);
   // the valley's creek and the lily pond
   stroke(CREEK, 17, '#3f8f6a'); stroke(CREEK, 12, '#2f9fc4'); stroke(CREEK, 4, 'rgba(190,236,250,.8)', [10, 18]);
   c.fillStyle = '#3f8f6a'; c.beginPath(); c.ellipse(285, 561, 46, 22, 0, 0, 7); c.fill(); c.fillStyle = '#2f9fc4'; c.beginPath(); c.ellipse(285, 560, 41, 18, 0, 0, 7); c.fill();
@@ -6044,7 +6268,7 @@ function paintMapBgNew() {
     c.fillStyle = '#2f9fc4'; c.beginPath(); c.ellipse(ix + 4, iy + 6, 96, 62, .15, 0, 7); c.fill();
     c.fillStyle = '#6cc6e4'; c.beginPath(); c.ellipse(ix + 4, iy + 2, 80, 48, .15, 0, 7); c.fill();
     c.fillStyle = '#f0dca4'; c.beginPath(); c.ellipse(ix, iy + 8, 50, 30, 0, 0, 7); c.fill(); c.fillStyle = '#7fcf5e'; c.beginPath(); c.ellipse(ix, iy + 5, 38, 21, 0, 0, 7); c.fill();
-    c.fillStyle = 'rgba(30,60,40,.85)'; c.font = '600 14px Fredoka, sans-serif'; c.textAlign = 'center'; c.fillText('Hidden Lake', ix + 6, iy + 86);
+    c.fillStyle = 'rgba(30,60,40,.85)'; c.font = '600 14px Fredoka, sans-serif'; c.textAlign = 'center'; c.fillText('Hidden Lake', ix + 48, iy + 84);
     c.fillStyle = '#1f6a3a'; c.beginPath(); c.ellipse(jx, jy + 6, 98, 62, 0, 0, 7); c.fill();
     c.fillStyle = '#2f9a4c'; c.beginPath(); c.ellipse(jx - 6, jy, 82, 48, 0, 0, 7); c.fill(); tint(jx - 20, jy - 12, 60, '150,230,110', .35);
     [[-64, -8], [-44, 30], [52, 28], [66, -10], [-22, -40], [34, -38]].forEach(([dx, dy]) => {   // palms
@@ -6054,6 +6278,9 @@ function paintMapBgNew() {
     c.fillStyle = '#10163a'; c.beginPath(); c.arc(sx, sy, 78, 0, 7); c.fill(); c.strokeStyle = '#4a56a0'; c.lineWidth = 4; c.stroke();
     for (let i = 0; i < 46; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * 72; c.fillStyle = `rgba(255,255,${200 + Math.floor(r() * 55)},${.5 + r() * .5})`; c.beginPath(); c.arc(sx + Math.cos(a) * d, sy + Math.sin(a) * d, .8 + r() * 1.6, 0, 7); c.fill(); }
     c.fillStyle = '#d6d9e2'; c.beginPath(); c.arc(sx + 44, sy - 38, 15, 0, 7); c.fill(); c.fillStyle = '#a4a8b4'; [[40, -42, 4], [49, -34, 3], [46, -45, 2]].forEach(([dx, dy, rr]) => { c.beginPath(); c.arc(sx + dx, sy + dy, rr, 0, 7); c.fill(); });
+    { const [rx, ry] = REEF.node;   // Coral Cove: a turquoise lagoon with a ring of coral
+      c.fillStyle = '#1f8fb4'; c.beginPath(); c.ellipse(rx + 2, ry + 4, 58, 46, 0, 0, 7); c.fill(); c.fillStyle = '#4fd0d8'; c.beginPath(); c.ellipse(rx + 2, ry + 2, 50, 38, 0, 0, 7); c.fill(); c.fillStyle = '#9ff0e6'; c.beginPath(); c.ellipse(rx, ry, 34, 24, 0, 0, 7); c.fill();
+      ['#ff5f8a', '#ff9a3c', '#c77dff', '#ffd24a', '#ff5f8a', '#ff9a3c', '#c77dff', '#ffd24a', '#ff8fe0', '#ff5f8a'].forEach((col, k) => { const a = k * .628 + .2; c.fillStyle = col; c.beginPath(); c.arc(rx + Math.cos(a) * 44, ry + 2 + Math.sin(a) * 33, 4.5, 0, 7); c.fill(); }); }
     // Glowmoss Grotto: a glowing pool, deep under the lily pond
     c.fillStyle = '#241a44'; c.beginPath(); c.ellipse(gx, gy + 4, 62, 40, 0, 0, 7); c.fill(); glow(gx, gy + 2, 58, 'rgba(110,255,215,.75)');
     [[-40, 6, '#ff7ad0'], [38, 12, '#7ae0ff'], [-24, -22, '#b98aff'], [30, -18, '#ffd76a']].forEach(([dx, dy, col]) => { c.fillStyle = '#efe6ff'; c.fillRect(gx + dx - 1.5, gy + dy, 3, 9); c.fillStyle = col; c.beginPath(); c.ellipse(gx + dx, gy + dy, 8, 5, 0, Math.PI, 0); c.fill(); });
@@ -6061,16 +6288,20 @@ function paintMapBgNew() {
     dots([[hx - 10, hy - 34], [hx - 50, iy + 90], [ix, iy + 40]], '#e8f6ff');                 // swim out to the island
     dots([[ix - 30, iy - 30], [ix - 60, jy + 110], [jx - 30, jy + 46]], '#e8f6ff');           // the raft to the jungle
     dots([[ix + 40, iy - 30], [ix + 150, sy + 200], [sx - 6, sy + 72]], '#cdbcff');           // the rocket to the Moon
-    dots([[285, 574], [300, 640], [gx + 30, gy - 26]], '#9dffe0');                            // dive down from the lily pond
+    dots([[285, 582], [288, 596], [gx + 12, gy - 36]], '#9dffe0');
+    dots([[jx - 62, jy - 34], [jx - 84, jy - 56], [REEF.node[0] + 30, REEF.node[1] + 26]], '#e8f6ff');   // the dive flag out to Coral Cove                            // dive down from the lily pond
   }
   // woods: round storybook trees, frosted in the high country, sparse sage in the canyon country
   const nearTrail = (x, y, d) => TRAIL.some(([tx, ty]) => Math.hypot(tx - x, ty - y) < d) || NODES.some(n => Math.hypot(n.node[0] - x, n.node[1] - y) < (WORLDS.includes(n) ? 100 : 70));
   const nearLine = (pts, x, y, d) => pts.some(([px, py], i) => { if (!i) return false; const [qx, qy] = pts[i - 1], vx = px - qx, vy = py - qy, L2 = vx * vx + vy * vy, u = clamp(((x - qx) * vx + (y - qy) * vy) / L2, 0, 1); return Math.hypot(x - qx - vx * u, y - qy - vy * u) < d; });
   const trees = [];
-  for (let i = 0; i < 1100; i++) { const x = r() * MW, y = 120 + r() * (MH - 120); if (nearTrail(x, y, 34) || nearLine(CANYON, x, y, 52) || nearLine(CREEK, x, y, 20) || Math.hypot(x - 285, y - 560) < 50 || (Math.abs(x - 778) < 52 && Math.abs(y - 425) < 42)) continue;
+  const inE = (x, y, cx, cy, rx, ry) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 < 1;
+  const offLimits = (x, y) => { const [ix, iy] = ISLAND.node, [jx, jy] = JUNGLE.node, [sx, sy] = SPACE.node, [gx, gy] = GROTTO.node;   // keep the woods off the water, the far-off worlds and their labels
+    return inE(x, y, ix + 4, iy + 22, 122, 104) || inE(x, y, jx, jy + 14, 116, 88) || inE(x, y, sx, sy + 8, 96, 104) || inE(x, y, gx, gy + 14, 92, 72) || inE(x, y, 285, 568, 62, 40) || inE(x, y, REEF.node[0], REEF.node[1] + 14, 78, 74) || y > MH - 14; };
+  for (let i = 0; i < 760; i++) { const x = r() * MW, y = 128 + r() * (MH - 128); if (offLimits(x, y) || nearTrail(x, y, 40) || nearLine(CANYON, x, y, 52) || nearLine(CREEK, x, y, 20) || Math.hypot(x - 285, y - 560) < 50 || (Math.abs(x - 778) < 52 && Math.abs(y - 425) < 42)) continue;
     const dry = Math.min(Math.hypot(x - 830, y - 330) / 300, Math.hypot(x - 1010, y - 480) / 210, Math.hypot(x - 660, y - 200) / 170) < 1, cold = x > 880 && y < 380 && Math.min(Math.hypot(x - 1090, y - 190) / 270, Math.hypot(x - 1170, y - 330) / 175) < 1;
     if (cold && y < 280 && r() < .6) continue; if (dry && !cold && r() < .8) { if (r() < .5) trees.push([x, y, 3 + r() * 3, -1]); continue; }
-    trees.push([x, y, 7 + r() * 6, cold ? 2 : r()]); }
+    trees.push([x, y, 9 + r() * 7, cold ? 2 : r()]); }
   trees.sort((a, b) => a[1] - b[1]).forEach(([x, y, s, k]) => {
     if (k < 0) { c.fillStyle = 'rgba(60,40,20,.2)'; c.beginPath(); c.ellipse(x + 1, y + 1, s, s * .4, 0, 0, 7); c.fill(); c.fillStyle = '#9aa06a'; c.beginPath(); c.arc(x, y - s * .5, s, 0, 7); c.fill(); return; }
     const dark = k === 2 ? '#8fc4bc' : k < .5 ? '#2f8a48' : '#3f9a50', light = k === 2 ? '#d4efe8' : k < .5 ? '#5fc060' : '#7fd066';
