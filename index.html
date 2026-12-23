@@ -2841,7 +2841,7 @@ const KIT_LIST = ['decoration/nature/tree_single_A', 'decoration/nature/tree_sin
   'decoration/nature/mountain_A_grass_trees', 'decoration/nature/mountain_B_grass', 'decoration/nature/mountain_C_grass_trees', 'decoration/nature/cloud_big', 'decoration/nature/cloud_small', 'decoration/nature/waterlily_A', 'decoration/nature/waterlily_B', 'decoration/nature/waterplant_A', 'decoration/nature/waterplant_B',
   'decoration/props/barrel', 'decoration/props/crate_A_big', 'decoration/props/crate_B_small', 'decoration/props/sack', 'decoration/props/resource_lumber', 'decoration/props/wheelbarrow', 'decoration/props/tent', 'decoration/props/flag_green', 'decoration/props/flag_yellow', 'decoration/props/bucket_water', 'decoration/props/target', 'decoration/props/ladder',
   'buildings/green/building_home_A_green', 'buildings/green/building_home_B_green', 'buildings/green/building_well_green', 'buildings/green/building_windmill_green', 'buildings/green/building_lumbermill_green', 'buildings/neutral/fence_wood_straight', 'buildings/neutral/fence_wood_straight_gate', 'buildings/neutral/building_bridge_A'];
-async function lookStart() {
+async function lookStart(jump) {   // jump: skip the title and go straight to the valley (the ?look test address)
   $('loading').style.display = ''; $('title').classList.remove('on'); state = 'loading';
   if (!BABYLON.GLTF2) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/babylonjs-loaders@9.38.1/babylonjs.loaders.min.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
   scene.environmentTexture = BABYLON.CubeTexture.CreateFromPrefilteredData('https://assets.babylonjs.com/environments/environmentSpecular.env', scene); scene.environmentIntensity = .85;
@@ -2861,7 +2861,8 @@ async function lookStart() {
   Object.assign(PLACES[7], { theme:'look', build:buildFrostyNew });
   Object.assign(PLACES[6], { theme:'look', build:buildYetiNew }); ENV.yeti = { floor:-14, waterY:-.6, killY:-13 };
   Object.assign(PLACES[4], { build:buildKnievelNew }); STORY.knievel.extra = () => trailCam(9, 188, 0, Math.PI, { scale:2.4, task:'bigcam', fov:.36 });   // the Snake River Canyon keeps its real shape, in golden-hour light with the new water
-  $('loading').style.display = 'none'; startPlace(VALLEY);
+  $('loading').style.display = 'none';
+  if (jump) startPlace(VALLEY); else { state = 'title'; $('title').classList.add('on'); refreshTitle(); }
 }
 let LOOK_TREE = null;
 // place one kit model: h = how tall it should stand, r = how wide its solid trunk or body is (0 = walk through)
@@ -6124,7 +6125,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && sta
 /* =========================================================
    THE MAP OF SQUATCH VALLEY
    ========================================================= */
-const LOOK_MAP = new URLSearchParams(location.search).has('look'), MW = 1280, MH = 720, mapC = $('mapC'), mctx = mapC.getContext('2d');
+const LOOK_MAP = !new URLSearchParams(location.search).has('classic'), MW = 1280, MH = 720, mapC = $('mapC'), mctx = mapC.getContext('2d');
 const WORLDS = [ISLAND, JUNGLE, SPACE], TRAIL_NODES = [HOME, ...PLACES], NODES = [...TRAIL_NODES, ...WORLDS];   // the far-off worlds sit off the trail, and show up once Squatchy has found them
 let sel = 0, tokenS = 0, mapT = 0, mapXf = { s:1, ox:0, oy:0 }, shake = 0;
 // the trail: a smooth curve through every place in order
@@ -6407,10 +6408,9 @@ function mapKey(e) {
 /* ---------- start up ---------- */
 paintMapBg();
 scene.executeWhenReady(() => {
-  $('loading').style.display = 'none';
-  state = 'title'; $('title').classList.add('on');
-  refreshTitle();
-  if (new URLSearchParams(location.search).has('look')) lookStart().catch(e => { console.error('look test failed', e); $('loading').style.display = 'none'; });
+  // the new sculpted look is the game now; ?classic keeps the old one, and it is also the fallback if the new art cannot be fetched
+  const q = new URLSearchParams(location.search), title = () => { $('loading').style.display = 'none'; state = 'title'; $('title').classList.add('on'); refreshTitle(); };
+  if (q.has('classic')) title(); else lookStart(q.has('look')).catch(e => { console.error('new look failed to load, playing the classic game', e); title(); });
 });
 loadClubhouse();
 </script>
