@@ -277,6 +277,9 @@ const sfx = {
   locked: () => tone(200, .18, 'square', .05, 150),
   present: () => arp([392, 523, 659, 784, 659, 784, 1046], .15, .26),
   roar: () => { tone(160, .6, 'sawtooth', .06, 90); noise(.5, .06); },
+  squawk: () => { tone(900, .12, 'sawtooth', .05, 1300); tone(1100, .16, 'sawtooth', .05, 700, .13); },
+  chirp: () => { tone(1800, .08, 'sine', .04, 2600); tone(2000, .1, 'sine', .04, 2900, .1); tone(1900, .08, 'sine', .04, 2700, .22); },
+  seal: () => { tone(240, .35, 'sawtooth', .035, 170); tone(200, .3, 'sawtooth', .03, 150, .3); },
 };
 
 /* ---------------- engine + scene ---------------- */
@@ -2683,6 +2686,88 @@ function buildJungleNew() {
   pinecone(-10.5, 8.9, 27); pinecone(12, 3.6, 63.5); pinecone(0, 10, 75.5);
   // river life
   LV.fishSrc = {}; fishSchool('sun', 0, 44, -3.5, 9, 4); fishSchool('trout', 4, 75, -4, 10, 5); fishSchool('dace', -30, 40, -4.5, 10, 5);
+  jungleWildlife();
+}
+// ---- Banana Jungle's wildlife: tropical fish and turtles in the lagoon, a pod of dolphins leaping in the bay, macaws over the trees, a monk seal napping on the beach and crabs on the sand ----
+function jungleWildlife() {
+  const H = jungleH, wy = LV.waterY, rnd = (a, b) => a + Math.random() * (b - a), near = (x, z, d) => state === 'play' && Math.hypot(P.x - x, P.z - z) < d;
+  const dark = mat('#141010'), shine = mat('#ffffff', { emit:'#ffffff' });
+  // fish everywhere in the warm water, and a couple of little schools in the rivers
+  [['clown', -30, -12, -3, 9, 4], ['tang', 32, -18, -3.5, 12, 5], ['angel', -42, -40, -4, 9, 5], ['tang', 46, -52, -4.5, 13, 6], ['clown', 2, -46, -3.5, 9, 4], ['sun', -14, -60, -4, 10, 5],
+   ['angel', -58, 22, -3.5, 9, 4.5], ['tang', 58, 62, -4, 12, 6], ['clown', -60, 92, -3.5, 9, 4], ['angel', 52, 118, -4, 9, 5], ['tang', -48, 128, -4, 11, 5], ['sun', 70, 10, -3.5, 9, 4],
+   ['clown', -7, 46, -3, 6, 2.5], ['tang', 7, 72, -3.5, 7, 3]].forEach(([k, x, z, y, n, r]) => fishSchool(k, x, z, y, n, r));
+  turtleSwim(-36, -26, -4, 8); turtleSwim(40, -36, -5, 9); turtleSwim(-56, 58, -4.5, 7); turtleSwim(54, 92, -4, 8);
+  turtleBask(22.5, 44, H(22.5, 44) + .05, -Math.PI / 2); turtleBask(-21.5, 12, H(-21.5, 12) + .05, Math.PI / 2);   // honu sunning themselves on the islets
+  // a pod of dolphins, circling the bay and leaping clear of the water
+  { const grey = mat('#7f98ad', { spec:.6, emit:'#101820' }), pale = mat('#eef2f4', { spec:.4, emit:'#20262a' });
+    const body = animalSrc('dolphin', [[sphere(1, 18), grey, 0, 0, 0, 1.1, 1, 3.4], [sphere(1, 14), pale, 0, -.18, .2, .9, .7, 2.9], [sphere(1, 12), grey, 0, .1, 1.35, .8, .72, 1],   // a sleek body and a round melon
+      [sphere(1, 10), grey, 0, -.12, 1.95, .34, .26, .7], [sphere(1, 8), pale, 0, -.22, 1.9, .3, .14, .6],                                                                   // a short smiley beak
+      [cylT(.06, .85, .95, 10), grey, 0, .78, -.5, .22, 1, 1, -.75, 0, 0], [sphere(1, 8), grey, .55, -.3, .55, .7, .1, .38, 0, -.6, -.4], [sphere(1, 8), grey, -.55, -.3, .55, .7, .1, .38, 0, .6, .4],   // fin and flippers
+      [sphere(.24, 8), dark, .4, .12, 1.4], [sphere(.24, 8), dark, -.4, .12, 1.4], [sphere(.09, 6), shine, .45, .18, 1.47], [sphere(.09, 6), shine, -.45, .18, 1.47]]);
+    const tailS = animalSrc('dolphinT', [[sphere(1, 12), grey, 0, 0, -.8, .55, .5, 1.8], [sphere(1, 10), grey, .5, 0, -1.65, 1.1, .1, .45, 0, .45, 0], [sphere(1, 10), grey, -.5, 0, -1.65, 1.1, .1, .45, 0, -.45, 0]]);
+    const pod = [0, 1, 2].map(i => { const d = body.createInstance('dolphin'); d.parent = LV.root; markDyn(d); const t = tailS.createInstance('dt'); t.parent = d; t.position.z = -1.3; return { d, t, i, was:false }; });
+    const cx = 6, cz = -52, R0 = 26; let said = false;
+    LV.anims.push(dt => {
+      for (const o of pod) {
+        const a = LV.t * .09 + o.i * .09, r = R0 + (o.i - 1) * 2.4, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, s = (LV.t * .32 + o.i * .22) % 3.2;
+        let y = wy - 1.9 + Math.sin(LV.t * 1.3 + o.i) * .25, pitch = Math.sin(LV.t * 1.3 + o.i) * .08; const air = s < 1;
+        if (air) { y = wy - 1.4 + Math.sin(s * Math.PI) * 4.4; pitch = -Math.cos(s * Math.PI) * .85; }
+        if (air !== o.was) { o.was = air; if (Math.hypot(P.x - x, P.z - z) < 60) splashAt(x, z, { d:1.6, grow:3, drops:18 }); }
+        o.d.position.set(x, y, z); o.d.rotation.set(pitch, -a, Math.sin(LV.t * .8 + o.i) * .1); o.t.rotation.x = air ? -.15 : Math.sin(LV.t * 5 + o.i) * .35;
+      }
+      if (!said && near(cx, cz, R0 + 10)) { said = true; toast('Dolphins! They\'re racing round the bay... and showing off!', 3); sfx.chirp(); }
+    }); }
+  // scarlet, blue-and-gold and green macaws, flapping round over the trees
+  { const kinds = [['#e8322a', '#2a6ad8', '#ffd23a'], ['#2a7ae0', '#2a5ac0', '#ffd23a'], ['#3ab84a', '#2a8ad0', '#e8322a']].map(([b, w, t], k) => {
+      const bm = mat(b, { spec:.3, emit:'#140808' }), wm = mat(w, { spec:.3 }), tm = mat(t), face = mat('#f6f2ea'), beak = mat('#3a3434'), beak2 = mat('#efe6d0');
+      return { body:animalSrc('parrot' + k, [[sphere(1, 14), bm, 0, 0, 0, .55, .6, 1], [sphere(1, 14), bm, 0, .42, .45, .55, .55, .55], [sphere(1, 10), face, .18, .44, .6, .22, .26, .26], [sphere(1, 10), face, -.18, .44, .6, .22, .26, .26],
+          [sphere(1, 10), k === 1 ? beak : beak2, 0, .36, .8, .2, .26, .24, .4, 0, 0], [sphere(1, 10), tm, 0, -.05, -.95, .26, .1, 1.1, -.12, 0, 0], [sphere(1, 8), wm, 0, -.02, -1.35, .2, .08, .8, -.15, 0, 0],   // a big hooked beak and a long tail
+          [sphere(.12, 6), dark, .22, .52, .67], [sphere(.12, 6), dark, -.22, .52, .67], [sphere(.05, 5), shine, .25, .55, .72], [sphere(.05, 5), shine, -.19, .55, .72]]),
+        wing:animalSrc('pwing' + k, [[sphere(1, 10), wm, .55, 0, 0, 1.15, .1, .55], [sphere(1, 8), tm, .35, .02, .12, .6, .12, .3]]) }; });
+    const bird = (k, s = .7) => { const K = kinds[k], b = K.body.createInstance('parrot'); b.parent = LV.root; markDyn(b); b.scaling.setAll(s);
+      const w = [-1, 1].map(sd => { const n = new BABYLON.TransformNode('pw', scene); n.parent = b; n.position.set(sd * .22, .1, .05); n.scaling.x = sd; const m = K.wing.createInstance('pw'); m.parent = n; return n; }); return { b, w }; };
+    const flap = (B, t, amt = .7) => B.w.forEach((n, i) => { n.rotation.z = (i ? -1 : 1) * Math.sin(t) * amt; });
+    [[0, 55, 30, 25, .5, 4], [10, 40, 68, 31, -.32, 5]].forEach(([cx, cz, r, y, sp, n]) => { const fl = Array.from({ length:n }, (_, i) => ({ B:bird(i % 3), i, ph:rnd(0, 6) }));   // two flocks wheeling round
+      LV.anims.push(dt => fl.forEach(o => { const a = LV.t * sp * .25 + o.i * .32 * Math.sign(sp), rr = r + Math.sin(o.i * 2.1) * 3; o.B.b.position.set(cx + Math.cos(a) * rr, y + Math.sin(LV.t * .7 + o.ph) * 1.2 + (o.i % 2) * 1.2, cz + Math.sin(a) * rr);
+        o.B.b.rotation.set(0, sp > 0 ? -a : Math.PI - a, (sp > 0 ? -1 : 1) * .3); flap(o.B, LV.t * 11 + o.ph, .75); })); });
+    // and one who sits on Bob's hut roof, and flaps and squawks when Squatchy comes by
+    { const B = bird(0, .75), hx = -8, hz = 5, top = H(hx, hz) + 5.15; let hop = 0, said = false;
+      LV.anims.push(dt => { const nr = near(hx, hz, 4.5); if (nr && hop <= 0) { hop = 1.6; sfx.squawk(); if (!said) { said = true; toast('Squawk! Bob\'s parrot says ALOHA!', 2.6); } }
+        hop = Math.max(0, hop - dt); const up = Math.sin(Math.min(1, hop / 1.6) * Math.PI) * 1.3; B.b.position.set(hx, top + up, hz); B.b.rotation.set(hop > 0 ? -.15 : -.55, nr ? Math.atan2(P.x - hx, P.z - hz) : Math.sin(LV.t * .4) * .8 + 2.2, 0);   // sitting up, looking about
+        if (hop > 0) flap(B, LV.t * 16, .9); else B.w.forEach((n, i) => { n.rotation.z = (i ? 1 : -1) * 1.25; });
+        B.b.scaling.y = .75 * (1 + (hop > 0 ? 0 : Math.max(0, Math.sin(LV.t * 2.3)) * .04)); }); } }   // wings folded down at its sides; a little breathing bob
+  // a Hawaiian monk seal, fast asleep on the warm sand
+  { const sx = 9.5, sz = 1.2, sy = H(sx, sz), root = new BABYLON.TransformNode('seal', scene); root.parent = LV.root; markDyn(root); root.position.set(sx, sy, sz); root.rotation.y = 1.9;
+    const fur = mat('#5f5a55', { spec:.25, emit:'#0c0b0a' }), belly = mat('#b8ae9c', { emit:'#14120e' }), pp = (m, par, x, y, z, mt, a = 1, b = 1, c = 1) => { m.parent = par; m.position.set(x, y, z); m.scaling.set(a, b, c); m.material = mt; m.isPickable = false; shadows.addShadowCaster(m); m.receiveShadows = true; return m; };
+    const body = new BABYLON.TransformNode('sb', scene); body.parent = root;
+    pp(sphere(1, 18), body, 0, .55, 0, fur, 1.35, 1.05, 2.6); pp(sphere(1, 14), body, 0, .38, .1, belly, 1.1, .7, 2.2); pp(sphere(1, 12), body, 0, .4, -1.35, fur, .8, .55, 1);   // a round plump body
+    const head = new BABYLON.TransformNode('sh', scene); head.parent = body; head.position.set(0, .7, 1.25);
+    pp(sphere(1, 16), head, 0, 0, .2, fur, .95, .85, .9); pp(sphere(1, 12), head, 0, -.12, .58, belly, .55, .38, .35); pp(sphere(.14, 8), head, 0, -.02, .76, dark);   // a round head and a soft pale muzzle
+    const eyes = [-1, 1].map(sd => { pp(sphere(.07, 5), head, sd * .14, -.14, .73, dark); pp(sphere(.07, 5), head, sd * .2, -.17, .7, dark); const e = pp(sphere(.24, 10), head, sd * .26, .14, .52, dark); return e; });   // whisker spots and big dark eyes
+    const shut = [-1, 1].map(sd => { const l = pp(sphere(.24, 10), head, sd * .25, .12, .53, dark, 1, .22, .5); l.rotation.z = sd * -.25; return l; });   // sleepy closed eyes, little curved lines   // sleepy lids
+    const fl = [-1, 1].map(sd => { const n = new BABYLON.TransformNode('sf', scene); n.parent = body; n.position.set(sd * .6, .25, .5); pp(sphere(1, 10), n, sd * .3, 0, 0, fur, .7, .14, .36); return n; });
+    [-1, 1].forEach(sd => pp(sphere(1, 10), body, sd * .25, .3, -1.85, fur, .5, .1, .5).rotation.y = sd * .5);
+    addCyl(sx, sz, 1.1, sy + 1.2, sy - 1, { block:true, noClimb:true });
+    let awake = 0, said = false, zt = 0; const zm = mat('#ffffff', { emit:'#ffffff', alpha:.85 }), zs = [0, 1, 2].map(() => { const z = own(sphere(.22, 6)); z.material = zm; markDyn(z); return z; });
+    LV.anims.push(dt => { const nr = near(sx, sz, 4.2); awake = clamp(awake + (nr ? dt * 2 : -dt * .5), 0, 1);
+      if (nr && !said) { said = true; toast('A Hawaiian monk seal! Shh... it\'s having a nap in the sun.', 3); sfx.seal(); }
+      body.scaling.y = 1 + Math.sin(LV.t * 1.4) * .035 * (1 - awake); head.rotation.x = lerp(.25, -.35, awake); head.rotation.y = awake * .4;
+      shut.forEach(s => s.setEnabled(awake < .5)); eyes.forEach(e => e.setEnabled(awake >= .5));
+      fl.forEach((n, i) => { n.rotation.z = (i ? -1 : 1) * (awake > .5 && i === 0 ? .3 + Math.max(0, Math.sin(LV.t * 6)) * .7 : Math.sin(LV.t * .5 + i) * .05); });   // a sleepy wave with one flipper
+      zt += dt; zs.forEach((z, i) => { const u = ((zt * .35 + i / 3) % 1); z.setEnabled(awake < .2); z.position.set(sx + Math.sin(1.9) * 1.6, sy + 1.4 + u * 2, sz + Math.cos(1.9) * 1.6 + u * .3); z.scaling.setAll(.5 + u); z.visibility = 1 - u; }); }); }   // little sleep bubbles
+  // red crabs scuttling sideways on the beach; they dash for their holes when Squatchy comes near
+  { const red = mat('#e8502a', { spec:.4, emit:'#2a0a04' }), claw = mat('#f06a3a', { spec:.4 });
+    const src = animalSrc('crab', [[sphere(1, 12), red, 0, .2, 0, .7, .3, .5], [cylT(.04, .04, .22, 5), red, .12, .38, .18], [cylT(.04, .04, .22, 5), red, -.12, .38, .18], [sphere(.1, 6), dark, .12, .5, .18], [sphere(.1, 6), dark, -.12, .5, .18],
+      [sphere(1, 8), claw, .45, .22, .25, .26, .16, .2], [sphere(1, 8), claw, -.45, .22, .25, .26, .16, .2],
+      ...[-1, 1].flatMap(sd => [-.12, .04, .2].map(z => [cylT(.03, .03, .3, 4), red, sd * .4, .1, z - .05, 1, 1, 1, 0, 0, sd * 1.1]))]);
+    for (let i = 0; i < 7; i++) { const c = src.createInstance('crab'); c.parent = LV.root; markDyn(c); c.scaling.setAll(rnd(.7, 1.05));
+      const C = { x:rnd(-13, 13), z:rnd(-2.6, 2.5), dir:Math.random() < .5 ? -1 : 1, t:rnd(0, 4), hide:0 };
+      LV.anims.push(dt => { if (C.hide > 0) { C.hide -= dt; c.position.y = H(C.x, C.z) - .5; if (C.hide <= 0) { C.x = rnd(-13, 13); C.z = rnd(-2.6, 2.5); } return; }
+        if (near(C.x, C.z, 2.4)) { C.hide = rnd(4, 8); return; }
+        C.t -= dt; if (C.t < 0) { C.t = rnd(1.5, 4); C.dir = -C.dir; }
+        const go = C.t > .8; if (go) { C.x = clamp(C.x + C.dir * dt * 1.6, -13.5, 13.5); }
+        const g = H(C.x, C.z); if (g < wy + .1) { C.z += .02; C.dir = -C.dir; }
+        c.position.set(C.x, g + .02 + (go ? Math.abs(Math.sin(LV.t * 22 + i)) * .04 : 0), C.z); c.rotation.set(0, Math.PI / 2 * 0, go ? Math.sin(LV.t * 22 + i) * .08 : 0); }); } }
 }
 
 /* ---------- Coral Cove: a tropical scuba world, out past the dive flag in Banana Jungle's bay ---------- */
