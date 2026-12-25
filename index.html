@@ -3515,7 +3515,8 @@ const RD_FUR = {};
 function rdFur(key) {
   if (RD_FUR[key]) return RD_FUR[key];
   const PAL = { cream:[{ fur:'#efe2c8', furDk:'#d8c6a4', furLt:'#fffaf0' }, '#302a22'], brown:[{ fur:'#8e5c36', furDk:'#6e4426', furLt:'#ad7a4e' }, '#201208'],
-    bear:[{ fur:'#7a4a28', furDk:'#5a3418', furLt:'#9a6840' }, '#1c1008'], cub:[{ fur:'#a06838', furDk:'#7e4c24', furLt:'#c08a58' }, '#24160a'], tan:[{ fur:'#dcac7c', furDk:'#c4925e', furLt:'#f2cc9c' }, '#2a2014'] };
+    bear:[{ fur:'#a2703f', furDk:'#82562e', furLt:'#c08c58' }, '#24160a'], cub:[{ fur:'#b88550', furDk:'#966a3c', furLt:'#d4a470' }, '#28190c'], bearTan:[{ fur:'#ddb98c', furDk:'#c8a072', furLt:'#f0d4ac' }, '#2c2216'], tan:[{ fur:'#dcac7c', furDk:'#c4925e', furLt:'#f2cc9c' }, '#2a2014'],
+    moose:[{ fur:'#6e4a2a', furDk:'#4e3218', furLt:'#8e6640' }, '#1a1008'], mooseLt:[{ fur:'#a8875e', furDk:'#8a6c46', furLt:'#c4a47a' }, '#221a10'], mooseTan:[{ fur:'#a8774c', furDk:'#8c6038', furLt:'#c49468' }, '#22160c'] };
   const [o, emit] = PAL[key] || PAL.brown;
   const skin = new BABYLON.StandardMaterial('rdSkin' + key, scene); skin.diffuseTexture = paintTex('rdfur' + key, 256, o.fur, furStrokes(o.furDk, o.furLt), 2); skin.specularColor = new C3(.03, .03, .03); skin.emissiveColor = hex(emit);
   const shells = [1, .6, .25].map(t => fuzzMat(fuzzTex('rdfz' + key + t, 512, 256, o, null, 1.1, t, 1), emit));
@@ -3529,22 +3530,61 @@ function critterRig(kind, s = 1, o = {}) {
   const leg = (x, y, z, len, d, mt, foot, pad) => { const hip = new BABYLON.TransformNode('hip', scene); hip.parent = body; hip.position.set(x, y, z); P_(cylT(d * .85, d, len, 8), hip, 0, -len / 2, 0, mt); if (foot) P_(sphere(d * 1.25, 8), hip, 0, -len, .05, foot, 1, .6, 1.2); if (pad) { P_(sphere(d * 1.12, 10), hip, 0, -len / 6, 0, mt); P_(sphere(d * .9, 8), hip, 0, -len - d * .3, .12, pad, 1, .18, 1); } hip.L = len; hip.foot = 0; legs.push(hip); };
   const eyes = (head, x, y, z, r) => [-1, 1].forEach(sd => { P_(sphere(r, 10), head, sd * x, y, z, eyeM); P_(sphere(r * .35, 6), head, sd * x + r * .15, y + r * .2, z + r * .38, shine); });
   let head;
-  if (kind === 'moose') {
-    const fur = mat('#7a542f', { spec:.08, emit:'#1c1208' }), legM = mat('#bea078', { emit:'#241c12' }), dk = mat('#2e2016'), snout = mat('#946c48', { emit:'#20160c' }), horn = mat('#ead6a0', { spec:.2, emit:'#2a2418' });
-    P_(sphere(1, 18), body, 0, 2.95, 0, fur, 2.2, 2.1, 3.6); P_(sphere(1, 14), body, 0, 3.45, 1, fur, 2.1, 2.1, 2.1);   // body, with a shoulder hump
-    [[-.62, 1.15], [.62, 1.15], [-.62, -1.2], [.62, -1.2]].forEach(([x, z]) => leg(x, 2.4, z, 2.3, .52, legM, dk));   // long pale legs, dark hooves
-    head = new BABYLON.TransformNode('ch', scene); head.parent = body; head.position.set(0, 4, 2.05);
-    P_(cylT(.85, 1.05, 1.3, 10), head, 0, -.3, -.35, fur).rotation.x = .9;                                                       // neck
-    P_(sphere(1, 16), head, 0, .2, .45, fur, 1.25, 1.25, 1.45); P_(sphere(1, 14), head, 0, -.12, 1.25, snout, 1, .9, 1.35);     // head and big soft muzzle
-    [-1, 1].forEach(sd => { P_(sphere(.2, 6), head, sd * .2, -.08, 1.9, dk); P_(sphere(1, 8), head, sd * .66, .68, .2, fur, .2, .42, .12).rotation.z = sd * -.7;   // nostrils, ears
-      const an = new BABYLON.TransformNode('ant', scene); an.parent = head; an.position.set(sd * .42, .78, .2); an.rotation.z = sd * -.3;
-      P_(cylT(.16, .18, .6, 6), an, sd * .15, .22, 0, horn).rotation.z = sd * -1.05;                                            // the antler's beam
-      const palm = P_(sphere(1, 14), an, sd * 1.05, .55, -.05, horn, 1.55, .17, .95); palm.rotation.set(0, sd * .15, sd * -.32);  // a broad flat palm
-      for (let k = 0; k < 6; k++) { const u = k / 5, px = sd * (.45 + u * 1.2), py = .62 + Math.sin(u * Math.PI) * .32 + u * .25, pt = P_(cylT(.03, .12, .5, 5), an, px, py + .2, -.38 + u * .75, horn); pt.rotation.z = sd * (-.25 - u * .55); pt.rotation.x = .35 - u * .7; }   // and its rounded points along the rim
+  if (kind === 'moose') {   // a soft toy moose: smooth velvety brown, a big round head with a tan muzzle, chunky cream antlers, sturdy legs with round knees and big split hooves
+    const sph = (r, seg = 20) => sphere(r * 2, seg), cap = (rt, rb, h) => BABYLON.MeshBuilder.CreateCapsule('leg', { radiusTop:rt, radiusBottom:rb, height:h, tessellation:18, subdivisions:2, capSubdivisions:6 }, scene);
+    const coat = rdFur('moose'), tanF = rdFur('mooseTan'), fur = coat.skin, tan = tanF.skin, hoofM = mat('#45362a', { spec:.1, emit:'#0e0a06' }), dk = mat('#22160f', { spec:.35 }), horn = mat('#dcc394', { spec:.04, emit:'#2e261a' }), gloss = mat('#ffffff', { spec:0, emit:'#9a9a9a' });
+    // one smooth body turned on a lathe (no seams between parts), wider at the chest, tilted so the shoulders stand higher than the rump
+    { const prof = [[0, -1.95], [.42, -1.88], [.7, -1.68], [.86, -1.35], [.93, -.9], [.95, -.35], [.98, .2], [1.04, .7], [1.06, 1.05], [1.0, 1.35], [.82, 1.62], [.5, 1.8], [0, 1.86]];
+      const bd = BABYLON.MeshBuilder.CreateLathe('mbody', { shape:prof.map(([r, y]) => new V3(r, y, 0)), tessellation:40, cap:BABYLON.Mesh.NO_CAP }, scene);
+      P_(bd, body, 0, 2.68, -.15, fur, .96, 1, 1); bd.rotation.x = Math.PI / 2 - .13; }
+    P_(sph(1, 20), body, 0, 3.05, .75, fur, .82, .62, .9);              // a soft rise over the shoulders, sunk well into the body
+    { const tl = P_(cylT(.02, .3, .5, 12), body, 0, 2.75, -2.0, fur); tl.rotation.x = -2.2; }   // a little pointed tail
+    // thick legs that read as one smooth piece: the knee ball matches the leg's width where they meet, then a big dark hoof with a split down the front.
+    // hip (animated) > th > knee (bends)
+    [[-.56, 1.0, 0], [.56, 1.0, 0], [-.54, -1.25, 1], [.54, -1.25, 1]].forEach(([x, z, hind]) => {
+      const hip = new BABYLON.TransformNode('hip', scene); hip.parent = body; hip.position.set(x, 2.2, z);
+      const th = new BABYLON.TransformNode('th', scene); th.parent = hip; th.rotation.x = hind ? -.2 : 0;
+      const a = hind ? 1.0 : .95, b = 1.05, kr = .33;
+      P_(cap(hind ? .52 : .47, kr, a + .6), th, 0, -a / 2 + .22, 0, fur);                // upper leg, its top tucked into the body
+      const knee = new BABYLON.TransformNode('knee', scene); knee.parent = th; knee.position.y = -a; knee.base = hind ? .35 : .04; knee.rotation.x = knee.base;
+      P_(sph(kr, 16), knee, 0, 0, 0, fur);                                             // knee, the same width as the leg
+      P_(cap(kr, .29, b + .3), knee, 0, -b / 2 + .1, 0, fur);                          // lower leg
+      const hf = P_(cylT(.62, .7, .3, 20), knee, 0, -b - .02, .03, hoofM); hip.hoof = hf;  // hoof
+      P_(BABYLON.MeshBuilder.CreateBox('split', { width:.045, height:.28, depth:.2 }, scene), knee, 0, -b - .02, .29, dk);   // the split
+      hip.knee = knee; hip.a = a; hip.b = b; hip.th = th.rotation.x; hip.L = a * Math.cos(hip.th) + b * Math.cos(hip.th + knee.base); legs.push(hip);
     });
-    P_(sphere(1, 8), head, 0, -.72, .55, fur, .24, .5, .18); P_(sphere(1, 8), body, 0, 3.3, -1.75, fur, .32, .45, .22);   // the little beard; a stubby tail                                                                     // the little beard
-    eyes(head, .5, .38, .78, .24);
-  } else if (kind === 'reindeer') {   // Santa's reindeer: slim legs, a pale chest and tail, branching antlers (and one has a shiny red nose)
+    { const nk = P_(cap(.55, .62, 1.55), body, 0, 3.35, 1.45, fur); nk.rotation.x = .75; }   // a thick neck, blended into the chest and head
+    head = new BABYLON.TransformNode('ch', scene); head.parent = body; head.position.set(0, 3.95, 2.0);
+    P_(sph(1, 24), head, 0, .12, -.05, fur, .82, .82, .88);                           // round head
+    P_(sph(1, 22), head, 0, .02, .62, fur, .55, .5, .72).rotation.x = .25;             // the long bridge of the nose
+    P_(sph(1, 22), head, 0, -.3, 1.08, tan, .58, .52, .55);                           // big soft drooping nose
+    P_(sph(1, 14), head, 0, -.56, .95, tan, .4, .16, .32);                            // a little upper-lip overhang
+    { const bell = P_(cap(.16, .2, .55), head, 0, -.85, .15, fur); bell.rotation.x = .2; }   // the "bell": a soft flap of fur under the chin
+    [-1, 1].forEach(sd => {
+      P_(sph(1, 12), head, sd * .2, -.22, 1.6, dk, .07, .09, .05);                      // nostrils
+      P_(sph(.15, 14), head, sd * .42, .32, .62, dk); P_(sph(.04, 8), head, sd * .39, .37, .75, gloss);   // big glossy eyes
+      const ear = new BABYLON.TransformNode('ear', scene); ear.parent = head; ear.position.set(sd * .74, .4, -.3); ear.rotation.set(-.2, sd * .5, sd * -.65);
+      P_(sph(1, 14), ear, 0, 0, 0, fur, .38, .2, .13); P_(sph(1, 12), ear, 0, 0, .05, tan, .28, .13, .07);   // cupped ears
+      // a broad flat antler paddle: a short beam out of the head into a wide palm tipped up and out, with three stubby rounded points along its top
+      const an = new BABYLON.TransformNode('ant', scene); an.parent = head; an.position.set(sd * .42, .7, -.42); an.rotation.y = sd * .55;   // rooted at the back of the skull, sweeping out and back
+      const mir = new BABYLON.TransformNode('antM', scene); mir.parent = an; mir.scaling.x = sd;
+      P_(cap(.17, .19, .75), mir, .3, .05, 0, horn).rotation.z = -1.3;
+      { const g = new BABYLON.TransformNode('grip', scene); g.parent = mir; g.position.set(.3, .07, 0); (head.grips = head.grips || []).push(g); }   // where Squatchy holds on                 // the beam
+      const pal = new BABYLON.TransformNode('palm', scene); pal.parent = mir; pal.position.set(1.12, .34, -.05); pal.rotation.set(.32, -.3, .36);   // tipped up into a shallow cup
+      P_(sph(1, 28), pal, 0, 0, 0, horn, 1.0, .56, .14);                                // the broad palm
+      P_(sph(1, 20), pal, -.38, -.12, .03, horn, .56, .34, .15);                       // thicker where it grows out of the beam
+      // six tapered points round the rim, like a real moose's: longest at the outer tip, shorter toward the head
+      [[-.42, .3, .12], [.0, .4, .13], [.42, .42, .13], [.85, .38, .12], [1.28, .32, .11], [1.72, .24, .1]].forEach(([th, len, rr]) => {
+        const ex = Math.cos(th) * .9, ey = Math.sin(th) * .5, pt = P_(cap(rr * .62, rr, len + rr), pal, ex + Math.cos(th) * len * .4, ey + Math.sin(th) * len * .4, 0, horn);
+        pt.rotation.z = th - Math.PI / 2; pt.scaling.z = .75; });
+      { const bt = P_(cap(.07, .11, .42), mir, .32, .2, .14, horn); bt.rotation.set(1.1, 0, -.3); }   // a little brow point, forward off the beam
+    });
+    // short fur all over: shells of hair just outside every brown or tan part, each about .035 deep whatever the part's size (antlers, eyes and hooves stay bare)
+    body.getChildMeshes().filter(m => m.material === fur || m.material === tan).forEach(m => {
+      const F = m.material === fur ? coat : tanF, e = m.getBoundingInfo().boundingBox.extendSize, n = F.shells.length, k = .035 / Math.max(.05, Math.min(e.x, e.y, e.z));
+      F.shells.forEach((sm, i) => { const c = m.clone('fz'); c.parent = m.parent; c.material = sm; const kk = (n - i) * k / n; c.scaling.set(m.scaling.x + kk, m.scaling.y + kk, m.scaling.z + kk); c.isPickable = false; });
+    });
+    } else if (kind === 'reindeer') {   // Santa's reindeer: slim legs, a pale chest and tail, branching antlers (and one has a shiny red nose)
     const coat = rdFur('brown'), cream = rdFur('cream'), fur = coat.skin, pale = cream.skin, dk = mat('#2e2016'), horn = mat('#e2cca4', { spec:.2, emit:'#2c2416' }), noseM = o.red ? mat('#ff2a1a', { spec:.9, emit:'#c01008' }) : mat('#2a1a14', { spec:.9 });
     // shaggy fur like Squatchy's: see-through shells of hair floated just outside each furry part, outermost first
     const fuzz = (m, F, g) => F.shells.forEach((sm, i) => { const c = m.clone('fz'); c.parent = m.parent; c.material = sm; const k = (F.shells.length - i) * g; c.scaling.set(m.scaling.x + k, m.scaling.y + k, m.scaling.z + k); c.isPickable = false; });
@@ -3570,6 +3610,7 @@ function critterRig(kind, s = 1, o = {}) {
     [-1, 1].forEach(sd => { P_(sphere(1, 8), head, sd * .42, .36, .02, fur, .14, .34, .1).rotation.z = sd * -1; P_(sphere(1, 6), head, sd * .41, .34, .05, pale, .07, .2, .05).rotation.z = sd * -1;
       const an = new BABYLON.TransformNode('ant', scene); an.parent = head; an.position.set(sd * .2, .48, .02);
       const pts = [[0, 0, 0], [sd * .3, .45, -.12], [sd * .55, .9, -.15], [sd * .6, 1.3, .05]];
+      { const g = new BABYLON.TransformNode('grip', scene); g.parent = an; g.position.set(sd * .17, .26, -.07); (head.grips = head.grips || []).push(g); }   // where Squatchy holds on
       for (let k = 0; k < 3; k++) { const [x0, y0, z0] = pts[k], [x1, y1, z1] = pts[k + 1], L = Math.hypot(x1 - x0, y1 - y0, z1 - z0), m = P_(cylT(.11 - k * .02, .14 - k * .02, L + .06, 6), an, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, horn); m.rotation.z = -Math.atan2(x1 - x0, y1 - y0); m.rotation.x = Math.atan2(z1 - z0, Math.hypot(x1 - x0, y1 - y0)); }
       [[1, .34, .32], [2, .3, .26]].forEach(([k, len, ang]) => { const [x0, y0, z0] = pts[k], m = P_(cylT(.04, .09, len, 5), an, x0 + sd * .02, y0 + len * .4, z0 + .14, horn); m.rotation.x = ang + .5; });
       P_(sphere(.12, 6), an, pts[3][0], pts[3][1], pts[3][2], horn);
@@ -3583,42 +3624,66 @@ function critterRig(kind, s = 1, o = {}) {
       for (let k = 0; k < 5; k++) { const a = (k - 2) * .45; P_(sphere(.16, 6), head, Math.sin(a) * .42, -.68 + Math.cos(a) * .02, -.12 + Math.cos(a) * .1, gold); }
       [-1, 1].forEach(sd => P_(BABYLON.MeshBuilder.CreateTube('rein', { path:[new V3(sd * .3, .05, .55), new V3(sd * .5, -.4, -.2), new V3(sd * .35, -.55, -1.0)], radius:.03, tessellation:4 }, scene), head, 0, 0, 0, red));
     }
-  } else {   // bears: a round plush bear with shaggy fur, a shoulder hump, and jointed legs on big padded paws
-    const coat = rdFur(kind === 'cub' ? 'cub' : 'bear'), tanF = rdFur('tan'), fur = coat.skin, tan = tanF.skin, nose = mat('#1a1410', { spec:.8 }), padM = mat('#4a3020', { spec:.1 });
+  } else {   // bears: a golden-brown bear with short fine fur, a cream muzzle and tummy, a shoulder hump, and jointed legs on big padded paws
+    const coat = rdFur(kind === 'cub' ? 'cub' : 'bear'), tanF = rdFur('bearTan'), fur = coat.skin, tan = tanF.skin, nose = mat('#3e2418', { spec:.9 }), padM = mat('#5a3a28', { spec:.15 }), inEar = mat('#6e4a30', { spec:.05 });
+    const white = mat('#fbf6ee', { spec:.3, emit:'#3a3632' }), iris = mat('#5a3a20', { spec:.6 }), pupil = mat('#120c08', { spec:.9 });
     const fuzz = (m, F, g) => { F.shells.forEach((sm, i) => { const c = m.clone('fz'); c.parent = m.parent; c.material = sm; const k = (F.shells.length - i) * g; c.scaling.set(m.scaling.x + k, m.scaling.y + k, m.scaling.z + k); c.isPickable = false; }); return m; };
     const sph = (r, seg) => sphere(r * 2, seg); body.scaling.setAll(.82);   // laid out by radius; the whole bear at .82
     const cap = (rt, rb, h) => BABYLON.MeshBuilder.CreateCapsule('leg', { radiusTop:rt, radiusBottom:rb, height:h, tessellation:14, subdivisions:2, capSubdivisions:5 }, scene);
-    fuzz(P_(sph(1, 22), body, 0, 1.9, -.15, fur, 1.45, 1.15, 2.05), coat, .05);             // body
-    fuzz(P_(sph(1, 16), body, 0, 2.25, .8, fur, 1.3, 1.05, 1.1), coat, .05);            // shoulder hump
-    fuzz(P_(sph(1, 14), body, 0, 1.45, .3, tan, .95, .6, 1.35), tanF, .035);              // tan tummy, seen when standing
-    fuzz(P_(sph(.34, 10), body, 0, 2.1, -2.12, fur), coat, .06);                          // stubby tail
+    fuzz(P_(sph(1, 22), body, 0, 1.9, -.15, fur, 1.45, 1.15, 2.05), coat, 0.028);             // body
+    fuzz(P_(sph(1, 16), body, 0, 2.25, .8, fur, 1.3, 1.05, 1.1), coat, 0.028);            // shoulder hump
+    fuzz(P_(sph(1, 16), body, 0, 1.5, .55, tan, 1.05, .72, 1.45), tanF, 0.019);              // tan tummy, seen when standing
+    fuzz(P_(sph(.34, 10), body, 0, 2.1, -2.12, fur), coat, 0.033);                          // stubby tail
     // legs: hip (animated) > th (resting angle) > knee (bends). Thick furry thigh, a shorter forearm, a big round paw with a dark pad
     [[-.68, .95, 0], [.68, .95, 0], [-.7, -1.05, 1], [.7, -1.05, 1]].forEach(([x, z, hind]) => {
       const a = hind ? .62 : .58, b = .5, hip = new BABYLON.TransformNode('hip', scene); hip.parent = body; hip.position.set(x * .95, 1.34, z);
       const th = new BABYLON.TransformNode('th', scene); th.parent = hip; th.rotation.x = hind ? -.22 : .04;
-      fuzz(P_(sph(1, 16), th, 0, -a / 2 + .08, 0, fur, hind ? .52 : .47, a / 2 + .32, hind ? .6 : .5), coat, .045);   // round plush thigh
+      fuzz(P_(sph(1, 16), th, 0, -a / 2 + .08, 0, fur, hind ? .52 : .47, a / 2 + .32, hind ? .6 : .5), coat, 0.025);   // round plush thigh
       const knee = new BABYLON.TransformNode('knee', scene); knee.parent = th; knee.position.y = -a; knee.base = hind ? .3 : -.04; knee.rotation.x = knee.base;
-      fuzz(P_(sph(1, 14), knee, 0, -b / 2 + .02, 0, fur, .34, b / 2 + .2, .36), coat, .04);         // forearm
-      fuzz(P_(sph(.36, 14), knee, 0, -b + .02, .1, fur, 1.05, .62, 1.3), coat, .04);       // paw
-      P_(sph(.3, 10), knee, 0, -b - .13, .14, padM, 1, .16, 1.15);                          // pad underneath
+      fuzz(P_(sph(1, 14), knee, 0, -b / 2 + .02, 0, fur, .34, b / 2 + .2, .36), coat, 0.022);         // forearm
+      fuzz(P_(sph(.36, 14), knee, 0, -b + .02, .1, fur, 1.05, .62, 1.3), coat, 0.022);       // paw
+      P_(sph(.27, 12), knee, 0, -b - .13, .1, padM, 1, .16, 1.0);                           // big pad underneath
+      [-.17, -.06, .06, .17].forEach((tx, ti) => P_(sph(.075, 8), knee, tx, -b - .12, .38 - Math.abs(tx) * .4, padM, 1, .5, 1));   // and four toe beans
       hip.knee = knee; hip.a = a; hip.b = b; hip.th = th.rotation.x; hip.L = a * Math.cos(hip.th) + b * Math.cos(hip.th + knee.base); legs.push(hip);
     });
     head = new BABYLON.TransformNode('ch', scene); head.parent = body; head.position.set(0, 2.55, 2.75);
-    fuzz(P_(sph(1.1, 18), head, 0, 0, 0, fur), coat, .045);
-    fuzz(P_(sph(1, 14), head, 0, -.25, .85, tan, .58, .46, .55), tanF, .02); P_(sph(1, 10), head, 0, -.04, 1.38, nose, .24, .17, .15);   // muzzle and nose
-    [-1, 1].forEach(sd => { fuzz(P_(sph(.4, 12), head, sd * .7, .85, -.05, fur, 1, 1, .6), coat, .04); P_(sph(.25, 10), head, sd * .7, .85, .12, tan, 1, 1, .4); });   // round ears
-    eyes(head, .42, .28, .98, .3);
+    fuzz(P_(sph(1.1, 18), head, 0, 0, 0, fur), coat, 0.025);
+    fuzz(P_(sph(1, 14), head, 0, -.25, .85, tan, .58, .46, .55), tanF, 0.011); P_(sph(1, 10), head, 0, -.04, 1.38, nose, .24, .17, .15);   // muzzle and nose
+    [-1, 1].forEach(sd => { fuzz(P_(sph(.4, 12), head, sd * .7, .85, -.05, fur, 1, 1, .6), coat, 0.022); P_(sph(.25, 10), head, sd * .7, .85, .12, inEar, 1, 1, .4); });   // round ears, darker inside
+    [-1, 1].forEach(sd => {   // eyes with whites, a brown iris and a glint
+      P_(sph(.15, 14), head, sd * .4, .3, 1.0, white, 1, 1, .7); P_(sph(.09, 12), head, sd * .4, .3, 1.09, iris, 1, 1, .6); P_(sph(.05, 8), head, sd * .4, .3, 1.13, pupil);
+      P_(sph(.022, 6), head, sd * .4 + .03, .34, 1.16, shine);
+      P_(sph(1, 8), head, sd * .42, .52, 1.0, fur, .15, .04, .06).rotation.z = sd * .22;   // a soft, friendly brow
+    });
   }
   root.scaling.setAll(s);
   return { root, body, head, legs };
 }
 function wanderer(kind, hx, hz, rad, o = {}) {
   const H = LV.hf, C = critterRig(kind, o.s || 1, o), sp = o.speed || 1.4, hoof = kind === 'moose' || kind === 'reindeer', big = kind === 'moose' ? 1.9 : kind === 'reindeer' ? 1.4 : 1.3 * (o.s || 1);
-  const ok = (x, z) => { const h = H(x, z); return h > LV.waterY + .6 && Math.abs(H(x + 1.5, z) - H(x - 1.5, z)) + Math.abs(H(x, z + 1.5) - H(x, z - 1.5)) < 1.6 && keepClear(x, z, 1); };
-  const W = { x:hx, z:hz, face:Math.random() * 6, tx:hx, tz:hz, wait:rnd(1, 3), ph:0, stand:0, said:false, lead:o.lead, C, kind, ride:o.ride, cool:0 };
+  const deck = (x, z) => { const c = support(x, z, (W ? W.y ?? H(x, z) : H(x, z)) + 1.2); return c && c.type === 'box' && !c.mv ? topAt(c, x, z) : null; };   // a bridge or boardwalk underfoot
+  const gy = (x, z) => { const d = deck(x, z), h = H(x, z); return d != null && d > h ? d : h; };
+  const ok = (x, z) => { const d = deck(x, z); if (d != null && d > H(x, z) + .3 && d > LV.waterY + .6) return true;   // bridges are fine to walk on
+    const h = H(x, z); return h > LV.waterY + .6 && Math.abs(H(x + 1.5, z) - H(x - 1.5, z)) + Math.abs(H(x, z + 1.5) - H(x, z - 1.5)) < 1.6 && keepClear(x, z, 1); };
+  let W = null;
+  W = { x:hx, z:hz, face:Math.random() * 6, tx:hx, tz:hz, wait:rnd(1, 3), ph:0, stand:0, said:false, lead:o.lead, C, kind, ride:o.ride, cool:0 };
   if (!ok(hx, hz)) { for (let i = 0; i < 40; i++) { const x = hx + rnd(-rad, rad), z = hz + rnd(-rad, rad); if (ok(x, z)) { W.x = W.tx = x; W.z = W.tz = z; break; } } }
   function rnd(a, b) { return a + Math.random() * (b - a); }
+  let tag = null;
+  // far from home and boxed in (left on a bridge or a steep bank) while you're well away: it quietly heads back to its own meadow
+  const homeAgain = () => { for (let i = 0; i < 30; i++) { const a = rnd(0, 6.283), r = rnd(0, rad * .7), x = hx + Math.cos(a) * r, z = hz + Math.sin(a) * r; if (ok(x, z)) { W.x = W.tx = x; W.z = W.tz = z; W.lost = false; W.wait = rnd(1, 3); return; } } W.x = W.tx = hx; W.z = W.tz = hz; W.lost = false; };
+  if (o.ride) {   // a little bubble with the animal's emoji floats over it, so you can spot it from far away; it fades as you come close
+    const tex = new BABYLON.DynamicTexture('rideTag', { width:256, height:128 }, scene, true), g = tex.getContext(), name = kind === 'moose' ? 'Moose' : kind === 'bear' ? 'Bear' : 'Reindeer';
+    g.clearRect(0, 0, 256, 128); g.fillStyle = 'rgba(255,250,240,.96)'; g.strokeStyle = '#7a4a28'; g.lineWidth = 6;
+    g.beginPath(); g.roundRect(8, 8, 240, 84, 40); g.fill(); g.stroke(); g.beginPath(); g.moveTo(112, 90); g.lineTo(144, 90); g.lineTo(128, 120); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = '#4a2e18'; g.font = '700 44px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🐾 ' + name, 128, 52); tex.hasAlpha = true; tex.update();
+    const tm = new BABYLON.StandardMaterial('rideTagM', scene); tm.diffuseTexture = tex; tm.opacityTexture = tex; tm.emissiveColor = new C3(.85, .85, .85); tm.disableLighting = true; tm.backFaceCulling = false;
+    tag = BABYLON.MeshBuilder.CreatePlane('rideTag', { width:2, height:1 }, scene); tag.material = tm; tag.billboardMode = BABYLON.Mesh.BILLBOARDMODE_ALL; tag.isPickable = false; tag.parent = LV.root; markDyn(tag);
+    tag.renderingGroupId = 1; if (typeof glow !== 'undefined' && glow) glow.addExcludedMesh(tag);   // drawn over the trees, so it shows through the forest
+    tag.top = kind === 'moose' ? 6.8 : kind === 'bear' ? 4.4 : 4.2;
+  }
   LV.anims.push(dt => {
+    if (tag) { const dd = Math.hypot(P.x - W.x, P.z - W.z), vis = W.ridden ? 0 : clamp((dd - 9) / 8, 0, 1); tag.isVisible = vis > .01; if (tag.isVisible) { tag.visibility = vis; tag.scaling.setAll(1.2 + dd * .03); tag.position.set(W.x, (W.y ?? H(W.x, W.z)) + tag.top + Math.sin(LV.t * 2.5) * .25 + dd * .02, W.z); } }
     if (W.ridden) { W.x = P.x; W.z = P.z; W.face = P.head; return; }   // Squatchy's riding: the render puts the rig under him
     const dP = Math.hypot(P.x - W.x, P.z - W.z), near = dP < (hoof ? 9 : 7) && state === 'play';
     W.cool = Math.max(0, W.cool - dt);
@@ -3632,13 +3697,14 @@ function wanderer(kind, hx, hz, rad, o = {}) {
     else if (W.wait > 0) W.wait -= dt;
     else { const dx = W.tx - W.x, dz = W.tz - W.z, d = Math.hypot(dx, dz);
       if (d < .5) { if (!W.lead) { W.wait = rnd(2.5, 7); for (let i = 0; i < 12; i++) { const a = rnd(0, 6.283), r = rnd(3, rad), x = hx + Math.cos(a) * r, z = hz + Math.sin(a) * r; if (ok(x, z)) { W.tx = x; W.tz = z; break; } } } }
-      else { const step = Math.min(d, sp * dt), nx = W.x + dx / d * step, nz = W.z + dz / d * step; if (ok(nx, nz)) { W.x = nx; W.z = nz; moving = true; } else W.wait = 1, W.tx = W.x, W.tz = W.z; W.face = lerpAng(W.face, Math.atan2(dx, dz), dt * 4); } }
+      else { const step = Math.min(d, sp * dt), nx = W.x + dx / d * step, nz = W.z + dz / d * step; if (ok(nx, nz) || (W.lost && gy(nx, nz) > LV.waterY + .6)) { W.x = nx; W.z = nz; moving = true; } else if (W.lost) { W.wait = .8; if (dP > 24) homeAgain(); } else if (!W.lead && Math.hypot(W.x - hx, W.z - hz) > rad + 4) { if (dP > 24) homeAgain(); else { W.lost = true; W.tx = hx; W.tz = hz; } } else W.wait = 1, W.tx = W.x, W.tz = W.z; W.face = lerpAng(W.face, Math.atan2(dx, dz), dt * 4); } }
+    if (!W.ridden && !W.lead && !ok(W.x, W.z)) { if (dP > 24) homeAgain(); else if (!W.lost) { W.lost = true; W.tx = hx; W.tz = hz; W.wait = 0; } } else if (W.lost && Math.hypot(W.x - hx, W.z - hz) < rad) W.lost = false;   // stranded: head straight home
     W.ph += dt * (moving ? sp * 3.2 / (o.s || 1) : 0);
     const sitWant = !hoof && !near && !moving && (W.lead ? W.lead.sitting : W.wait > 1.2) ? 1 : 0; W.sit = (W.sit || 0) + (sitWant - (W.sit || 0)) * Math.min(1, dt * 2.5); W.sitting = W.sit > .5;   // bears flop down on their bottoms for a rest
     const up = !hoof ? W.stand * 1.15 : 0; W.swing = moving ? 1 : (W.swing || 0) * .9;
     C.legs.forEach((l, i) => { const ph = W.ph + (i === 0 || i === 3 ? 0 : Math.PI); l.rotation.x = up + W.sit * (i < 2 ? .55 : -.9) + Math.sin(ph) * (l.knee ? .4 : .5) * W.swing; if (l.knee && !hoof) l.knee.rotation.x = l.knee.base + Math.max(0, Math.cos(ph)) * (i < 2 ? .7 : .45) * W.swing + W.sit * (i < 2 ? 0 : 1.2); });   // standing up, the legs swing round to point at the ground
     const want = near && !hoof ? 1 : 0; W.stand += (want - W.stand) * Math.min(1, dt * 3);
-    C.root.position.set(W.x, H(W.x, W.z) - .05, W.z); C.root.rotation.y = W.face;
+    W.y = gy(W.x, W.z); C.root.position.set(W.x, W.y - .05, W.z); C.root.rotation.y = W.face;
     C.body.rotation.x = -W.stand * 1.15 - (W.sit || 0) * .55; C.body.position.set(0, W.stand * 1.1 - (W.sit || 0) * .05, W.stand * 1.15 + (W.sit || 0) * .35); C.body.position.y += moving ? Math.abs(Math.sin(W.ph)) * (kind === 'cub' ? .2 : .08) : 0;   // the cub bounces as it trots
     if (hoof) C.head.rotation.x = near ? -.25 : !moving && W.wait > 0 ? .9 + Math.sin(LV.t * 2) * .05 : 0;   // grazing, head down; looks up when you come by
     else { C.head.rotation.x = W.stand * 1.05 + (W.sit || 0) * .45; C.head.rotation.z = W.stand > .5 ? Math.sin(LV.t * 5) * .15 : (W.sit || 0) * Math.sin(LV.t * .8 + hx) * .18; }
@@ -3654,7 +3720,7 @@ function rideGround(x, z, y = P.y) { const g = LV.hf(x, z), c = support(x, z, y 
 function mountRide(W, rd) {
   const C = W.C; W.ridden = true; W.stand = 0; W.sit = 0;
   C.body.rotation.set(0, 0, 0); C.body.position.set(0, 0, 0); C.head.rotation.set(0, 0, 0); C.legs.forEach(l => l.rotation.set(0, 0, 0));
-  LV.mount = { rig:C, kind:W.kind, seat:rd.seat, hip:rd.hip || .83, back:rd.back || .1, ph:0, top:rd.top, trot:0, wander:W, dry:{ x:W.x, z:W.z } };
+  LV.mount = { rig:C, kind:W.kind, seat:rd.seat, hip:rd.hip || .83, back:rd.back ?? .1, ph:0, top:rd.top, trot:0, wander:W, dry:{ x:W.x, z:W.z } };
   P.mode = 'deer'; P.x = W.x; P.z = W.z; P.head = P.face = W.face; P.spd = 0; P.vx = P.vz = 0; P.vy = 0; P.grounded = true; P.y = LV.hf(W.x, W.z);
   sfx.jump && sfx.jump(); squatchy.cheer = .5;
   toast(isTouch ? `Riding the ${W.kind}! Push to go, Jump to leap, pull back when stopped to hop off.` : `Riding the ${W.kind}! ↑ to go, Space to leap, Shift to hop off.`, 3.2);
@@ -3669,9 +3735,16 @@ function dismountRide() {
   LV.mount = null; P.mode = 'walk'; P.spd = 0; P.vx = sx * 4; P.vz = sz * 4; P.vy = 7; P.grounded = false; P.x += sx * 1.2; P.z += sz * 1.2;
   squatchy.model.rotation.set(0, 0, 0); squatchy.model.position.y = 0;
 }
+// where Squatchy sits on each animal he can ride, and how he holds on (grip: his hands reach for the grip spots on its antlers, like handlebars). seat is the height of his hips: his bottom is .46 below them, so seat = the top of
+// the animal's back there + about .4. back moves him toward the tail. pose: lean forward; thighs forward (legX) and out (legZ); knee bend forward (knee) and
+// back in (kneeZ) so his shins hang down its sides; arms forward (armX) and apart (armZ), elbow bend. Tune these in the animal viewer (index.html?zoo).
+const RIDES = {
+  moose:{ seat:4.2, hip:.83, back:-.5, top:15, pose:{ lean:.2, legX:-.4, legZ:1.0, knee:.35, kneeZ:.95, armX:-.9, armZ:.12, elbow:-.6, grip:true } },
+  bear:{ seat:2.89, hip:.83, back:0, top:13, pose:{ lean:.1, legX:-.45, legZ:1.05, knee:.35, kneeZ:1.05, armX:-.2, armZ:-.3, elbow:-.6 } },   // no antlers: he sits up and grips the fur on its hump
+  reindeer:{ seat:2.8, hip:.83, back:-.6, top:18, pose:{ lean:.2, legX:-.25, legZ:.75, knee:.25, kneeZ:.7, armX:-.6, armZ:-.35, elbow:-.6, grip:true } } };
 function valleyWildlife() {
-  const moose = wanderer('moose', -42, -38, 13, { speed:1.2, hello:'A moose! Hello, big fella. Mind the antlers.', ride:{ seat:4.3, hip:.83, back:.05, top:15 } });
-  const mama = wanderer('bear', 56, -28, 12, { speed:1.5, hello:'A mama bear and her cub! They\'re just here for the berries.', ride:{ seat:2.55, hip:.83, back:.2, top:13 } });
+  const moose = wanderer('moose', 4, 38, 9, { speed:1.2, hello:'A moose! Hello, big fella. Jump beside him to climb on!', ride:RIDES.moose });
+  const mama = wanderer('bear', 56, -28, 12, { speed:1.5, hello:'A mama bear and her cub! They\'re just here for the berries.', ride:RIDES.bear });
   wanderer('cub', 58, -26, 3, { s:.55, speed:2.2, lead:mama });
   LV.wild = [moose, mama];
 }
@@ -4336,6 +4409,76 @@ const PLACES = [
 ];
 const VALLEY = { id:'valley', name:'Squatch Valley', where:'Home', theme:'day', node:[130, 615], blurb:'Home: Mama\'s den, your friends, Penny\'s camp, and trails to everywhere.', build:buildValley };
 const HOME = VALLEY;
+
+/* ---------- Animal viewer (?zoo): the big animals side by side on a plain floor, for quick design passes ---------- */
+const ZOO = { id:'zoo', name:'Animal Viewer', where:'Design', theme:'day', node:[0, 0], build:buildZoo };
+function buildZoo() {
+  LV.hf = () => 0; LV.waterY = -20; LV.killY = -40; LV.floor = -2;
+  mesa(0, 0, 46, 0, { bottom:-2 });
+  const cast = [['moose', -9, 1], ['bear', -1.5, 1], ['cub', 4, .55], ['reindeer', 9, 1]];
+  const Z = LV.zooState = { pose:'stand', focus:-1, spin:true, yaw:.5, pitch:.18, dist:24, ph:0, riding:null,
+    rigs:cast.map(([kind, x, sc]) => { const r = critterRig(kind, sc, {}); r.root.position.set(x, 0, 0); r.root.rotation.y = .35; r.kind = kind; r.x = x; return r; }) };
+  placeAt({ x:0, y:0, z:-5.5, face:.35 });   // Squatchy stands in front, for scale
+  const rest = r => { r.body.rotation.set(0, 0, 0); r.body.position.set(0, 0, 0); r.head.rotation.set(0, 0, 0); r.legs.forEach(l => { l.rotation.set(0, 0, 0); if (l.knee) l.knee.rotation.x = l.knee.base; }); };
+  LV.anims.push(dt => {
+    Z.ph += dt * (Z.pose === 'gallop' ? 9 : Z.pose === 'walk' ? 4.5 : 1);
+    Z.rigs.forEach(r => {
+      if (Z.riding === r) return;   // the ride pose comes from the game's own riding code
+      rest(r); const ph = Z.ph, hoof = r.kind === 'moose' || r.kind === 'reindeer', bear = !hoof;
+      if (Z.pose === 'walk') r.legs.forEach((l, i) => { const p = ph + (i === 0 || i === 3 ? 0 : Math.PI); l.rotation.x = Math.sin(p) * .4; if (l.knee) l.knee.rotation.x = l.knee.base + Math.max(0, Math.cos(p)) * (i < 2 ? .7 : .45); r.body.position.y = Math.abs(Math.sin(ph)) * .05; });
+      else if (Z.pose === 'gallop') gallopPose(r, ph, 12, 0, r.kind === 'cub' ? 'bear' : r.kind);
+      else if (Z.pose === 'sit') {
+        if (bear) { r.legs.forEach((l, i) => { l.rotation.x = i < 2 ? .55 : -.9; if (l.knee && i >= 2) l.knee.rotation.x = l.knee.base + 1.2; }); r.body.rotation.x = -.55; r.body.position.set(0, -.05, .35); r.head.rotation.x = .45; }
+        else r.head.rotation.x = .9 + Math.sin(ph * 2) * .05;   // hoofed animals graze instead
+      } else r.head.rotation.x = Math.sin(ph * .8) * .04;
+    });
+  });
+  LV.zooCam = dt => {
+    if (input.camDX || input.camDY) { Z.yaw += input.camDX * .006; Z.pitch = clamp(Z.pitch + input.camDY * .004, -.1, 1.2); input.camDX = input.camDY = 0; Z.spin = false; zooUI(); }
+    if (Z.spin) Z.yaw += dt * .25;
+    const r = Z.focus >= 0 ? Z.rigs[Z.focus] : null, tx = r ? r.x : 0, ty = r ? (r.kind === 'moose' ? 2.8 : r.kind === 'cub' ? .9 : 1.7) : 2.2;
+    const want = r ? (r.kind === 'moose' ? 11 : r.kind === 'cub' ? 5 : 8) * Z.zoom : Z.dist * Z.zoom; Z.d = lerp(Z.d || want, want, Math.min(1, dt * 4));
+    Z.tx = lerp(Z.tx ?? tx, tx, Math.min(1, dt * 4));
+    const dir = new V3(Math.sin(Z.yaw) * Math.cos(Z.pitch), Math.sin(Z.pitch), Math.cos(Z.yaw) * Math.cos(Z.pitch)), tgt = new V3(Z.tx, ty, 0);
+    camera.position.copyFrom(tgt.add(dir.scale(Z.d))); camera.setTarget(tgt);
+  };
+  Z.zoom = 1;
+}
+function zooRide(i) {
+  const Z = LV.zooState; if (Z.riding) { P.mode = 'walk'; LV.mount = null; Z.riding = null; squatchy.model.rotation.set(0, 0, 0); placeAt({ x:0, y:0, z:-5.5, face:.35 }); }
+  if (i == null) return;
+  const r = Z.rigs[i], kind = r.kind === 'cub' ? null : r.kind; if (!kind) return;
+  Z.riding = r; LV.mount = { rig:r, kind, ...RIDES[kind], ph:0, trot:0, wander:{ kind } };
+  P.mode = 'deer'; P.x = r.x; P.z = 0; P.y = 0; P.head = P.face = .35; P.grounded = true; P.vx = P.vz = P.vy = 0;
+}
+function zooUI() {
+  let ui = $('zooUI');
+  if (!ui) {
+    ui = document.createElement('div'); ui.id = 'zooUI'; document.body.appendChild(ui);
+    ui.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;align-items:center;z-index:50;font:600 14px Fredoka,sans-serif';
+    ui.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const Z = LV.zooState, [k, v] = b.dataset.a.split(':');
+      if (k === 'focus') { Z.focus = +v; if (Z.riding && +v !== Z.rigs.indexOf(Z.riding)) zooRide(null); }
+      if (k === 'pose') { if (v === 'ride') zooRide(Z.focus >= 0 && Z.rigs[Z.focus].kind !== 'cub' ? Z.focus : 1); else Z.pose = v; }
+      P.spd = Z.riding ? (Z.pose === 'gallop' ? 12 : Z.pose === 'walk' ? 4 : 0) : 0;   // the riding pose gallops by speed
+      if (k === 'off') zooRide(null);
+      if (k === 'spin') Z.spin = !Z.spin;
+      if (k === 'zoom') Z.zoom = clamp(Z.zoom * (+v), .4, 2.5);
+      if (k === 'reload') location.reload();
+      zooUI(); });
+  }
+  const Z = LV.zooState, btn = (a, label, on) => `<button data-a="${a}" style="border:0;border-radius:20px;padding:8px 14px;cursor:pointer;font:inherit;background:${on ? '#5a3a20' : '#fffaf0'};color:${on ? '#fffaf0' : '#3b2a1e'};box-shadow:0 2px 6px rgba(0,0,0,.2)">${label}</button>`;
+  const row = h => `<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center">${h}</div>`;
+  ui.innerHTML = row(btn('focus:-1', 'All', Z.focus < 0) + Z.rigs.map((r, i) => btn('focus:' + i, r.kind[0].toUpperCase() + r.kind.slice(1), Z.focus === i)).join(''))
+    + row(['stand', 'walk', 'gallop', 'sit'].map(p => btn('pose:' + p, p === 'sit' ? 'Sit / graze' : p[0].toUpperCase() + p.slice(1), Z.pose === p)).join('') + btn(Z.riding ? 'off:1' : 'pose:ride', Z.riding ? 'Hop off' : 'Squatchy rides', !!Z.riding))
+    + row(btn('spin:1', Z.spin ? 'Stop spin' : 'Spin', Z.spin) + btn('zoom:0.8', 'Zoom in') + btn('zoom:1.25', 'Zoom out') + btn('reload:1', 'Reload'));
+}
+function startZoo() {
+  $('loading').style.display = 'none'; ['win', 'pause', 'title'].forEach(id => $(id).classList.remove('on'));
+  loadPlace(ZOO); state = 'paused'; document.body.classList.add('playing');
+  [...document.body.children].forEach(e => { if (e.id !== 'zooUI' && e.tagName !== 'SCRIPT' && !e.querySelector('#c') && e.id !== 'c') e.style.display = 'none'; });
+  zooUI();
+  canvas.addEventListener('wheel', e => { if (LV && LV.zooState) LV.zooState.zoom = clamp(LV.zooState.zoom * (e.deltaY > 0 ? 1.08 : .93), .4, 2.5); }, { passive:true });
+}
 
 /* ---------- 1. Wildflower Meadow: learn to jump, bounce and ride ---------- */
 function buildMeadow() {
@@ -5531,6 +5674,22 @@ function santaSleigh(x, z, top, rot, o = {}) {
   return { n, deer };
 }
 // Squatchy (or a friend) sitting astride a reindeer, bear or moose: thighs forward and apart, knees bent, hands on the reins
+// aim each of Squatchy's arms at a grip spot (two-bone reach: the upper arm points past the target and the elbow bends to land the hand on it)
+function gripReach(S, grips) {
+  const chain = n => { const up = []; for (let q = n; q; q = q.parent) up.unshift(q); up.forEach(q => q.computeWorldMatrix(true)); };
+  chain(S.model); const inv = S.model.getWorldMatrix().clone().invert();
+  const tg = grips.map(g => { chain(g); return BABYLON.Vector3.TransformCoordinates(g.getAbsolutePosition(), inv); });
+  let worst = -1;
+  S.arms.forEach(a => {
+    const t = tg.reduce((b, v) => Math.abs(v.x - a.position.x) < Math.abs(b.x - a.position.x) ? v : b), d = t.subtract(a.position), L = d.length();
+    const u = a.elbow ? Math.abs(a.elbow.position.y) : .32, f = .52, Lc = Math.min(L, u + f - .01);
+    const bend = Math.PI - Math.acos(clamp((u * u + f * f - Lc * Lc) / (2 * u * f), -1, 1)), off = Math.acos(clamp((u * u + Lc * Lc - f * f) / (2 * u * Lc), -1, 1));
+    const n = d.scale(1 / L), rz = Math.asin(clamp(n.x, -1, 1)), rx = Math.atan2(-n.z, -n.y);
+    a.rotation.set(rx + off, 0, rz); if (a.elbow) a.elbow.rotation.set(-bend, 0, 0);   // elbows down, forearms up to the grip
+    worst = Math.max(worst, L - (u + f - .06));
+  });
+  return worst;   // how far the grips are beyond his reach (negative: comfortably in reach)
+}
 function riderPose(S, t, gal = 0, o = {}) {
   S.legs.forEach((l, i) => { l.rotation.x = -1.3; l.rotation.z = (i ? 1 : -1) * (o.spread ?? .62); if (l.knee) l.knee.rotation.x = 1.25; });
   if (S.arms) S.arms.forEach((a, i) => { a.rotation.x = -.95 + Math.sin(t * 9) * .06 * gal; a.rotation.z = (i ? 1 : -1) * .15; if (a.elbow) a.elbow.rotation.x = -.75; });
@@ -5582,6 +5741,16 @@ function hoofSteps(r, grounded, spd, face, groundY, kind = 'reindeer') {
   });
 }
 function gallopPose(r, ph, sp, air, kind = 'reindeer') {
+  if (kind === 'bear') {   // a bear lopes: front paws then back paws, nearly in pairs; the body rocks like a rocking horse and the head bobs the other way
+    const amp = clamp(sp / 10, 0, 1);
+    r.legs.forEach((l, k) => { const front = k < 2, off = (front ? 0 : Math.PI) + (k % 2) * .3, sw = Math.sin(ph + off), lift = Math.max(0, Math.cos(ph + off));
+      l.rotation.x = air ? lerp(sw * .4 * amp, front ? -.7 : .6, air) : sw * .42 * amp;
+      l.knee.rotation.x = l.knee.base + (air ? (front ? .9 : .2) * air : lift * (front ? .95 : .55) * amp); });
+    r.body.rotation.x = air ? -air * .1 : -Math.cos(ph) * .07 * amp;
+    r.body.position.y = air ? 0 : (Math.abs(Math.sin(ph)) * .1 - .05) * amp;
+    if (r.head) r.head.rotation.x = air ? -.2 * air : Math.cos(ph) * .1 * amp;
+    return;
+  }
   const amp = clamp(sp / 12, 0, 1), big = kind === 'moose' ? .8 : kind === 'bear' ? .72 : 1;
   r.legs.forEach((l, k) => { const front = k < 2, off = (front ? 0 : Math.PI * .9) + (k % 2) * .45, sw = Math.sin(ph + off), lift = Math.max(0, Math.cos(ph + off));
     l.rotation.x = air ? lerp(sw * .62 * amp * big, front ? -.95 : .85, air) : sw * .62 * amp * big;
@@ -6058,7 +6227,7 @@ function buildXmas() {
     const m = new BABYLON.StandardMaterial('rrM', scene); m.diffuseTexture = t; m.emissiveColor = hex('#777777'); LV.disposables.push(m, t); const b = BABYLON.MeshBuilder.CreatePlane('rr', { width:6, height:1.15 }, scene); at(b, -31.2, H(-31, 30) + 5.9, 30); b.rotation.y = -Math.PI / 2; b.material = m; finish(b, { cast:false }); }
   [-1, 1].forEach(s => candyCane(-30, 30 + s * 2.2, H(-30, 30), 3, s > 0 ? Math.PI : 0, { r:.2, lamp:true }));
   for (let i = 0; i <= 16; i++) { const a = i / 16 * Math.PI * 1.25 + Math.PI * .4, x = -46 + Math.sin(a) * 13, z = 30 + Math.cos(a) * 15; const top = H(x, z); finish(at(cylT(.25, .25, 1.6, 6, X.wood), x, top + .7, z)); if (i < 16) { const a2 = (i + 1) / 16 * Math.PI * 1.25 + Math.PI * .4, x2 = -46 + Math.sin(a2) * 13, z2 = 30 + Math.cos(a2) * 15, L = Math.hypot(x2 - x, z2 - z), rail = finish(at(box(.14, .14, L, X.wood), (x + x2) / 2, top + 1.2, (z + z2) / 2)); rail.rotation.y = Math.atan2(x2 - x, z2 - z); } }
-  const rdRide = { seat:2.42, hip:.83, back:.1, top:18 };   // hop on and gallop round the village
+  const rdRide = RIDES.reindeer;   // hop on and gallop round the village
   LV.wild = [wanderer('reindeer', -48, 24, 7, { speed:1.1, hello:'Santa\'s reindeer! This one has a VERY shiny nose. Jump beside it to hop on!', red:true, ride:rdRide }),
     wanderer('reindeer', -50, 38, 7, { speed:1.2, ride:rdRide })];
   { let y = H(-42, 44); [[0, 0], [1.3, 0], [.65, 1.0]].forEach(([dx, dy], i) => { finish(at(box(1.2, 1, 1.9, X.hay), -42 + dx, y + .5 + dy, 44)); addBox(-42 + dx, 44, .6, .95, y + 1 + dy, y - 1); }); pickup('present', -41.35, y + 2, 44); }
@@ -7302,6 +7471,7 @@ function underwaterLook() {
   if (LV && LV.underSet) LV.underSet(under);
 }
 function updateCamera(dt, gp) {
+  if (LV && LV.zooCam) { LV.zooCam(dt); return; }
   let manual = false;
   if (input.camDX || input.camDY) { yaw += input.camDX * .006; pitch += input.camDY * .004; input.camDX = input.camDY = 0; manual = true; }
   const kr = (keys.cr ? 1 : 0) - (keys.cl ? 1 : 0); if (kr) { yaw += kr * 2.2 * dt; manual = true; }
@@ -7688,13 +7858,37 @@ function render(dt) {
   if (isTouch) { const wet = P.swimming || (LV.swim && P.y < LV.waterY + .4), lab = wet ? 'Dive' : 'Slide', vis = wet || slideOK() ? '' : 'hidden'; if (db.textContent !== lab) db.textContent = lab; if (db.style.visibility !== vis) db.style.visibility = vis; }
   if (P.mode === 'deer' && LV.mount) {   // riding: the animal under him gallops, and he sits astride with the reins
     const mt = LV.mount, r = mt.rig, air = !P.grounded ? 1 : 0, yw = squatchy.root.rotation.y;
-    mt.air = lerp(mt.air || 0, air, Math.min(1, dt * 10)); mt.ph += dt * (P.spd * (mt.kind === 'bear' ? .7 : .52) + (P.spd > .3 ? 1.5 : 0));
+    const turn = mt.lastYaw == null ? 0 : angDiff(mt.lastYaw, yw) / Math.max(dt, 1e-3); mt.lastYaw = yw; mt.turn = lerp(mt.turn || 0, turn, Math.min(1, dt * 8));
+    const stepSp = Math.max(P.spd, Math.abs(mt.turn) * 3.5);   // turning on the spot still walks the paws round
+    mt.air = lerp(mt.air || 0, air, Math.min(1, dt * 10)); mt.ph += dt * (stepSp * (mt.kind === 'bear' ? .62 : .52) + (stepSp > .3 ? 1.5 : 0));
     if (P.grounded && P.spd > 2 && Math.floor(mt.ph / Math.PI) !== mt.lastStep) { mt.lastStep = Math.floor(mt.ph / Math.PI); tone(mt.kind === 'reindeer' ? 120 : 80, .05, 'sine', .05); }
-    r.root.position.set(P.x, P.y, P.z); r.root.rotation.y = yw; gallopPose(r, mt.ph, P.spd, mt.air, mt.kind); hoofSteps(r, P.grounded, P.spd, yw, P.y, mt.kind);
+    r.root.position.set(P.x, P.y, P.z); r.root.rotation.y = yw; gallopPose(r, mt.ph, stepSp, mt.air, mt.kind); hoofSteps(r, P.grounded, P.spd, yw, P.y, mt.kind);
     if (r.head) r.head.rotation.y = clamp(-angDiff(P.face, yw) * 2, -.4, .4);
-    if (mt.kind === 'bear') { r.body.rotation.x = Math.sin(mt.ph * 2) * .04 * clamp(P.spd / 10, 0, 1); r.body.rotation.z = Math.sin(mt.ph) * .05 * clamp(P.spd / 10, 0, 1); }
-    const back = mt.back || .1; squatchy.root.position.set(P.x - Math.sin(yw) * back, P.y + mt.seat - (mt.hip || .95) + r.body.position.y * 1.2, P.z - Math.cos(yw) * back);
-    riderPose(squatchy, t, clamp(P.spd / 14, 0, 1)); squatchy.model.position.y = 0; squatchy.model.rotation.x = .05 - mt.air * .15;
+    if (mt.wander) r.body.rotation.z = clamp(-mt.turn * clamp(P.spd / 8, .15, 1) * .1, -.18, .18);   // lean into the turn
+    const back = mt.back ?? .1; squatchy.root.position.set(P.x - Math.sin(yw) * back, P.y + mt.seat - (mt.hip || .95) + r.body.position.y * 1.2, P.z - Math.cos(yw) * back);
+    const rp = mt.wander && RIDES[mt.kind] && RIDES[mt.kind].pose, gal = clamp(P.spd / 14, 0, 1);
+    riderPose(squatchy, t, gal, rp ? { spread:rp.legZ } : {}); squatchy.model.position.y = 0; squatchy.model.rotation.x = .05 - mt.air * .15;
+    if (rp) {   // no reins out here: astride its back, legs down its sides, hands on its antlers or fur (each animal has its own pose in RIDES)
+      // he rides a saddle point on the animal's back, so he rises, falls and rocks with its real gait; a soft spring lets his body lag the bounce a little
+      const S = squatchy, sc = (r.root.scaling.x || 1) * (r.body.scaling.y || 1), k = Math.min(1, dt * 14);   // the saddle sits inside the body's own scaling (the bear's is .82)
+      let sd = r.body.saddle; if (!sd) { sd = r.body.saddle = new BABYLON.TransformNode('saddle', scene); sd.parent = r.body; }
+      sd.position.set(0, mt.seat / sc, -back / sc); for (const q of [r.root, r.body, sd]) q.computeWorldMatrix(true);
+      const sp0 = sd.getAbsolutePosition(); mt.sy = mt.sy == null ? sp0.y : lerp(mt.sy, sp0.y, k);
+      S.root.position.set(sp0.x, sp0.y - (mt.hip || .83) + clamp(mt.sy - sp0.y, -.06, .06) * .7 + mt.air * .1, sp0.z);
+      // lean: his pose, plus the animal's rocking, forward as it speeds up and back as it brakes, and back a touch in the air
+      const acc = mt.lastSpd == null ? 0 : (P.spd - mt.lastSpd) / Math.max(dt, 1e-3); mt.lastSpd = P.spd; mt.acc = lerp(mt.acc || 0, acc, Math.min(1, dt * 4));
+      const breathe = Math.sin(t * 2.2) * .015 * (1 - gal);
+      S.model.rotation.x = rp.lean + (mt.reach || 0) + r.body.rotation.x * .7 + clamp(mt.acc * .02, -.18, .14) + gal * .05 - mt.air * .12 + breathe;
+      S.model.rotation.z = r.body.rotation.z * .8 + clamp(-mt.turn * .05, -.1, .1); S.model.position.y = 0;
+      // keep his head level and looking where they're going; standing still, he looks around now and then
+      const idle = clamp(1 - P.spd / 1.5, 0, 1), look = idle * Math.sin(t * .45) * Math.max(0, Math.sin(t * .23)) * .7;
+      if (S.head) { S.head.rotation.x = -(S.model.rotation.x - rp.lean) * .6 - rp.lean * .5; S.head.rotation.y = clamp(-mt.turn * .12, -.35, .35) + look; }
+      // legs hug its sides, squeezing in at speed, the shins swinging a little with each stride
+      squatchy.legs.forEach((l, i) => { const sw = Math.sin(mt.ph * 2 + i * .8) * .1 * gal; l.rotation.x = rp.legX + sw * .5; l.rotation.z = (i ? 1 : -1) * (rp.legZ - .06 * gal - mt.air * .08);
+        if (l.knee) { l.knee.rotation.x = rp.knee + sw; l.knee.rotation.z = -(i ? 1 : -1) * ((rp.kneeZ || 0) + .05 * gal); } });
+      squatchy.arms.forEach((a, i) => { a.rotation.x = rp.armX + Math.sin(mt.ph * 2) * .04 * gal; a.rotation.z = (i ? 1 : -1) * rp.armZ; if (a.elbow) a.elbow.rotation.x = rp.elbow; });
+      if (rp.grip && r.head.grips) { const ex = gripReach(squatchy, r.head.grips); mt.reach = clamp((mt.reach || 0) + ex * dt * 6 - dt * .25, 0, .5); }   // hands on the antlers, like handlebars; when the head bobs away he leans after it
+    }
     if (state === 'win') squatchy.arms.forEach((a, i) => { a.rotation.x = -2.6; a.rotation.z = (i ? 1 : -1) * .5; });
   }
   GEAR.flame.scaling.setAll(P.boostT > 0 ? 1.4 + Math.sin(t * 40) * .3 : .45 + Math.sin(t * 30) * .1);
@@ -8279,6 +8473,7 @@ paintMapBg();
 scene.executeWhenReady(() => {
   // the new sculpted look is the game now; ?classic keeps the old one, and it is also the fallback if the new art cannot be fetched
   const q = new URLSearchParams(location.search), title = () => { $('loading').style.display = 'none'; state = 'title'; $('title').classList.add('on'); refreshTitle(); };
+  if (q.has('zoo')) { startZoo(); return; }
   if (q.has('classic')) title(); else lookStart(q.has('look')).catch(e => { console.error('new look failed to load, playing the classic game', e); title(); });
 });
 loadClubhouse();
