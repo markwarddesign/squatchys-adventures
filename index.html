@@ -117,11 +117,14 @@
   #wayPt { position:fixed; left:0; top:0; z-index:3; pointer-events:none; display:none; transform:translate(-50%,-50%); align-items:center; gap:6px; padding:5px 12px 5px 6px; border-radius:999px;
             background:linear-gradient(180deg, rgba(48,32,20,.85), rgba(28,18,10,.88)); border:2px solid #f6b81c; color:#fff6e0; font:700 15px Fredoka, sans-serif; white-space:nowrap; box-shadow:0 4px 12px rgba(0,0,0,.3); }
   #wayPt i { width:24px; height:24px; border-radius:50%; background:#f6b81c; display:grid; place-items:center; font-style:normal; font-size:13px; color:#3b2a1e; }
-  #wayPt i::before { content:'▲'; }
+  #wayPt i::before, #wayTrip i::before { content:'▲'; }
+  #wayTrip { position:fixed; left:0; top:0; z-index:3; pointer-events:none; display:none; transform:translate(-50%,-50%); align-items:center; gap:6px; padding:5px 12px 5px 6px; border-radius:999px;
+            background:linear-gradient(180deg, rgba(20,40,70,.86), rgba(10,22,44,.9)); border:2px solid #5cc4ff; color:#eaf6ff; font:700 15px Fredoka, sans-serif; white-space:nowrap; box-shadow:0 4px 12px rgba(0,0,0,.3); }
+  #wayTrip i { width:24px; height:24px; border-radius:50%; background:#5cc4ff; display:grid; place-items:center; font-style:normal; font-size:13px; color:#0a1a30; }
   #talk { background:linear-gradient(180deg, var(--paper), var(--paper2)); border:4px solid var(--wood); box-shadow:0 0 0 2px #c99a5c inset, 0 12px 30px rgba(0,0,0,.4); border-radius:20px; }
   #winNext { margin:10px auto 4px; max-width:440px; padding:10px 16px 11px; border-radius:14px; background:#3b2a1e; color:#fff3dc; font-style:italic; font-size:16px; line-height:1.35; box-shadow:inset 0 0 0 2px rgba(246,184,28,.6); }
   #winNext small { display:block; font:700 11px Fredoka, sans-serif; font-style:normal; letter-spacing:1.6px; text-transform:uppercase; color:#f6b81c; margin-bottom:3px; }
-  body.celebrating .hud, body.celebrating #quest, body.celebrating #wayPt { opacity:0; transition:opacity .4s; pointer-events:none; }
+  body.celebrating .hud, body.celebrating #quest, body.celebrating #wayPt, body.celebrating #wayTrip { opacity:0; transition:opacity .4s; pointer-events:none; }
   #howto { z-index:9; } #howto .card { max-width:960px; }
   .howGrid { display:grid; grid-template-columns:repeat(auto-fit, minmax(250px, 1fr)); gap:12px; text-align:left; }
   .howCard { background:rgba(255,255,255,.65); border:2px solid rgba(122,74,38,.22); border-radius:16px; padding:12px 14px 10px; }
@@ -213,7 +216,7 @@
     #quest { width:min(230px, 34vw); padding:6px 10px; font-size:12px; top:calc(54px + env(safe-area-inset-top)); border-radius:12px; }
     #quest b { font-size:13px; } #quest li { margin:1px 0; }
     .chip { font-size:15px; padding:3px 10px 3px 6px; } .chip svg { width:20px; height:20px; } .round { width:36px; height:36px; font-size:15px; }
-    #wayPt { font-size:12px; padding:3px 9px 3px 4px; } #wayPt i { width:18px; height:18px; font-size:10px; }
+    #wayPt, #wayTrip { font-size:12px; padding:3px 9px 3px 4px; } #wayPt i, #wayTrip i { width:18px; height:18px; font-size:10px; }
     #banner b { font-size:40px; } #banner span { font-size:16px; } .card { padding:70px 20px 16px; }
   }
 </style>
@@ -283,7 +286,7 @@
   <p class="keys"><button class="howBtn" id="pauseHow">🎮 How to play</button></p>
 </div></div>
 
-<div id="wayPt"><i></i><span></span></div>
+<div id="wayPt"><i></i><span></span></div><div id="wayTrip"><i></i><span></span></div>
 <div id="actCard"><div class="bar"></div><div class="mid"><small id="actN"></small><b id="actName"></b><span id="actSub"></span></div><div class="bar"></div></div>
 
 <div class="overlay" id="howto"><div class="card">
@@ -2981,6 +2984,15 @@ function jungleWildlife() {
 
 /* ---------- Coral Cove: a tropical scuba world, out past the dive flag in Banana Jungle's bay ---------- */
 // coral heads rising from the lagoon floor: [x, z, radius, top]
+// limestone karst islands, like El Nido: sheer grey cliffs with jungle on top, a turquoise shelf and white sand round their feet (x, z, radius, height)
+const REEF_KARST = [[-120, 40, 13, 34], [-115, 120, 15, 42], [115, 10, 13, 32], [120, 110, 16, 44], [-40, 190, 14, 36], [60, 186, 15, 40], [-75, -52, 12, 28], [80, -56, 12, 26],
+  [-172, -20, 20, 50], [176, 70, 22, 52], [-165, 168, 18, 44], [165, -88, 18, 40], [-48, 16, 5, 16], [38, 6, 4.5, 12], [-150, 80, 9, 26], [150, 150, 10, 30]];
+const karstAt = (x, z) => { let k = 0, shelf = 0; for (const [kx, kz, r, t] of REEF_KARST) {
+  const n = fbm(x * .09, kx * .1, z * .09), big = fbm(x * .035 + kx, 6.2, z * .035), d = Math.hypot(x - kx, z - kz) / r + n * .2 + big * .32;   // knobbly, lobed outlines
+  shelf = Math.max(shelf, sstep(1.9, 1.15, d));
+  const u = clamp((1.05 - d) / .34, 0, 1), prof = 1 - Math.pow(1 - u, 3), step = prof + .07 * Math.sin(prof * 19 + n * 3);   // sheer at the foot, ledges higher up, then a rounded top
+  const peaks = .68 + .5 * Math.max(0, fbm(x * .05 + kz, 2.7, z * .05) + .3);                                                // several summits, not one flat lid
+  k = Math.max(k, u > 0 ? t * step * peaks + fbm(x * .22, 4.4, z * .22) * 2.2 * u : 0); } return [k, shelf]; };
 const REEF_HEADS = [[-14, 36, 7, -4.5], [14, 46, 8, -4], [26, 28, 6, -5.5], [-20, 70, 8, -3.2], [10, 76, 6, -6], [-52, 50, 7, -7], [-62, 80, 8, -6], [70, 40, 9, -5], [-30, 118, 9, -6], [34, 122, 8, -7], [62, 104, 7, -6]];
 function reefH(x, z) {
   const n = fbm(x * .06, 2.2, z * .06), n2 = fbm(x * .2, 7.1, z * .2), d0 = Math.hypot(x, z);
@@ -2990,6 +3002,7 @@ function reefH(x, z) {
   h = lerp(h, -2.4 + n2 * .6, sstep(9, 3.5, Math.abs(z - 100)) * sstep(62, 52, Math.abs(x)) * sstep(6, 10.5, Math.abs(x)));   // the reef wall, with the Arch gap in the middle
   h = lerp(h, -18, sstep(17, 8, Math.hypot(x - 46, z - 74)));                                // the Blue Hole
   h = lerp(h, .9 + n2 * .1, sstep(25, 9, d0));                                               // Bob's little beach
+  { const [k, shelf] = karstAt(x, z); h = lerp(h, Math.max(h, -2.4 + n2 * .5), shelf); if (k > 0) h = Math.max(h, k - 1.5); }   // the karst islands, rising sheer out of their shallow shelves
   const far = Math.hypot(x, z - 50), shore = sstep(-48, -78, z + n * 10);   // open ocean out past the reef, and only a low palm shore behind Bob's beach
   h = lerp(h, lerp(-24 + n * 2, 1.1 + (.5 + n * .4) * 3, shore), sstep(130, 150, far));
   return h;
@@ -3004,31 +3017,37 @@ function diveBuoy(x, z) {
 }
 function buildReef() {
   LV.swim = true; LV.swimBox = [-136, 136, -92, 192]; LV.scuba = true; LV.underFog = [3, 88, '#0786cc']; LV.stings = 0;
-  LV.startSeason = 1; LV.noSeasonTurn = true; LV.startHour = 12.5; LV.waterTint = '#0a8fb0'; LV.waterAlpha = .42;
-  { const day = [, '#0656c8', '#1f9be8', '#8fdcf6', '#9cdff0', '#fff3d6', 1.3, .35, .82, '#e8f6ff', .5, 0]; LV.noFall = true;   // a tropical sky: deep blue overhead, clear turquoise haze, strong white sun
-    LV.skyKeys = SKY_KEYS.map(k => k[0] >= 9 && k[0] <= 16.5 ? [k[0], ...day.slice(1)] : k); } lookWater().albedoColor = hex(LV.waterTint); lookWater().alpha = LV.waterAlpha;
+  LV.startSeason = 1; LV.noSeasonTurn = true; LV.startHour = 12.5; LV.waterTint = '#08a8c4'; LV.waterAlpha = .84;   // from above you glimpse the reef through the colour; dive in to see it properly
+  { const day = [, '#0040d8', '#0a8cff', '#58c0f2', '#86d0ec', '#fff3d6', 1.3, .35, .78, '#e8f6ff', .5, 0]; LV.noFall = true;   // a tropical sky: deep blue overhead, clear turquoise haze, strong white sun
+    LV.skyKeys = SKY_KEYS.map(k => k[0] >= 9 && k[0] <= 16.5 ? [k[0], ...day.slice(1)] : k); } lookWater().albedoColor = hex(LV.waterTint); lookWater().alpha = LV.waterAlpha; lookWater().environmentIntensity = .55; scene.fogStart = 240; scene.fogEnd = 900;   // a clear day: islands crisp far out
   const H = reefH, rnd = (a, b) => a + Math.random() * (b - a), far = (x, z) => Math.hypot(x, z - 50);
-  { const lin = c => hex(c).toLinearSpace(), deep = lin('#1f6aa8'), grass = lin('#5fa04a'), rubble = lin('#f2b0a0'), ripple = lin('#fff4d6'), crustP = lin('#7a2a9e'), crustO = lin('#e0581a'), crustG = lin('#2a9a58'), crustY = lin('#e8b41c');
+  { const lin = c => hex(c).toLinearSpace(), deep = lin('#0e4f9c'), grass = lin('#5fa04a'), rubble = lin('#f2b0a0'), ripple = lin('#fff4d6'), crustP = lin('#7a2a9e'), crustO = lin('#e0581a'), crustG = lin('#2a9a58'), crustY = lin('#e8b41c');
     landGround({ H, zone:() => KN_ZONE, pathD:() => 99, bottom:-26, bare:() => true, pal:{ g1:'#f0cf8e', g2:'#e2b878', g3:'#f7dda4', dirt:'#dcb47c', rock:'#d89a80', rock2:'#a8685c', high:'#e8d09c', bed:'#dcc08a' },
       tint:(x, z, h, mix) => {
         if (h < -1.5) {   // white coral sand, with sea-grass meadows, pink coral rubble round the heads, sand ripples, and the Blue Hole going dark blue
           mix(ripple, Math.pow(Math.abs(Math.sin(x * .9 + z * .35 + fbm(x * .1, 2, z * .1) * 4)), 8) * .35);
           mix(grass, sstep(.18, .38, fbm(x * .035, 6.6, z * .035)) * sstep(-7, -10, h) * .7);
           for (const [bx, bz, r] of REEF_HEADS) mix(rubble, sstep(r * 1.6, r * .9, Math.hypot(x - bx, z - bz)) * .45);
-          mix(lin('#22b2c0'), sstep(-1.2, -4.5, h) * .5);   // seen from above, the shallows go turquoise, then blue over the deep
-          mix(deep, sstep(-9, -17.5, h) * .85); }
+          mix(lin('#14c2c8'), sstep(-1, -3.5, h) * .75);   // seen from above, the shallows go turquoise, then blue over the deep
+          mix(deep, sstep(-6, -13, h) * .9); }
+        if (h > -1.6) { const sl = Math.max(Math.abs(H(x + 1.2, z) - H(x - 1.2, z)), Math.abs(H(x, z + 1.2) - H(x, z - 1.2))) / 2.4, nn = fbm(x * .15, 3.3, z * .15);
+          mix(lin('#f4e2b8'), sstep(2.2, .4, h) * .55);                                                      // bright white sand at the waterline
+          mix(BABYLON.Color3.Lerp(lin('#24702c'), lin('#62a83a'), .5 + nn * .5), sstep(1.6, 3.5, h) * (1 - sstep(2.4, 4.2, sl) * (1 - sstep(.1, .35, fbm(x * .25, 1.9, z * .25)))));   // jungle everywhere but the sheerest faces   // jungle on the gentle tops
+          mix(BABYLON.Color3.Lerp(lin('#b4aea4'), lin('#6c6862'), .5 + .5 * Math.sin(h * 1.7 + nn * 4)), sstep(1.6, 3, h) * sstep(2.4, 4.2, sl) * (1 - sstep(.1, .35, fbm(x * .25, 1.9, z * .25))));   // streaked grey limestone on the cliffs
+          mix(lin('#3c7e3a'), sstep(1.6, 3, h) * sstep(2.4, 4.2, sl) * sstep(.25, .45, fbm(x * .2, 8.8, z * .2)) * .8); }   // vines and bushes clinging to the rock
         let on = 0; for (const [bx, bz, r] of REEF_HEADS) on = Math.max(on, sstep(r * 1.15, r * .75, Math.hypot(x - bx, z - bz)));   // the coral heads are crusted with patches of living colour, one colour to a patch
         if (on > 0) { const a = fbm(x * .11, 1.7, z * .11), b = fbm(x * .19, 9.2, z * .19), c = fbm(x * .07, 4.1, z * .07), opts = [[crustP, a - .1], [crustO, b - .14], [crustG, c - .06], [crustY, -a - .22]];
           let pick = opts[0]; for (const o of opts) if (o[1] > pick[1]) pick = o;
           mix(pick[0], sstep(-.02, .08, pick[1]) * on * .95);
           mix(ripple, Math.pow(Math.abs(Math.sin(x * 2.2 + fbm(x * .3, 3, z * .3) * 6) * Math.sin(z * 2.2)), 6) * on * .22); } } }); }
-  lookSky(); scene.meshes.forEach(m => { if (m.name === 'ridge') m.setEnabled(false); });   // no mountains out at sea: just the ocean horizon
+  lookSky(); scene.meshes.forEach(m => { if (m.name === 'ridge' || m.name === 'planet') m.setEnabled(false); });   // no mountains or ringed planet out here: just the ocean horizon and a tropical sky
   LV.cp = { x:0, y:H(0, 2), z:2, face:0 };
   // ---- under the water: rich blues, more colour and contrast, a softer glow, light shafts from the surface and caustics rippling over the sand ----
   { const ip = pipe.imageProcessing, keep = { glow:glow.intensity, con:ip.contrast, curves:ip.colorCurvesEnabled }; let on = false;
     LV.underSet = u => { if (u === on) return; on = u; if (LV.caust) LV.caust.setEnabled(u); glow.intensity = u ? .25 : keep.glow; $('underwater').classList.toggle('reef', u); ip.contrast = u ? 1.32 : keep.con; ip.colorCurvesEnabled = u || keep.curves; if (u) { if (!ip.colorCurves) ip.colorCurves = new BABYLON.ColorCurves(); ip.colorCurves.globalSaturation = 38; } shafts.forEach(sh => sh.m.setEnabled(u)); };
     LV.underLight = () => { sun.diffuse.set(.72, .96, 1); hemi.intensity *= .85; pipe.imageProcessing.exposure *= .88; };
     LV.disposables.push({ dispose:() => LV.underSet(false) });
+    { const c0 = keep.con; ip.contrast = keep.con = 1.3; LV.disposables.push({ dispose:() => { ip.contrast = c0; } }); }   // a little extra punch for the tropics, put back on the way out
     const tile = (w, f) => { const t = new BABYLON.DynamicTexture('caust', w, scene, true), c = t.getContext(), img = c.createImageData(w, w), T = 6.2832 / w;   // a tiling web of bright caustic lines
       for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) { const a = x * T, b = y * T; let v = 0; for (const [p, q, r, k] of f) v += Math.abs(Math.sin(p * a + q * b + Math.sin(r * a - k * b) * 1.4)); const l = Math.pow(clamp(1.35 - v / f.length * 1.9, 0, 1), 3.2) * 255, i = (y * w + x) * 4; img.data[i] = img.data[i + 1] = img.data[i + 2] = img.data[i + 3] = l; }
       c.putImageData(img, 0, 0); t.update(); t.hasAlpha = true; t.wrapU = t.wrapV = 1; LV.disposables.push(t); return t; };
@@ -3052,7 +3071,11 @@ function buildReef() {
   friend('bob', 4, 5, H(4, 5), Math.PI + .5, () => STORY.reef.talk);
   [[-6, 3, 1.1], [7, -2, 1], [-2, -7, .9], [9, 7, 1.05], [-9, -3, .95]].forEach(([x, z, s]) => palm(x, z, s, H(x, z)));
   { const y = H(-3, 6); finish(at(box(1.4, 1, 1.4, M.wood), -3, y + .5, 6)); addBox(-3, 6, .7, .7, y + 1, y - 1); finish(at(cylT(.34, .34, 1.1, 10, mat('#ffcf3a', { spec:.6 })), -3, y + 1.55, 6)); }
-  for (let i = 0; i < 70; i++) { const a = rnd(0, 6.283), d = rnd(136, 178), x = Math.cos(a) * d, z = 50 + Math.sin(a) * d, g = H(x, z); if (g > .5) palm(x, z, rnd(.9, 1.5), g); }
+  for (let i = 0; i < 70; i++) { const a = rnd(0, 6.283), d = rnd(136, 178), x = Math.cos(a) * d, z = 50 + Math.sin(a) * d, g = H(x, z); if (g > .5 && karstAt(x, z)[0] < 1) palm(x, z, rnd(.9, 1.5), g); }
+  for (const [kx, kz, r, t] of REEF_KARST) {   // dense jungle on top of each karst island, and palms leaning out over its beach
+    for (let i = 0; i < Math.round(r * 3); i++) { const a = rnd(0, 6.283), d = Math.sqrt(Math.random()) * r * 1.05, x = kx + Math.cos(a) * d, z = kz + Math.sin(a) * d, g = H(x, z);
+      if (g > 3 && Math.abs(H(x + 1.5, z) - H(x - 1.5, z)) + Math.abs(H(x, z + 1.5) - H(x, z - 1.5)) < 7) { if (i % 3) bush(x, z, rnd(1.6, 3) * Math.min(1.4, r / 10), g - .9); else palm(x, z, rnd(1, 1.5), g - .2); } }
+    for (let i = 0; i < Math.round(r * .5); i++) { const a = rnd(0, 6.283), x = kx + Math.cos(a) * r * 1.12, z = kz + Math.sin(a) * r * 1.12, g = H(x, z); if (g > -.2 && g < 1.8) palm(x, z, rnd(.9, 1.3), g); } }
   tip(0, 6, 4, () => `Bob's scuba tank means Squatchy never runs out of air! ${isTouch ? 'Hold Dive to go down and Jump to come up.' : 'Hold Shift to dive down and Space to come up.'}`);
   tip(0, 30, 6, 'The Coral Garden! Pearls hide inside the giant clams. Watch out for jellyfish.');
   tip(0, 92, 7, 'The Arch! Swim down through the gap in the reef wall. The old shipwreck is on the other side.');
@@ -3417,6 +3440,19 @@ async function lookStart(jump) {   // jump: skip the title and go straight to th
 }
 let LOOK_TREE = null;
 // place one kit model: h = how tall it should stand, r = how wide its solid trunk or body is (0 = walk through)
+// an on-screen chip that points to a spot in the valley, with the distance
+function wayChip(id, X, Z, nm) {
+  const tgt = new V3(X, LV.hf(X, Z) + 6, Z), el = $(id), ic = el.querySelector('i'), tx = el.querySelector('span');
+  LV.anims.push(() => {
+    const d = Math.hypot(P.x - X, P.z - Z); if (state !== 'play' || d < 9) { el.style.display = 'none'; return; }
+    const cv = engine.getRenderingCanvas(), W = cv.clientWidth, Hh = cv.clientHeight, pr = BABYLON.Vector3.Project(tgt, BABYLON.Matrix.Identity(), scene.getTransformMatrix(), new BABYLON.Viewport(0, 0, W, Hh));
+    let x = pr.x, y = pr.y; const behind = pr.z > 1 || pr.z < 0; if (behind) { x = W - x; y = Hh - 40; }
+    const m = el.offsetWidth / 2 + 14, cx = clamp(x, m, W - m), cy = id === 'wayTrip' ? clamp(y + 38, 134, Hh - 32) : clamp(y, 96, Hh - 70), off = behind || cx !== x || cy !== y;
+    el.style.display = 'flex'; el.style.left = cx + 'px'; el.style.top = cy + 'px';
+    ic.style.transform = `rotate(${off ? Math.atan2(y - Hh / 2, x - W / 2) * 180 / Math.PI + 90 : 180}deg)`;
+    const label = `${nm} · ${Math.round(d)}m`; if (tx.textContent !== label) tx.textContent = label;
+  });
+}
 function kit(name, x, z, h, o = {}) {
   const c = KIT_CACHE[name]; if (!c) return null;
   if (LV.hf && o.top == null && /^tree/.test(name)) { let lo = 1e9, hi = -1e9, lo2 = 1e9, hi2 = -1e9; for (let i = 0; i < 8; i++) { const c = Math.cos(i * .785), sn = Math.sin(i * .785), g = LV.hf(x + c * 2, z + sn * 2), g2 = LV.hf(x + c * 4.5, z + sn * 4.5); lo = Math.min(lo, g); hi = Math.max(hi, g); lo2 = Math.min(lo2, g2); hi2 = Math.max(hi2, g2); } if (hi - lo > 1.8 || hi2 - lo2 > 3.6 || lo < LV.waterY + .35) return null; }   // trees only grow on gentle ground, never out of a cliff
@@ -4030,17 +4066,10 @@ function buildLook() {
   LV.trailPts = []; TRAILS.forEach((T, i) => trailhead(i));
   [[ACTS[0], -24, 7.5, 'Chapters 1–3 · the Lake Road'], [ACTS[1], 20, 8.6, 'Chapters 4–6 · the Canyon Road'], [ACTS[2], .8, -22, 'Chapters 7–8 · the Frost Trail']].forEach(([a, x, z, sub]) => actGate(a, x, z, sub));
   valleyWildlife();
-  { const nx = PLACES.findIndex((p, k) => !SAVE.done[p.id] && unlocked(k)); if (nx >= 0) {   // a gold marker that points the way to the next chapter's trailhead
-    const T = TRAILS[nx], tgt = new V3(T.x, H(T.x, T.z) + 6, T.z), el = $('wayPt'), ic = el.querySelector('i'), tx = el.querySelector('span'), nm = `Ch ${nx + 1} · ${PLACES[nx].name}`;
-    LV.anims.push(() => {
-      const d = Math.hypot(P.x - T.x, P.z - T.z); if (state !== 'play' || d < 9) { el.style.display = 'none'; return; }
-      const cv = engine.getRenderingCanvas(), W = cv.clientWidth, Hh = cv.clientHeight, pr = BABYLON.Vector3.Project(tgt, BABYLON.Matrix.Identity(), scene.getTransformMatrix(), new BABYLON.Viewport(0, 0, W, Hh));
-      let x = pr.x, y = pr.y; const behind = pr.z > 1 || pr.z < 0; if (behind) { x = W - x; y = Hh - 40; }
-      const m = el.offsetWidth / 2 + 14, cx = clamp(x, m, W - m), cy = clamp(y, 96, Hh - 70), off = behind || cx !== x || cy !== y;
-      el.style.display = 'flex'; el.style.left = cx + 'px'; el.style.top = cy + 'px';
-      ic.style.transform = `rotate(${off ? Math.atan2(y - Hh / 2, x - W / 2) * 180 / Math.PI + 90 : 180}deg)`;
-      const label = `${nm} · ${Math.round(d)}m`; if (tx.textContent !== label) tx.textContent = label;
-    }); } }
+  { const nx = PLACES.findIndex((p, k) => !SAVE.done[p.id] && unlocked(k));   // a gold marker points the way to the next chapter's trailhead
+    if (nx >= 0) { const T = TRAILS[nx]; wayChip('wayPt', T.x, T.z, `Ch ${nx + 1} · ${PLACES[nx].name}`); } }
+  { const t = TRIP_ORDER.find(id => { const w = WORLDS.find(q => q.id === id); return w && !tripLock(w) && !SAVE.done[id] && !(SAVE.secrets && SAVE.secrets[id]); });   // a blue one to a side trip that's just opened
+    if (t) { const w = WORLDS.find(q => q.id === t), [x, z, via] = TRIP_FROM[t](); wayChip('wayTrip', x, z, `Side trip · ${w.name}${via ? ' ' + via : ''}`); } }
   if (WORLDS.includes(XMAS)) {   // Santa's sleigh, parked in the valley: hop in to fly to the North Pole
     const [vx, vz, vr] = VSLEIGH, sl = santaSleigh(vx, vz, H(vx, vz) - .05, vr);
     LV.portals = (LV.portals || []).concat([{ x:vx, z:vz, r:2.2, to:XMAS, kind:'sleigh', vehicle:sl, title:'Flying to the North Pole' }]);
@@ -4068,8 +4097,19 @@ function buildLook() {
   [[-62, 39, Math.PI], [-30, -70, Math.PI / 2], [40, -71, -Math.PI / 2], [104, 10, Math.PI, 13 + 6.5 * .42], [-50, 56, Math.PI / 2], [124, 38, -Math.PI / 2, 11 + 6 * .42]].forEach(([x, z, f, cap], i) => { if (!SAVE.hub.cams[i]) { const w = cap ? trailCam(x, z, H(x, z) - .3 + cap + .1, f) : trailCam(x + 3, z + 3, H(x + 3, z + 3), f); w.id = i; } });   // two are up on the giant mushroom caps: bounce up to reach them
   LV.hubCams = 6; LV.hubCones = 10;
   // the island in Hidden Lake is the way to the Secret Island, and the bamboo raft drifts off to cousin Bob's jungle
-  LV.isle = { x:-84, z:-9, r:4.2 }; LV.raft = { x:-100, z:9, r:4.4, plane:seaplane(-100, 9, 2.28), title:'Flying to Banana Jungle', from:() => ISLAND.node, to:() => JUNGLE.node };
-  tip(-44, -5, 6, 'Hidden Lake! Is that an island out there... and a little red seaplane? Squatchy can swim.');
+  LV.isle = { x:LAKE_ISLE[0], z:LAKE_ISLE[1], r:4.2 }; LV.raft = { x:LAKE_DOCK[0] - 1.5, z:LAKE_DOCK[1], r:3.6, plane:seaplane(LAKE_DOCK[0] - 3.2, LAKE_DOCK[1], Math.PI / 2), title:'Flying to Banana Jungle', from:() => ISLAND.node, to:() => JUNGLE.node };
+  { // Hidden Lake Dock: a plank pier out to Penny's seaplane, and a departures board for the trips that leave from here
+    const dy = wy + .55, x0 = -40, x1 = LAKE_DOCK[0] + .5, z = LAKE_DOCK[1], len = x0 - x1, parts = [];
+    parts.push(at(box(len, .28, 3, M.wood), (x0 + x1) / 2, dy - .14, z));
+    for (let x = x1; x <= x0; x += 3) [-1.35, 1.35].forEach(dz => parts.push(at(cylT(.16, .16, 3.4, 6, M.bark), x, dy - 1.6, z + dz)));
+    [-1.45, 1.45].forEach(dz => parts.push(at(box(len, .12, .12, M.bark), (x0 + x1) / 2, dy + .7, z + dz)));
+    for (let x = x1; x <= x0; x += 3) [-1.45, 1.45].forEach(dz => parts.push(at(cylT(.09, .09, .8, 6, M.bark), x, dy + .35, z + dz)));
+    finish(merge(parts)); addBox((x0 + x1) / 2, z, len / 2, 1.5, dy, wy - 6, { noClimb:true });
+    const lk = id => { const w = WORLDS.find(q => q.id === id), l = w && tripLock(w); return l ? ` · after Ch ${PLACES.findIndex(q => q.id === TRIP_AFTER[id]) + 1}` : ''; };
+    signBoard(-38.5, 2.4, z - 3.2, 5.2, 2.6, Math.PI / 2, [['HIDDEN LAKE DOCK', 40], ['✈ Seaplane → Banana Jungle' + lk('jungle'), 27], ['🏝 Swim → Secret Island' + lk('island'), 27]], '#2f6a8a');
+    for (let x = x1 - 4; x <= x0 + 2; x += 2.5) LV.keep.push([x, z, 3.5]); LV.keep.push([-38.5, z - 3.2, 3.5]);   // no boulders on the pier or in front of the board
+  }
+  tip(-41, -5, 6, 'Hidden Lake Dock! Penny\'s seaplane is moored at the end of the pier, and Secret Island is out in the middle of the lake.');
   // Mama's house and the yard
   kit('building_home_A_green', 3, 22.5, 9.5, { rot:Math.PI, r:3.8, sink:.15 }); kit('building_well_green', -9, 12, 4, { rot:.4, r:1.5 }); kit('tent', 12.5, 8, 3.6, { rot:-2.3, r:1.8 });
   kit('building_windmill_green', -27, 36, 17, { rot:2.4, r:3.4, sink:.4 }); kit('building_lumbermill_green', 62, 34, 10, { rot:-2.4, r:4, sink:.4 });
@@ -4078,7 +4118,7 @@ function buildLook() {
   // two plank bridges over the river, east to the Mushroom Grove and south to Crystal Hollow
   plankBridge(41, 18, 17, Math.PI / 2); plankBridge(3, -44, 17, 0);
   // Hidden Lake: lilies and reeds round the shore, and an island with a lone tree
-  for (let i = 0; i < 46; i++) { const a = i / 46 * 6.283, x = -80 + Math.cos(a) * 40 * rnd(.9, 1.02), z = -6 + Math.sin(a) * 31 * rnd(.9, 1.02); if (i % 3 === 0 && dry(x, z)) kit('rock_single_' + 'ABCDE'[i % 5], x, z, rnd(.8, 2.4), { r:.6, low:true, sink:.25, inst:true }); else if (!dry(x, z) && H(x, z) > wy - 1.2) kit(i % 2 ? 'waterplant_A' : 'waterplant_B', x, z, rnd(1.3, 2), { top:Math.max(H(x, z), wy - .5), inst:true }); }
+  for (let i = 0; i < 46; i++) { const a = i / 46 * 6.283, x = -80 + Math.cos(a) * 40 * rnd(.9, 1.02), z = -6 + Math.sin(a) * 31 * rnd(.9, 1.02); if (i % 3 === 0 && dry(x, z) && keepClear(x, z, 1)) kit('rock_single_' + 'ABCDE'[i % 5], x, z, rnd(.8, 2.4), { r:.6, low:true, sink:.25, inst:true }); else if (!dry(x, z) && H(x, z) > wy - 1.2) kit(i % 2 ? 'waterplant_A' : 'waterplant_B', x, z, rnd(1.3, 2), { top:Math.max(H(x, z), wy - .5), inst:true }); }
   for (let i = 0; i < 16; i++) { const a = rnd(0, 6.283), d = rnd(.25, .8), x = -80 + Math.cos(a) * 38 * d, z = -6 + Math.sin(a) * 29 * d; if (H(x, z) < wy - 1) kit(i % 2 ? 'waterlily_A' : 'waterlily_B', x, z, .22, { top:wy + .05, cast:false, inst:true }); }
   kit('tree_single_A', -84, -9, 13, { r:.7, sink:.3 });
   // the waterfall off the north cliff, feeding the river
@@ -4719,7 +4759,12 @@ const ACTS = [
   { n:'Act II', name:'The Canyon', sub:'Her trail leads up into the Sawtooth hills and the Snake River Canyon', ids:['cave', 'knievel', 'perrine'], sides:['jungle', 'reef', 'space'], col:'#e0962a', dk:'#a86a08' },
   { n:'Act III', name:'The High Country', sub:'One last chase, up among the yetis', ids:['yeti', 'frosty'], sides:['xmas', 'reindeer'], col:'#3b82c4', dk:'#25598f' } ];
 const actOf = id => ACTS.find(a => a.ids.includes(id) || a.sides.includes(id));
-const TRIP_AFTER = { island:'salmon', jungle:'camp', reef:'cave', space:'knievel' };   // a side trip opens once the chapter that hints at it is done (the North Pole is open any time)
+const TRIP_AFTER = { island:'salmon', jungle:'camp', reef:'cave', space:'knievel' };
+// where each side trip leaves from, and how to get there: the valley spot the blue marker points to, and the line the win card shows
+const LAKE_DOCK = [-55, -5.5], LAKE_ISLE = [-84, -9];
+const TRIP_ORDER = ['island', 'jungle', 'reef', 'space', 'xmas'];
+const TRIP_FROM = { island:() => [...LAKE_ISLE, ''], jungle:() => [...LAKE_DOCK, '(seaplane)'], reef:() => [...LAKE_DOCK, '(via Banana Jungle)'], space:() => [...LAKE_ISLE, '(via Secret Island)'], xmas:() => [VSLEIGH[0], VSLEIGH[1], '(sleigh)'] };
+const TRIP_HOW = { island:'Swim out to the little island in Hidden Lake.', jungle:'Take Penny\'s seaplane from the Hidden Lake dock.', reef:'Fly to Banana Jungle, then dive at the red flag in the bay.', space:'Go to Secret Island and climb into the rocket.' };   // a side trip opens once the chapter that hints at it is done (the North Pole is open any time)
 function tripLock(dest) {
   if (TEST_MODE || (SAVE.secrets && SAVE.secrets[dest.id])) return null;
   const need = TRIP_AFTER[dest.id]; if (!need || SAVE.done[need]) return null;
@@ -5134,7 +5179,7 @@ function signBoard(x, y, z, w, h, rot, lines, bg = '#2f6a8a', fg = '#ffffff') {
   c.fillStyle = fg; c.textAlign = 'center';
   lines.forEach(([txt, size], i) => { c.font = `700 ${size}px Fredoka, sans-serif`; c.fillText(txt, 256, H / (lines.length + 1) * (i + 1) + size * .35); });
   t.update();
-  const sm = new BABYLON.StandardMaterial('signM', scene); sm.diffuseTexture = t; sm.emissiveColor = hex('#3a3a3a'); sm.specularColor = C3.Black(); LV.disposables.push(sm, t);
+  const sm = new BABYLON.StandardMaterial('signM', scene); sm.emissiveTexture = t; sm.disableLighting = true; sm.fogEnabled = false; LV.disposables.push(sm, t);   // painted signs stay crisp and readable in any light
   [0, Math.PI].forEach(f => { const p = own(BABYLON.MeshBuilder.CreatePlane('sign', { width:w, height:h }, scene)), a = rot + f; at(p, x - Math.sin(a) * .08, y, z - Math.cos(a) * .08); p.rotation.y = a; p.material = sm; });
   const bk = finish(at(box(w + .2, h + .2, .12, mat('#5a4030')), x, y, z)); bk.rotation.y = rot;
   [-1, 1].forEach(s => finish(at(cylT(.16, .16, y, 6, M.wood), x + Math.cos(rot) * s * w * .42, y / 2 - .3, z - Math.sin(rot) * s * w * .42)));
@@ -7887,7 +7932,7 @@ const THEME_MATS = {
   space:{ cap:mat('#b6b9c6', { tex:TX.snow }), side:mat('#80838f', { tex:TX.snow }), side2:mat('#80838f', { tex:TX.snow }), rock:mat('#8a8e9a') },
 };
 const hashStr = s => { let h = 7; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 2654435761); return h; };
-function disposeLevel() { $('wayPt').style.display = 'none'; document.body.classList.remove('celebrating'); $('toast').classList.remove('on'); toastTimer = 0;
+function disposeLevel() { $('wayPt').style.display = 'none'; $('wayTrip').style.display = 'none'; document.body.classList.remove('celebrating'); $('toast').classList.remove('on'); toastTimer = 0;
   if (!LV) return;
   LV.root.dispose(false, false);
   LV.disposables.forEach(d => d.dispose());
@@ -7916,7 +7961,7 @@ function applyTheme(th, env) {
   water.material = waterStd;
   water.material.diffuseColor = hex(th.water); water.material.emissiveColor = th.night ? hex(th.water).scale(.5) : C3.Black();
   water.position.y = env.waterY;
-  if (th.pbrWater) { water.material = lookWater(); lookWaterM.albedoColor = hex((LV && LV.waterTint) || '#1f8fb0'); lookWaterM.alpha = .8; }   // clear seas can see through to the bottom
+  if (th.pbrWater) { water.material = lookWater(); lookWaterM.albedoColor = hex((LV && LV.waterTint) || '#1f8fb0'); lookWaterM.alpha = .8; lookWaterM.environmentIntensity = 1.1; }   // clear seas can see through to the bottom
   { const d = th.sunDir || [-.45, -1, .35]; sun.direction.set(d[0], d[1], d[2]); SUN_DIR.copyFrom(sun.direction).normalize(); }
   cloudRoot.setEnabled(!!th.clouds);
   lantern.setEnabled(!!th.lantern);
@@ -8447,7 +8492,9 @@ function showResults(got, nb, first) {
   if (LV.secret) $('winGoals').innerHTML += '<br>' + (SAVE.secrets && SAVE.secrets[p.id] ? '<span class="ok">🤫 Found the secret spot</span>' : '<span class="no">🤫 There\'s a secret spot somewhere here...</span>');
   if (LV.ret) $('winGoals').innerHTML += '<br>' + `<span class="${LV.ret.done ? 'ok' : 'no'}">${retLine()}${LV.ret.done ? ' ✓' : ''}</span>` + '<br><span class="no">Come back again for a different bonus</span>';
   $('winTime').innerHTML = `Time ${fmt(LV.time)}${nb ? ' &nbsp;★ New best!' : ' · Best ' + fmt(SAVE.best[p.id])} &nbsp;·&nbsp; Berries ${LV.berriesGot} of ${LV.berryTotal}`;
-  { const ch = CHAPTERS[p.id]; $('winNext').innerHTML = ch && ch.n ? `<small>Where the trail leads</small>${ch.n}` : ''; $('winNext').style.display = ch && ch.n ? '' : 'none'; }
+  { const ch = CHAPTERS[p.id], opened = Object.keys(TRIP_AFTER).filter(t => TRIP_AFTER[t] === p.id && !(SAVE.secrets && SAVE.secrets[t])).map(t => WORLDS.find(w => w.id === t)).filter(Boolean);
+  const html = (ch && ch.n ? `<small>Where the trail leads</small>${ch.n}` : '') + opened.map(w => `<small style="color:#5cc4ff;margin-top:8px">Side trip open · ${w.name}</small>${TRIP_HOW[w.id]}`).join('');
+  $('winNext').innerHTML = html; $('winNext').style.display = html ? '' : 'none'; }
   if (LV.trickScore) { SAVE.tricks = SAVE.tricks || {}; const tb = LV.trickScore > (SAVE.tricks[p.id] || 0); if (tb) { SAVE.tricks[p.id] = LV.trickScore; persist(); } $('winTime').innerHTML += `<br>🤸 Trick score ${LV.trickScore}${tb ? ' &nbsp;★ New best!' : ' · Best ' + SAVE.tricks[p.id]}`; }
   const btns = $('winBtns'); btns.innerHTML = '';
   const add = (label, cls, fn) => { const b = document.createElement('button'); b.className = 'big ' + cls; b.textContent = label; b.onclick = () => { sfx.click(); $('win').classList.remove('on'); fn(); }; btns.appendChild(b); };
