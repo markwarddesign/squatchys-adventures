@@ -19,7 +19,7 @@
   .chip.fail { opacity:.55; text-decoration:line-through; }
   .chip.hide { display:none; }
   .round { width:44px; height:44px; border-radius:50%; border:none; background:rgba(255,250,240,.9); color:#3b2a1e; font:700 18px Fredoka, sans-serif; box-shadow:0 3px 0 rgba(0,0,0,.12); cursor:pointer; }
-  #toast { position:fixed; left:50%; top:calc(80px + env(safe-area-inset-top)); transform:translateX(-50%) scale(.9); opacity:0; transition:opacity .25s, transform .25s; z-index:5;
+  #toast { position:fixed; left:50%; bottom:calc(max(150px, 20vh) + env(safe-area-inset-bottom)); transform:translateX(-50%) scale(.9); opacity:0; transition:opacity .25s, transform .25s; z-index:5;
            background:#fffaf0; color:#3b2a1e; padding:10px 22px; border-radius:24px; font-weight:600; font-size:20px; box-shadow:0 5px 0 rgba(0,0,0,.15); pointer-events:none; text-align:center; max-width:90vw; }
   #toast.on { opacity:1; transform:translateX(-50%) scale(1); }
   #banner { position:fixed; left:50%; top:38%; transform:translate(-50%,-50%) scale(.8); opacity:0; transition:opacity .4s, transform .4s; pointer-events:none; text-align:center; color:#fff; z-index:4;
@@ -55,6 +55,84 @@
   .goals .ok { color:#2f7a3a; } .goals .no { color:#a08f7c; }
   #loading { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; flex-direction:column; color:#5a3d22; font-size:26px; font-weight:700; background:#e9d6a8; z-index:20; }
   #loading small { font-size:16px; font-weight:400; margin-top:8px; }
+
+  /* ===== the game's skin: one look for every menu, panel and HUD piece ===== */
+  :root { --ink:#2b1d12; --paper:#fff8ea; --paper2:#f3e6cc; --wood:#7a4a26; --woodDk:#4e2d14; --leaf:#3f9a4a; --leafDk:#26702f; --gold:#f6b81c; --goldDk:#c78400; --sky:#3b82c4; --skyDk:#25598f; }
+  .overlay { background:radial-gradient(ellipse at center, rgba(16,30,22,.35) 0%, rgba(8,16,12,.78) 100%); backdrop-filter:blur(7px) saturate(1.15); -webkit-backdrop-filter:blur(7px) saturate(1.15); }
+  .overlay.on .card { animation:cardIn .42s cubic-bezier(.2,1.4,.4,1) both; }
+  @keyframes cardIn { from { transform:translateY(26px) scale(.92); opacity:0; } to { transform:none; opacity:1; } }
+  .card { position:relative; background:linear-gradient(180deg, var(--paper) 0%, var(--paper2) 100%); color:var(--ink); border-radius:26px; padding:84px 34px 26px;
+          border:5px solid var(--wood); box-shadow:0 0 0 3px #c99a5c inset, 0 0 0 2px var(--woodDk), 0 22px 60px rgba(0,0,0,.55); max-height:92vh; overflow-y:auto; }
+  .card h1 { position:absolute; left:50%; top:16px; transform:translateX(-50%); margin:0; white-space:nowrap; font-size:clamp(22px, 4.2vw, 30px); color:#fff; letter-spacing:.5px; padding:8px 44px 10px;
+             background:linear-gradient(180deg, #e2563f, #b8331f); border-radius:14px; box-shadow:0 5px 0 #7e1f10, 0 10px 24px rgba(0,0,0,.35); text-shadow:0 3px 0 rgba(0,0,0,.25); }
+  .card h1::before, .card h1::after { content:''; position:absolute; top:12px; width:26px; height:100%; background:#9a2a18; z-index:-1; }
+  .card h1::before { left:-18px; clip-path:polygon(0 0, 100% 0, 100% 100%, 0 100%, 40% 50%); } .card h1::after { right:-18px; clip-path:polygon(0 0, 100% 0, 60% 50%, 100% 100%, 0 100%); }
+  .card h2 { color:var(--leafDk); font-size:21px; letter-spacing:.3px; }
+  .card p { color:#3d2b1d; }
+  .big { position:relative; border-radius:18px; min-width:260px; padding:13px 30px 14px; letter-spacing:.3px; text-shadow:0 2px 0 rgba(0,0,0,.22);
+         background:linear-gradient(180deg, #5cc265 0%, var(--leaf) 55%, #358a3f 100%); box-shadow:0 6px 0 var(--leafDk), 0 10px 18px rgba(0,0,0,.25), inset 0 2px 0 rgba(255,255,255,.35);
+         transition:transform .12s, box-shadow .12s, filter .12s; }
+  .big:hover, .big:focus-visible { transform:translateY(-2px) scale(1.03); filter:brightness(1.08); outline:none; }
+  .big:active { transform:translateY(4px); box-shadow:0 2px 0 var(--leafDk), 0 4px 8px rgba(0,0,0,.25), inset 0 2px 0 rgba(255,255,255,.35); }
+  .big.alt { background:linear-gradient(180deg, #ffc955 0%, #eea42a 55%, #d98d16 100%); box-shadow:0 6px 0 #a86a08, 0 10px 18px rgba(0,0,0,.25), inset 0 2px 0 rgba(255,255,255,.4); }
+  .big.alt:active { box-shadow:0 2px 0 #a86a08, inset 0 2px 0 rgba(255,255,255,.4); }
+  .big.home { background:linear-gradient(180deg, #5aa2e0 0%, var(--sky) 55%, #2f70ad 100%); box-shadow:0 6px 0 var(--skyDk), 0 10px 18px rgba(0,0,0,.25), inset 0 2px 0 rgba(255,255,255,.35); }
+  .big.home:active { box-shadow:0 2px 0 var(--skyDk), inset 0 2px 0 rgba(255,255,255,.35); }
+  .stars { font-size:60px; letter-spacing:10px; }
+  .stars span { display:inline-block; animation:starPop .5s cubic-bezier(.2,1.8,.4,1) both; } .stars span:nth-child(2) { animation-delay:.18s; } .stars span:nth-child(3) { animation-delay:.36s; }
+  .stars .on { color:var(--gold); text-shadow:0 4px 0 var(--goldDk), 0 0 18px rgba(255,200,40,.6); }
+  @keyframes starPop { from { transform:scale(0) rotate(-40deg); } to { transform:none; } }
+  .goals { background:rgba(122,74,38,.08); border:2px dashed rgba(122,74,38,.28); border-radius:14px; padding:10px 18px; }
+  /* pause: menu on the left, the chapter and goals on the right */
+  #pause .card { max-width:780px; display:grid; grid-template-columns:280px 1fr; grid-template-areas:"btn info" "keys keys"; gap:10px 28px; text-align:left; align-items:start; }
+  #pause .btns { grid-area:btn; margin-top:4px; } #pause .btns .big { width:100%; min-width:0; }
+  #pause .info { grid-area:info; } #pause .keys { grid-area:keys; text-align:center; }
+  #pauseCh { font-size:13px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:#a0522d; margin-top:6px; }
+  #pauseSub { font-size:28px; color:var(--ink); margin:2px 0 6px; }
+  #pauseStory { font-size:16px; color:#5a4332; margin:0 0 12px; line-height:1.4; }
+  #pause .goals { display:block; font-size:17px; }
+  @media (max-width:700px) { #pause .card { grid-template-columns:1fr; grid-template-areas:"info" "btn" "keys"; } }
+  /* HUD: chunky dark glass with gold rims */
+  .chip, .round { background:linear-gradient(180deg, rgba(48,32,20,.82), rgba(28,18,10,.86)); color:#fff6e0; border:2px solid rgba(246,184,28,.75); box-shadow:0 4px 0 rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.15); text-shadow:0 2px 0 rgba(0,0,0,.4); }
+  .round:hover { filter:brightness(1.2); }
+  #toast { background:linear-gradient(180deg, var(--paper), var(--paper2)); border:3px solid var(--wood); box-shadow:0 6px 0 var(--woodDk), 0 12px 26px rgba(0,0,0,.3); color:var(--ink); border-radius:18px; }
+  #meter { background:linear-gradient(180deg, rgba(48,32,20,.82), rgba(28,18,10,.86)); color:#fff6e0; border:2px solid rgba(246,184,28,.75); }
+  /* level banner: a small chapter label over a big title */
+  #banner b { font-size:64px; letter-spacing:1px; color:#fff; -webkit-text-stroke:3px #4e2d14; paint-order:stroke fill; text-shadow:0 6px 0 #4e2d14, 0 12px 30px rgba(0,0,0,.4); }
+  #banner span { display:inline-block; margin-top:8px; font-size:22px; padding:6px 22px; border-radius:999px; background:rgba(28,18,10,.7); border:2px solid rgba(246,184,28,.8); text-shadow:none; }
+  #banner.on b { animation:bannerIn .55s cubic-bezier(.2,1.6,.4,1) both; }
+  @keyframes bannerIn { from { transform:scale(1.6); opacity:0; letter-spacing:12px; } to { transform:none; opacity:1; } }
+  #placeCard { background:linear-gradient(180deg, var(--paper), var(--paper2)); border:4px solid var(--wood); box-shadow:0 0 0 2px #c99a5c inset, 0 12px 34px rgba(0,0,0,.4); }
+  #placeCard .where { color:#a0522d; text-transform:uppercase; letter-spacing:1.2px; font-size:12px; font-weight:700; }
+  #loading { background:radial-gradient(ellipse at 50% 40%, #f7e7bf, #d9bd82); }
+  #actCard { position:fixed; inset:0; z-index:6; pointer-events:none; display:flex; flex-direction:column; justify-content:space-between; opacity:0; --act:#3f9a4a; }
+  #actCard .bar { height:0; background:#0b0805; transition:height .6s cubic-bezier(.2,.8,.2,1); }
+  #actCard .mid { align-self:center; text-align:center; color:#fff; padding:26px 60px; background:radial-gradient(ellipse at center, rgba(10,8,5,.72), rgba(10,8,5,0) 70%); }
+  #actCard small { display:block; font:700 18px Fredoka, sans-serif; letter-spacing:8px; text-transform:uppercase; color:var(--act); filter:brightness(1.35); text-shadow:0 2px 0 rgba(0,0,0,.5); }
+  #actCard b { display:block; font:700 clamp(44px, 9vw, 88px) Fredoka, sans-serif; line-height:1; margin:6px 0 10px; -webkit-text-stroke:4px #2b1d12; paint-order:stroke fill; text-shadow:0 7px 0 #2b1d12, 0 16px 40px rgba(0,0,0,.5); }
+  #actCard span { display:block; font:italic 500 20px Fredoka, sans-serif; opacity:.92; text-shadow:0 2px 6px rgba(0,0,0,.6); }
+  #actCard.on { animation:actFade 4.2s ease both; } #actCard.on .bar { height:11vh; }
+  #actCard.on b { animation:bannerIn .8s .25s cubic-bezier(.2,1.6,.4,1) both; }
+  @keyframes actFade { 0% { opacity:0; } 10% { opacity:1; } 82% { opacity:1; } 100% { opacity:0; } }
+  #wayPt { position:fixed; left:0; top:0; z-index:3; pointer-events:none; display:none; transform:translate(-50%,-50%); align-items:center; gap:6px; padding:5px 12px 5px 6px; border-radius:999px;
+            background:linear-gradient(180deg, rgba(48,32,20,.85), rgba(28,18,10,.88)); border:2px solid #f6b81c; color:#fff6e0; font:700 15px Fredoka, sans-serif; white-space:nowrap; box-shadow:0 4px 12px rgba(0,0,0,.3); }
+  #wayPt i { width:24px; height:24px; border-radius:50%; background:#f6b81c; display:grid; place-items:center; font-style:normal; font-size:13px; color:#3b2a1e; }
+  #wayPt i::before { content:'▲'; }
+  #talk { background:linear-gradient(180deg, var(--paper), var(--paper2)); border:4px solid var(--wood); box-shadow:0 0 0 2px #c99a5c inset, 0 12px 30px rgba(0,0,0,.4); border-radius:20px; }
+  #winNext { margin:10px auto 4px; max-width:440px; padding:10px 16px 11px; border-radius:14px; background:#3b2a1e; color:#fff3dc; font-style:italic; font-size:16px; line-height:1.35; box-shadow:inset 0 0 0 2px rgba(246,184,28,.6); }
+  #winNext small { display:block; font:700 11px Fredoka, sans-serif; font-style:normal; letter-spacing:1.6px; text-transform:uppercase; color:#f6b81c; margin-bottom:3px; }
+  body.celebrating .hud, body.celebrating #quest, body.celebrating #wayPt { opacity:0; transition:opacity .4s; pointer-events:none; }
+  #howto { z-index:9; } #howto .card { max-width:960px; }
+  .howGrid { display:grid; grid-template-columns:repeat(auto-fit, minmax(250px, 1fr)); gap:12px; text-align:left; }
+  .howCard { background:rgba(255,255,255,.65); border:2px solid rgba(122,74,38,.22); border-radius:16px; padding:12px 14px 10px; }
+  .howCard h4 { margin:0 0 8px; font-size:18px; color:var(--wood); display:flex; align-items:center; gap:8px; }
+  .howCard h4 i { font-style:normal; font-size:24px; }
+  .howRow { display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:15px; color:#4a3628; padding:3px 0; border-top:1px dashed rgba(122,74,38,.15); }
+  .howRow:first-of-type { border-top:0; }
+  .howRow span:last-child { text-align:right; flex:none; }
+  kbd { display:inline-block; min-width:26px; padding:2px 7px 3px; margin:0 1px; border-radius:7px; background:linear-gradient(180deg, #fff, #ece2cf); border:1px solid #b49a76; box-shadow:0 3px 0 #9c805a; font:700 13px Fredoka, sans-serif; color:#3b2a1e; text-align:center; }
+  .howBtn { font:700 17px Fredoka, sans-serif; border:2px solid var(--wood); background:#fff8ea; color:var(--wood); border-radius:999px; padding:7px 20px; cursor:pointer; box-shadow:0 3px 0 var(--woodDk); }
+  .howBtn:hover { filter:brightness(1.05); transform:translateY(-1px); }
   /* the valley map */
   #mapScreen { position:fixed; inset:0; display:none; background:#e2cc98; z-index:7; }
   #mapScreen.on { display:block; }
@@ -109,6 +187,7 @@
   /* talking */
   #talk { position:fixed; left:50%; bottom:calc(18px + env(safe-area-inset-bottom)); transform:translateX(-50%) translateY(20px); width:min(760px, 94vw); background:#fffaf0; color:#3b2a1e;
           border-radius:24px; padding:14px 22px 14px 14px; display:flex; gap:16px; align-items:center; box-shadow:0 8px 0 rgba(0,0,0,.18), 0 10px 40px rgba(0,0,0,.25); opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; z-index:9; }
+  body.talking #toast { opacity:0 !important; }
   #talk.on { opacity:1; transform:translateX(-50%); pointer-events:auto; }
   #talkPic { flex:none; width:86px; height:86px; border-radius:50%; display:flex; align-items:center; justify-content:center; overflow:hidden; border:4px solid #fff; box-shadow:0 3px 0 rgba(0,0,0,.15); }
   #talkPic img { width:118%; height:118%; } #talkPic span { font-size:50px; line-height:1; }
@@ -129,6 +208,14 @@
   #flash { position:fixed; inset:0; background:#fff; opacity:0; pointer-events:none; z-index:7; transition:opacity .5s; }
   #flash.on { opacity:.95; transition:none; }
   body.touch #meter { bottom:calc(160px + env(safe-area-inset-bottom)); }
+  #quest { background:linear-gradient(180deg, rgba(255,248,234,.94), rgba(243,230,204,.94)); border:2px solid rgba(122,74,38,.45); box-shadow:0 4px 0 rgba(0,0,0,.15); }
+  @media (max-height:520px) {   /* phones held sideways: smaller HUD so the world stays visible */
+    #quest { width:min(230px, 34vw); padding:6px 10px; font-size:12px; top:calc(54px + env(safe-area-inset-top)); border-radius:12px; }
+    #quest b { font-size:13px; } #quest li { margin:1px 0; }
+    .chip { font-size:15px; padding:3px 10px 3px 6px; } .chip svg { width:20px; height:20px; } .round { width:36px; height:36px; font-size:15px; }
+    #wayPt { font-size:12px; padding:3px 9px 3px 4px; } #wayPt i { width:18px; height:18px; font-size:10px; }
+    #banner b { font-size:40px; } #banner span { font-size:16px; } .card { padding:70px 20px 16px; }
+  }
 </style>
 </head>
 <body>
@@ -184,17 +271,25 @@
   <h2>Keep the Secret!</h2>
   <p>A photographer called <b>Penny Flash</b> has come to Squatch Valley with a bag full of trail cameras. If she gets one clear photo, folks will come looking for squatches forever!</p>
   <p>Explore the valley, help your woodland friends, and knock Penny's cameras over <b>from behind</b>. From the salmon falls to the Snake River Canyon and the yetis' mountain, <b>keep the squatch secret safe</b>.</p>
-  <p class="keys" id="titleKeys"></p>
+  <p class="keys"><button class="howBtn" id="titleHow">🎮 How to play</button></p>
   <div class="prof" id="titleProf"></div>
   <div class="btns"><button class="big" id="titleGo">Start the adventure</button><button class="big home" id="titleClub">‹ Game Clubhouse</button></div>
 </div></div>
 
 <div class="overlay" id="pause"><div class="card">
   <h1>Paused</h1>
-  <h2 id="pauseSub"></h2>
-  <div class="goals" id="pauseGoals"></div>
-  <div class="btns"><button class="big" id="resumeBtn">Resume</button><button class="big alt" id="restartBtn">Start this place over</button><button class="big home" id="toMapBtn">Back to Squatch Valley</button><button class="big home" id="travelBtn">Map (fast travel)</button><button class="big home" id="pauseClub">‹ Game Clubhouse</button></div>
-  <p class="keys" id="pauseKeys"></p>
+  <div class="info"><div id="pauseCh"></div><h2 id="pauseSub"></h2><p id="pauseStory"></p><div class="goals" id="pauseGoals"></div></div>
+  <div class="btns"><button class="big" id="resumeBtn">▶ Resume</button><button class="big alt" id="restartBtn">↻ Start over</button><button class="big home" id="toMapBtn">⌂ Squatch Valley</button><button class="big home" id="travelBtn">🗺 Map</button><button class="big home" id="pauseClub">‹ Game Clubhouse</button></div>
+  <p class="keys"><button class="howBtn" id="pauseHow">🎮 How to play</button></p>
+</div></div>
+
+<div id="wayPt"><i></i><span></span></div>
+<div id="actCard"><div class="bar"></div><div class="mid"><small id="actN"></small><b id="actName"></b><span id="actSub"></span></div><div class="bar"></div></div>
+
+<div class="overlay" id="howto"><div class="card">
+  <h1>How to play</h1>
+  <div class="howGrid" id="howGrid"></div>
+  <div class="btns"><button class="big" id="howBack">Got it!</button></div>
 </div></div>
 
 <div class="overlay" id="win"><div class="card">
@@ -203,6 +298,7 @@
   <div class="stars" id="winStars"></div>
   <div class="goals" id="winGoals"></div>
   <p id="winTime"></p>
+  <div id="winNext"></div>
   <div class="btns" id="winBtns"></div>
 </div></div>
 <script src="https://cdn.jsdelivr.net/npm/babylonjs@9.38.1/babylon.js"></script>
@@ -640,9 +736,10 @@ function buildSquatch(o = {}) {
   const bodyMat = o.plain ? furMat : sm(bakeSphere('body' + o.fur, 512, 256, o, chestArt), emit);   // cousin Bob's tummy is plain red fur
   const tanMat = sm(null, emit), tanDkMat = sm(null, emit); tanMat.diffuseColor = hex(o.tan); tanDkMat.diffuseColor = hex(o.tanDk);
   const skinMat = sm(null, emit); skinMat.diffuseColor = new C3(1, 1, 1); skinMat.backFaceCulling = false;   // sculpted hands and feet carry their colour in the mesh
+  const clawM = o.claws ? (() => { const m = sm(null, emit); m.diffuseColor = hex(o.claws); m.emissiveColor = hex(o.claws).scale(.25); return m; })() : null;
   const skinA = hex(o.tan), skinB = hex(o.tanDk).scale(.93), pad = (lo, hi, n) => clamp((n - lo) / (hi - lo), 0, 1) * .75;
   // four fur layers, outermost first
-  const shag = o.bigFeet ? 1.25 : 1, furGap = o.bigFeet ? .009 : .008;
+  const shag = o.shag || (o.bigFeet ? 1.25 : 1), furGap = o.bigFeet ? .009 : .008;
   const fuzzSet = (name, W, H, art, len) => (o.bigFeet ? [1, .75, .5, .25, 0] : [1, .66, .33, 0]).map(t => fuzzMat(fuzzTex(name, W, H, o, art, len, t, shag), emit));
   const fuzzLimb = fuzzSet('fz' + o.fur, 512, 256, null, 1.3);
   const root = new BABYLON.TransformNode('squatch', scene);
@@ -685,6 +782,7 @@ function buildSquatch(o = {}) {
           return smin(d, t, 3.2);
         };
         part(sdfMesh('foot', foot, [-33, -17.5, -44], [33, 10, 60], 1.05, k, skinA, skinB, (nx, ny, nz, x, y, z, ao) => Math.max(pad(.25, .8, -ny), (1 - ao) * .55)), ft, 0, 0, 0, skinMat);
+        if (clawM) toes.forEach(t => part(sphere(1, 10), ft, t.b[0] * k, (t.b[1] - t.R * .15) * k, (t.b[2] + t.R * .85) * k, clawM, t.R * 1.15 * k, t.R * .85 * k, t.R * 1.1 * k));   // a yeti's orange claws
       }
     } else part(sphere(1, 14), hip, 0, Y(222) - U(170), .05, tanMat, 27 * k, 12 * k, 32 * k);
     return hip;
@@ -736,6 +834,7 @@ function buildSquatch(o = {}) {
         const fs = [-1.5, -.5, .5, 1.5].map(f => { const t = -f * s, len = (t > 1 ? 7.4 : t > 0 ? 8.8 : t > -1 ? 8.4 : 6.4), r = (t > 1 ? 3.9 : t > 0 ? 4.1 : t > -1 ? 4 : 3.5), fx = f * 5.1, fy = -Math.abs(f) * .9; return { a:[fx, fy + 3, 0], b:[fx + f * .1 * len, fy - len, -len * .28], r }; });
         const fingers = p => { let d = sdEll(p, [0, 1.5, 0], [9.6, 4.6, 4.4]); for (const g of fs) d = smin(d, sdCap(p, g.a, g.b, g.r * 1.08, g.r * .86), 1.3); return d; };
         part(sdfMesh('fingers', fingers, [-14, -22, -11], [14, 7, 6], .6, u, skinA, skinB, (nx, ny, nz, x, y, z, ao) => Math.max(pad(.3, .85, -nz), (1 - ao) * .55), null, 2), fg, 0, 0, 0, skinMat);
+        if (clawM) fs.forEach(g => part(sphere(1, 10), fg, g.b[0] * u, g.b[1] * u - g.r * .4 * u, g.b[2] * u, clawM, g.r * 1.6 * u, g.r * 1.4 * u, g.r * 1.6 * u));
       }
     } else {
       part(BABYLON.MeshBuilder.CreateCapsule('arm', { radius:11 * k, height:52 * k * A, tessellation:14 }, scene), rest, 0, -22 * k * A, 0, furMat);
@@ -749,7 +848,7 @@ function buildSquatch(o = {}) {
   const headMesh = part(sphere(92 * k, 40), head, 0, 0, 0, headOpen);
   part(sphere(99 * k, 40), head, 0, 0, 0, fuzzSet('fzh' + o.fur, 1024, 512, faceArt(false), 1));
   if (o.bigFeet) {
-    [-1, 1].forEach(s => {   // sculpted ears: a rolled rim around a hollow, with a little fold inside
+    if (!o.noEars) [-1, 1].forEach(s => {   // sculpted ears: a rolled rim around a hollow, with a little fold inside
       const smax = (a, b, kk) => -smin(-a, -b, kk);
       const ear = p => { let d = sdEll(p, [0, 0, 0], [10, 11, 4.6]); d = smax(d, -sdEll(p, [-s * 1, -.5, 4.2], [6.6, 7.6, 3.6]), 1.6); return smin(d, sdCap(p, [-s * 3.5, 3, 1.6], [-s * 1, -3.5, 1.8], 1.5, 1.2), 1.4); };
       const e = node(head, s * 48 * k, -2 * k, 3 * k); e.rotation.y = s * .35; e.scaling.setAll(1.3);
@@ -770,6 +869,13 @@ function buildSquatch(o = {}) {
       }
       sets.forEach((ss, i) => part(BABYLON.Mesh.MergeMeshes(ss, true), head, 0, 0, 0, hm[i]));
       part(sphere(1, 12), head, 0, 39 * k, 3 * k, hm[0], 34 * k, 14 * k, 32 * k);
+    } else if (o.topknot) {   // Mama: a soft swept-up topknot, like a fluffy bun
+      tuft(0, 44, -6, 26, 14, 32, .25); tuft(0, 54, -8, 20, 16, 20, .1); tuft(0, 62, -9, 13, 11, 13, 0);
+    } else if (o.bangs) {   // a yeti's shaggy fringe falling over the brow (stopping above the eyes) and a big shaggy crown
+      const n = o.bangs, w = o.grump ? 1.15 : 1;
+      tuft(0, 44, -6, 30 * w, 15, 34, .3); tuft(0, 48, -14, 22 * w, 12, 26, .55);
+      for (let i = 0; i < n; i++) { const t = n > 1 ? i / (n - 1) - .5 : 0, x = t * 44, y = 24 - Math.abs(t) * 10; tuft(x, y, Math.sqrt(Math.max(0, 47 * 47 - x * x - y * y)) - 2, 16 * w, 20 * w, 13, -.6, t * .9); }
+      [-1, 1].forEach(sd => tuft(sd * 41, -6, 16, 13, 22 * w, 14, 0, sd * .25));   // shaggy sideburns
     } else { tuft(0, 44, -4, 22, 12, 30, .3); tuft(0, 47, -11, 13, 9, 22, .55); }
     for (let i = 0; i < 0; i++) {   // (was a shaggy mane ring; it made the face read as a mask) framing the face, fullest at the cheeks and under the chin
       const a = i / 20 * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), x = 31 * ca, y = -6 + 36 * sa, z = Math.sqrt(Math.max(0, 47 * 47 - x * x - y * y)) * .88, big = sa < -.2 ? 17 : Math.abs(ca) > .6 ? 15 : 12;
@@ -803,6 +909,8 @@ function buildSquatch(o = {}) {
     [-3.7, 3.7].forEach(x => part(sphere(1, 8), head, x * k, -17.3 * k, mz + mc - .5 * k, brown, 1.8 * k, 1.6 * k, 2 * k));   // dark inside the nostrils
     { const smile = BABYLON.MeshBuilder.CreateTube('smile', { path:[[89, 103.5], [92, 105.6], [96, 107.3], [100, 107.9], [104, 107.3], [108, 105.6], [111, 103.5]].map(([ax, ay]) => onMuz(ax, ay, .3 * k)), radius:1.05 * k, tessellation:6, cap:BABYLON.Mesh.CAP_ALL }, scene); part(smile, head, 0, 0, 0, brown); }
     const rim = flat(o.rim || '#8f6238');
+    if (o.yeti) part(sphere(1, 14), head, 0, -15 * k, mz + mc - 1 * k, dark, 13 * k, 8.5 * k, 7.5 * k);   // a yeti's big black button nose
+    if (o.fang) { const f = part(BABYLON.MeshBuilder.CreateCylinder('fang', { height:4.6 * k, diameterTop:0, diameterBottom:3 * k, tessellation:6 }, scene), head, 0, 0, 0, white); f.position.copyFrom(onMuz(95.5, 109, .2 * k)); f.rotation.x = Math.PI; }
     dark.disableLighting = true; dark.emissiveColor = hex('#0b0807');
     const blush = flat('#e8826e'); blush.alpha = .5; blush.emissiveColor = hex('#5a2218');
     [-1, 1].forEach(sd => part(sphere(1, 12), head, sd * 15.5 * k, -12.5 * k, 45.6 * k, blush, 7.4 * k, 5.4 * k, 2.6 * k));   // rosy cheeks
@@ -813,11 +921,82 @@ function buildSquatch(o = {}) {
       eyes.push(e);
     });
   }
+  if (o.bigFeet && (o.brows || o.lashes)) {   // expression: brows (kind or grumpy) and Mama's long lashes, sitting on the face around the button eyes
+    const HRr = 46.7, onF = (x, y, out) => new V3(x * k, y * k, (Math.sqrt(Math.max(0, HRr * HRr - x * x - y * y)) + out) * k);
+    const browM = mat(o.browCol || o.furDk, { spec:.02 }), lashM = mat('#14100c', { spec:.1 });
+    [-1, 1].forEach(sd => {
+      if (o.brows) { const b = part(sphere(1, 12), head, 0, 0, 0, browM, (o.brows === 'grump' ? 11 : 8.5) * k, (o.brows === 'grump' ? 3.6 : 2.4) * k, 3 * k); b.position.copyFrom(onF(sd * 11.5, o.brows === 'grump' ? 6.5 : 8.5, 1.2)); b.rotation.set(-.35, sd * .25, o.brows === 'grump' ? sd * .42 : -sd * .2); }
+      if (o.lashes) for (let j = 0; j < 3; j++) { const th = .55 + j * .32, dir = new V3(sd * Math.cos(th), Math.sin(th), .35).normalize(), base = onF(sd * (11 + Math.cos(th) * 7), -4.5 + Math.sin(th) * 7.6, 1.5);
+        const l = part(BABYLON.MeshBuilder.CreateCapsule('lash', { radius:.75 * k, height:5.5 * k, tessellation:6 }, scene), head, 0, 0, 0, lashM); l.position.copyFrom(base.add(dir.scale(2.2 * k)));
+        l.rotationQuaternion = BABYLON.Quaternion.FromUnitVectorsToRef(new V3(0, 1, 0), dir, new BABYLON.Quaternion()); }
+    });
+  }
+  if (o.scarf) {   // Yuki's knitted scarf: a soft wrap that dips at the front, a knot, and two flat striped tails with a tassel fringe
+    const knitTex = (nm, stripes) => { const t = new BABYLON.DynamicTexture(nm + o.scarf, { width:256, height:256 }, scene, true), c = t.getContext(), base = hex(o.scarf), dk = base.scale(.72).toHexString(), lt = BABYLON.Color3.Lerp(base, new C3(1, 1, 1), .18).toHexString();
+      c.fillStyle = o.scarf; c.fillRect(0, 0, 256, 256);
+      if (stripes) [[56, 88], [168, 200]].forEach(([a, b]) => { c.fillStyle = '#f6efe4'; c.fillRect(0, a, 256, b - a); });
+      for (let x = 0; x < 256; x += 16) { c.fillStyle = 'rgba(0,0,0,.16)'; c.fillRect(x + 13, 0, 3, 256); c.fillStyle = 'rgba(255,255,255,.1)'; c.fillRect(x + 2, 0, 3, 256); }   // ribbing
+      for (let y = 0; y < 256; y += 8) for (let x = 0; x < 256; x += 8) { c.strokeStyle = 'rgba(0,0,0,.2)'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(x + .5, y); c.lineTo(x + 4, y + 7); c.lineTo(x + 7.5, y); c.stroke(); }   // knit stitches
+      t.update(); return t; };
+    const knit = knitTex('knitW', false), kM = sm(knit, emit); kM.backFaceCulling = false; kM.specularColor = new C3(0, 0, 0); kM.emissiveColor = hex(o.scarf).scale(.12);
+    const kTail = sm(knitTex('knitT', true), emit); kTail.backFaceCulling = false; kTail.specularColor = new C3(0, 0, 0); kTail.emissiveColor = hex(o.scarf).scale(.12);
+    const Y0 = (o.yeti ? 38 : 33) * k, RX = (o.yeti ? 36 : 27) * k, RZ = (o.yeti ? 32 : 24) * k, TH = (o.yeti ? 9 : 6) * k;
+    const loop = []; for (let i = 0; i <= 48; i++) { const a = i / 48 * Math.PI * 2, f = Math.max(0, Math.cos(a)); loop.push(new V3(Math.sin(a) * RX * (1 + f * .06), Y0 - f * f * 7 * k, Math.cos(a) * RZ * (1 + f * .12))); }
+    const wrap = BABYLON.MeshBuilder.CreateTube('scarf', { path:loop, radiusFunction:(i) => TH * (1 + .1 * Math.sin(i * 1.7)) * (1 - .25 * Math.abs(Math.sin(i / 48 * Math.PI * 2))), tessellation:14, cap:BABYLON.Mesh.NO_CAP }, scene);
+    knit.uScale = 8; part(wrap, torso, 0, 0, 0, kM); wrap.scaling.y = 1.45;   // a soft, folded band rather than a round tube
+    { const w2 = wrap.clone('scarf2'); w2.parent = torso; w2.position.set(0, -TH * 1.3, TH * .3); w2.rotation.set(.12, .4, .05); w2.scaling.set(1.06, 1.35, 1.08); w2.material = kM; meshes.push(w2); }   // wrapped round twice
+    const kx = RX * .45, kz = RZ * 1.1 + TH * .4, ky = Y0 - 6 * k;
+    part(sphere(1, 16), torso, kx, ky, kz, kM, TH * 2.5, TH * 2.1, TH * 1.7);   // the knot
+    const shape = [new V3(-6 * k, -1.4 * k, 0), new V3(6 * k, -1.4 * k, 0), new V3(6.4 * k, 1.4 * k, 0), new V3(-6.4 * k, 1.4 * k, 0), new V3(-6 * k, -1.4 * k, 0)].map(v => v.scale(o.yeti ? 1.25 : 1));
+    [[0, 1, 0], [1, .78, .25]].forEach(([n, len, sw]) => {   // two tails falling over the chest, the back one a little shorter and swung aside
+      const pts = []; for (let i = 0; i <= 12; i++) { const t = i / 12, yy = ky - t * len * (o.yeti ? 52 : 40) * k, zz = kz + (n ? -2 : 1.5) * k + Math.sin(t * 2.2) * 4 * k + t * t * (o.yeti ? 6 : 3) * k; pts.push(new V3(kx + (sw * 10 + Math.sin(t * 3) * 2.5) * k, yy, zz)); }
+      const tail = BABYLON.MeshBuilder.ExtrudeShape('scarfT', { shape, path:pts, cap:BABYLON.Mesh.CAP_ALL, sideOrientation:BABYLON.Mesh.DOUBLESIDE }, scene);
+      part(tail, torso, 0, 0, 0, kTail);
+      const end = pts[pts.length - 1];
+      for (let f = -2; f <= 2; f++) { const fr = part(BABYLON.MeshBuilder.CreateCapsule('fringe', { radius:1 * k, height:(5 + (f & 1) * 1.2) * k, tessellation:6 }, scene), torso, end.x + f * 2.6 * k * (o.yeti ? 1.25 : 1), end.y - 3 * k, end.z, f % 2 ? kM : mat('#fbf3e6', { spec:.02 })); fr.rotation.z = f * .06; }
+    });
+  }
+  if (o.apron) {   // Mama's apron: soft cream with a heart on the pocket
+    const ap = mat('#fbf3e2', { spec:.02 }), hrt = mat('#ff8fb1', { spec:.05 });
+    part(sphere(1, 24), torso, 0, -6 * k, 20 * k, ap, 58 * k, 66 * k, 30 * k);
+    part(BABYLON.MeshBuilder.CreateTorus('apS', { diameter:72 * k, thickness:3 * k, tessellation:30 }, scene), torso, 0, -4 * k, -1 * k, ap, 1, 1, .9);
+    const hp = node(torso, 0, -14 * k, 35.5 * k); [-1, 1].forEach(sd => part(sphere(1, 10), hp, sd * 2.4 * k, 1.5 * k, 0, hrt, 6 * k, 6 * k, 2.4 * k)); { const tip = part(sphere(1, 10), hp, 0, -2 * k, 0, hrt, 5.4 * k, 6.4 * k, 2.4 * k); tip.rotation.z = Math.PI / 4; }
+  }
+  if (o.pearls) {   // Mama's string of pearls, resting round the top of her chest
+    const pm = mat('#fff6ec', { spec:.9 }); for (let i = 0; i < 13; i++) { const a = (i / 12 - .5) * 2.3; part(sphere(1, 10), torso, Math.sin(a) * 30 * k, (31 - Math.cos(a * .9) * 8) * k, Math.cos(a) * 30.5 * k, pm, 6.4 * k, 6.4 * k, 6.4 * k); } }
+  if (o.plump) torso.scaling.set(o.plump, 1, o.plump);
   if (o.flower) {   // Mama wears a flower
-    const f = node(head, .3, .32, .12);
+    const f = node(head, o.bigFeet ? .22 : .3, o.bigFeet ? .5 : .32, o.bigFeet ? .2 : .12);
     for (let i = 0; i < 5; i++) { const p = part(sphere(.16, 8), f, Math.cos(i * 1.256) * .09, Math.sin(i * 1.256) * .09, 0, mat('#ff8fb1')); p.scaling.z = .5; }
     part(sphere(.1, 8), f, 0, 0, .03, mat('#ffe066'));
     f.rotation.y = .5;
+  }
+  if (o.yeti) {   // a yeti: a big shaggy coat of soft fuzzy clumps that droop, white on top and blue-tinged underneath
+    const fz = (nm, oo) => [1, .66, .33, 0].map(t => fuzzMat(fuzzTex(nm, 512, 256, oo, null, 1.6, t, 1.7), '#3c4a58'));   // lit a little from within, so the white reads as snow, not grey
+    const furW = fz('yfW' + o.furDk, { ...o, furDk:o.fur, fur:'#ffffff', furLt:'#ffffff' }), furB = fz('yfB' + o.furDk, { ...o, furDk:o.furDk, fur:o.fur, furLt:o.furLt });
+    const locks = (parent, cx, cy, cz, rx, ry, rz, n, l0, l1, droop, w, keep, seed) => {
+      const r = rng(seed), sets = [[], []];
+      for (let i = 0; i < n; i++) {
+        const uu = r() * 2 - 1, a = r() * 6.283, q = Math.sqrt(1 - uu * uu), nx = q * Math.cos(a), ny = uu, nz = q * Math.sin(a), px = nx * rx, py = ny * ry, pz = nz * rz;
+        if (keep && !keep(px, py, pz)) continue;
+        let dx = nx * .8 + (r() - .5) * .4, dy = ny * .8 - droop * (.8 + r() * .4), dz = nz * .8 + (r() - .5) * .4; const dl = Math.hypot(dx, dy, dz); dx /= dl; dy /= dl; dz /= dl;
+        const len = (l0 + r() * (l1 - l0)) * k, ww = (w + r() * w * .5) * k, cl = BABYLON.MeshBuilder.CreateSphere('clump', { diameter:1, segments:6 }, scene);
+        cl.scaling.set(ww, len, ww * .75);
+        cl.position.set((cx + px) * k + dx * len * .3, (cy + py) * k + dy * len * .3, (cz + pz) * k + dz * len * .3);
+        cl.rotationQuaternion = BABYLON.Quaternion.FromUnitVectorsToRef(new V3(0, 1, 0), new V3(dx, dy, dz), new BABYLON.Quaternion());
+        sets[parent !== head && (ny < -.15 || (ny < .3 && r() < .35)) ? 1 : 0].push(cl);   // the head stays snowy white
+      }
+      sets.forEach((ss, i) => ss.length && part(BABYLON.Mesh.MergeMeshes(ss, true), parent, 0, 0, 0, i ? furB : furW));
+    };
+    const face = (x, y, z) => z > 14 && Math.abs(x) < 30 && y < 12 && y > -46;   // keep the face clear
+    locks(head, 0, 0, 0, 44, 44, 44, 280, 24, 38, .9, 10, (x, y, z) => !face(x, y, z), 11);                  // a big soft crown
+    locks(head, 0, 0, 0, 44, 44, 44, 80, 18, 24, 2.2, 8, (x, y, z) => z > 16 && y > 16 && Math.abs(x) < 34, 12);    // the fringe, falling over the brow
+    locks(head, 0, 0, 0, 44, 44, 44, 70, 26, 40, 1.8, 9, (x, y, z) => Math.abs(x) > 24 && y < 12, 13);            // shaggy cheeks
+    locks(torso, 0, 0, 0, 33 * (o.plump || 1), 40, 29 * (o.plump || 1), 420, 34, 52, 2, 11, o.scarf ? (x, y, z) => !(z > 8 && x > -4 && x < 34 && y > -30) : null, 14);   // the body (leaving the scarf's tails showing)
+    arms.forEach((a, i) => { if (!a.rest) return; const E = a.L1;
+      locks(a.rest, 0, -E / k / 2, 0, 12, E / k / 2 + 6, 12, 70, 24, 36, 2, 9, null, 20 + i);
+      locks(a.elbow, 0, -E / k / 2, 0, 11, E / k / 2 + 4, 11, 70, 26, 42, 2.4, 9, null, 30 + i); });          // long locks falling past the wrists
+    legs.forEach((h, i) => locks(h, 0, -14, 0, 16, 18, 16, 60, 22, 32, 2, 9, null, 40 + i));
   }
   // the inner fur layers: copies of each fuzzy shell, a little smaller each time
   meshes.filter(m => m.fuzzSet).forEach(m => {
@@ -1610,7 +1789,7 @@ function getBob() {   // cousin Bob, after the red plush toy with the wild blond
 }
 function getYeti(i) {
   if (!YETIS[i]) {
-    const y = buildSquatch({ fur:'#eef3f7', furDk:'#c3d2de', furLt:'#ffffff', tan:'#bcd8ea', tanDk:'#97bcd4', muzzle:'#d8eaf5', line:'#7f9db4', emit:'#1a2630', scale:1.7 });
+    const grump = i === 0, y = buildSquatch({ bigFeet:true, plain:true, yeti:true, noEars:true, fur:'#eaf1f8', furDk:grump ? '#a3bbd6' : '#afc5de', furLt:'#ffffff', tan:'#8fa1b6', tanDk:'#76899f', muzzle:'#a7b7c9', line:'#8fa1b6', rim:'#5f7288', claws:'#e98a6c', emit:'#1a2630', scale:grump ? 1.95 : 1.8, shag:1.5, fang:grump, scarf:grump ? null : '#c8202e', plump:grump ? 1.3 : 1.2 });   // after the shaggy watercolour yetis: Grumbo (0) is bigger with a little fang; Yuki (1) wears her scarf   // Grumbo (0) is shaggier with a scowl; Yuki (1) wears her scarf
     y.meshes.forEach(m => { shadows.addShadowCaster(m); m.metadata = { live:true }; });
     YETIS[i] = y;
   }
@@ -1795,11 +1974,11 @@ function say(lines, done) {
   if (!lines || !lines.length) { if (done) done(); return; }
   TALK = { lines, i:-1, done, prev:state, chars:0 };
   state = 'talk'; P.vx = P.vz = 0; input.jumpPressed = false;
-  $('talk').classList.add('on'); nextLine();
+  $('talk').classList.add('on'); document.body.classList.add('talking'); nextLine();
 }
 function nextLine() {
   TALK.i++;
-  if (TALK.i >= TALK.lines.length) { const d = TALK.done; $('talk').classList.remove('on'); state = TALK.prev === 'talk' ? 'play' : TALK.prev; TALK = null; input.jumpPressed = false; if (d) d(); return; }
+  if (TALK.i >= TALK.lines.length) { const d = TALK.done; $('talk').classList.remove('on'); document.body.classList.remove('talking'); state = TALK.prev === 'talk' ? 'play' : TALK.prev; TALK = null; input.jumpPressed = false; if (d) d(); return; }
   const [who, text] = TALK.lines[TALK.i], c = CAST[who] || CAST.squatchy;
   $('talkName').textContent = c.name; $('talkPic').style.background = c.bg;
   $('talkPic').innerHTML = c.img ? `<img src="${c.img}" alt="">` : `<span>${c.emoji}</span>`;
@@ -2032,15 +2211,16 @@ const PENNY_OVERHEAR = [
   [['penny', '(to herself) Frosty Peak. One last chance for the photo of the century!']],
 ];
 const TRAILS = [   // trailhead spots round the valley, in story order
-  { x:-76, z:4, dir:'west' }, { x:-54, z:-62, dir:'southwest' }, { x:0, z:-78, dir:'south' }, { x:-56, z:58, dir:'northwest' },
-  { x:54, z:-62, dir:'southeast' }, { x:78, z:4, dir:'east' }, { x:60, z:56, dir:'northeast' }, { x:30, z:80, dir:'north' },
+  { x:-56, z:58, dir:'northwest' }, { x:-76, z:4, dir:'west' }, { x:-54, z:-62, dir:'far west' },   // Act I
+  { x:30, z:80, dir:'north' }, { x:60, z:56, dir:'northeast' }, { x:78, z:4, dir:'east' },              // Act II
+  { x:54, z:-62, dir:'southeast' }, { x:0, z:-78, dir:'south' },                                        // Act III
 ];
 const chapter = () => PLACES.filter(p => SAVE.done[p.id]).length;
 function mainObjective() {
   const ch = chapter();
   if (ch >= PLACES.length) return SAVE.party ? 'Our secret is safe! Explore, or replay any place.' : 'Go home to Mama\'s Den for the party!';
   const p = PLACES.findIndex(q => !SAVE.done[q.id]);
-  return `Take the ${TRAILS[p].dir} trail to ${PLACES[p].name}`;
+  return `Follow the gold marker to Chapter ${p + 1}: ${PLACES[p].name}`;
 }
 
 /* ---------- Squatch Valley: the hub you walk around ---------- */
@@ -2052,6 +2232,20 @@ function signTex(text, sub, bg = '#6b4423') {
   t.update(); const m = new BABYLON.StandardMaterial('signM', scene); m.diffuseTexture = t; m.emissiveColor = hex('#141414'); m.specularColor = C3.Black();
   LV.disposables.push(m, t); return m;
 }
+function actGate(a, x, z, sub) {   // a big painted gate where each act's road leaves the village green
+  const face = Math.atan2(x, z), n = new BABYLON.TransformNode('gate', scene); n.parent = LV.root; n.position.set(x, LV.hf(x, z), z); n.rotation.y = face;
+  const P_ = (m, px, py, pz, material) => { m.parent = n; at(m, px, py, pz); m.material = material; m.isPickable = false; shadows.addShadowCaster(m); m.receiveShadows = true; return m; };
+  const col = mat(a.col), dk = mat(a.dk);
+  [-1, 1].forEach(sd => { P_(cylT(.42, .55, 6.4, 10, M.bark), sd * 3.6, 3.2, 0, M.bark); P_(sphere(.9, 12), sd * 3.6, 6.7, 0, col); addCyl(x + Math.cos(face) * sd * 3.6, z - Math.sin(face) * sd * 3.6, .55, 40, -1); });
+  const beam = P_(cylT(.38, .38, 8.6, 10, M.bark), 0, 6.1, 0, M.bark); beam.rotation.z = Math.PI / 2;
+  P_(box(6.6, 1.9, .2, dk), 0, 4.8, 0, dk);
+  const t = new BABYLON.DynamicTexture('gateT', { width:640, height:184 }, scene, false), c = t.getContext();
+  c.fillStyle = a.col; c.fillRect(0, 0, 640, 184); c.strokeStyle = a.dk; c.lineWidth = 12; c.strokeRect(6, 6, 628, 172);
+  c.fillStyle = '#fff'; c.textAlign = 'center'; { const tt = `${a.n} · ${a.name}`; let fs = 64; do { c.font = `700 ${fs}px Fredoka, sans-serif`; fs -= 2; } while (c.measureText(tt).width > 590 && fs > 30); c.fillText(tt, 320, 92); } c.font = '500 34px Fredoka, sans-serif'; c.fillStyle = 'rgba(255,255,255,.92)'; c.fillText(sub, 320, 148); t.update();
+  const sm = new BABYLON.StandardMaterial('gateM', scene); sm.emissiveTexture = t; sm.disableLighting = true; sm.fogEnabled = false; LV.disposables.push(sm, t);
+  [0, Math.PI].forEach(r => { const pl = P_(BABYLON.MeshBuilder.CreatePlane('gateP', { width:6.4, height:1.84 }, scene), 0, 4.8, r ? .12 : -.12, sm); pl.rotation.y = r; });
+  LV.keep && LV.keep.push([x, z, 5]);
+}
 function trailhead(i) {
   const T = TRAILS[i], p = PLACES[i], open = unlocked(i), face = Math.atan2(-T.x, -T.z);   // faces the den
   const n = new BABYLON.TransformNode('arch', scene); n.parent = LV.root; n.position.set(T.x, LV.hf ? LV.hf(T.x, T.z) : 0, T.z); n.rotation.y = face;
@@ -2059,7 +2253,7 @@ function trailhead(i) {
   [-1, 1].forEach(s => { P_(cylT(.5, .65, 5, 10, M.bark), s * 2.6, 2.5, 0, M.bark); P_(sphere(.5, 10), s * 2.6, 5.15, 0, open ? mat('#ffd86a', { emit:'#ffb020' }) : mat('#666666')); });
   const beam = P_(cylT(.45, .45, 6.4, 10, M.bark), 0, 4.6, 0, M.bark); beam.rotation.z = Math.PI / 2;
   P_(box(4.4, 1.3, .16, M.wood), 0, 3.6, .1, M.wood);
-  const sm = signTex(p.name, open ? (SAVE.done[p.id] ? '★'.repeat(starsOf(p.id).filter(Boolean).length) + ' ' + '☆'.repeat(3 - starsOf(p.id).filter(Boolean).length) : 'Open!') : 'Closed');
+  const sm = signTex(p.name, !open ? `${actOf(p.id).n} · Chapter ${i + 1} · Closed` : SAVE.done[p.id] ? '★'.repeat(starsOf(p.id).filter(Boolean).length) + ' ' + '☆'.repeat(3 - starsOf(p.id).filter(Boolean).length) : `${actOf(p.id).n} · Chapter ${i + 1} · Open!`);
   [0, Math.PI].forEach(r => { const pl = P_(BABYLON.MeshBuilder.CreatePlane('signP', { width:4.3, height:1.25 }, scene), 0, 3.6, .1 + (r ? .09 : -.09), sm); pl.rotation.y = r; });
   [-1, 1].forEach(s => { const cx = T.x + Math.cos(face) * s * 2.6, cz = T.z - Math.sin(face) * s * 2.6; addCyl(cx, cz, .6, 40, -1); });
   if (!open) {   // a fallen log and a boulder block the trail until the story gets here
@@ -2796,7 +2990,8 @@ function reefH(x, z) {
   h = lerp(h, -2.4 + n2 * .6, sstep(9, 3.5, Math.abs(z - 100)) * sstep(62, 52, Math.abs(x)) * sstep(6, 10.5, Math.abs(x)));   // the reef wall, with the Arch gap in the middle
   h = lerp(h, -18, sstep(17, 8, Math.hypot(x - 46, z - 74)));                                // the Blue Hole
   h = lerp(h, .9 + n2 * .1, sstep(25, 9, d0));                                               // Bob's little beach
-  const far = Math.hypot(x, z - 50); h = lerp(h, 1 + (.5 + n * .4) * sstep(150, 205, far) * 30, sstep(130, 150, far));   // the dunes all round the bay
+  const far = Math.hypot(x, z - 50), shore = sstep(-48, -78, z + n * 10);   // open ocean out past the reef, and only a low palm shore behind Bob's beach
+  h = lerp(h, lerp(-24 + n * 2, 1.1 + (.5 + n * .4) * 3, shore), sstep(130, 150, far));
   return h;
 }
 // a floating dive flag
@@ -2809,26 +3004,29 @@ function diveBuoy(x, z) {
 }
 function buildReef() {
   LV.swim = true; LV.swimBox = [-136, 136, -92, 192]; LV.scuba = true; LV.underFog = [3, 88, '#0786cc']; LV.stings = 0;
-  LV.startSeason = 1; LV.noSeasonTurn = true; LV.startHour = 12.5; LV.waterTint = '#12b4bc'; lookWater().albedoColor = hex(LV.waterTint);
+  LV.startSeason = 1; LV.noSeasonTurn = true; LV.startHour = 12.5; LV.waterTint = '#0a8fb0'; LV.waterAlpha = .42;
+  { const day = [, '#0656c8', '#1f9be8', '#8fdcf6', '#9cdff0', '#fff3d6', 1.3, .35, .82, '#e8f6ff', .5, 0]; LV.noFall = true;   // a tropical sky: deep blue overhead, clear turquoise haze, strong white sun
+    LV.skyKeys = SKY_KEYS.map(k => k[0] >= 9 && k[0] <= 16.5 ? [k[0], ...day.slice(1)] : k); } lookWater().albedoColor = hex(LV.waterTint); lookWater().alpha = LV.waterAlpha;
   const H = reefH, rnd = (a, b) => a + Math.random() * (b - a), far = (x, z) => Math.hypot(x, z - 50);
   { const lin = c => hex(c).toLinearSpace(), deep = lin('#1f6aa8'), grass = lin('#5fa04a'), rubble = lin('#f2b0a0'), ripple = lin('#fff4d6'), crustP = lin('#7a2a9e'), crustO = lin('#e0581a'), crustG = lin('#2a9a58'), crustY = lin('#e8b41c');
-    landGround({ H, zone:() => KN_ZONE, pathD:() => 99, bottom:-26, bare:() => true, pal:{ g1:'#e8cf98', g2:'#dcbf86', g3:'#f0dcae', dirt:'#dcc08c', rock:'#d89a80', rock2:'#a8685c', high:'#e8d09c', bed:'#dcc08a' },
+    landGround({ H, zone:() => KN_ZONE, pathD:() => 99, bottom:-26, bare:() => true, pal:{ g1:'#f0cf8e', g2:'#e2b878', g3:'#f7dda4', dirt:'#dcb47c', rock:'#d89a80', rock2:'#a8685c', high:'#e8d09c', bed:'#dcc08a' },
       tint:(x, z, h, mix) => {
         if (h < -1.5) {   // white coral sand, with sea-grass meadows, pink coral rubble round the heads, sand ripples, and the Blue Hole going dark blue
           mix(ripple, Math.pow(Math.abs(Math.sin(x * .9 + z * .35 + fbm(x * .1, 2, z * .1) * 4)), 8) * .35);
           mix(grass, sstep(.18, .38, fbm(x * .035, 6.6, z * .035)) * sstep(-7, -10, h) * .7);
           for (const [bx, bz, r] of REEF_HEADS) mix(rubble, sstep(r * 1.6, r * .9, Math.hypot(x - bx, z - bz)) * .45);
-          mix(deep, sstep(-11.5, -17.5, h) * .85); }
+          mix(lin('#22b2c0'), sstep(-1.2, -4.5, h) * .5);   // seen from above, the shallows go turquoise, then blue over the deep
+          mix(deep, sstep(-9, -17.5, h) * .85); }
         let on = 0; for (const [bx, bz, r] of REEF_HEADS) on = Math.max(on, sstep(r * 1.15, r * .75, Math.hypot(x - bx, z - bz)));   // the coral heads are crusted with patches of living colour, one colour to a patch
         if (on > 0) { const a = fbm(x * .11, 1.7, z * .11), b = fbm(x * .19, 9.2, z * .19), c = fbm(x * .07, 4.1, z * .07), opts = [[crustP, a - .1], [crustO, b - .14], [crustG, c - .06], [crustY, -a - .22]];
           let pick = opts[0]; for (const o of opts) if (o[1] > pick[1]) pick = o;
           mix(pick[0], sstep(-.02, .08, pick[1]) * on * .95);
           mix(ripple, Math.pow(Math.abs(Math.sin(x * 2.2 + fbm(x * .3, 3, z * .3) * 6) * Math.sin(z * 2.2)), 6) * on * .22); } } }); }
-  lookSky();
+  lookSky(); scene.meshes.forEach(m => { if (m.name === 'ridge') m.setEnabled(false); });   // no mountains out at sea: just the ocean horizon
   LV.cp = { x:0, y:H(0, 2), z:2, face:0 };
   // ---- under the water: rich blues, more colour and contrast, a softer glow, light shafts from the surface and caustics rippling over the sand ----
   { const ip = pipe.imageProcessing, keep = { glow:glow.intensity, con:ip.contrast, curves:ip.colorCurvesEnabled }; let on = false;
-    LV.underSet = u => { if (u === on) return; on = u; glow.intensity = u ? .25 : keep.glow; $('underwater').classList.toggle('reef', u); ip.contrast = u ? 1.32 : keep.con; ip.colorCurvesEnabled = u || keep.curves; if (u) { if (!ip.colorCurves) ip.colorCurves = new BABYLON.ColorCurves(); ip.colorCurves.globalSaturation = 38; } shafts.forEach(sh => sh.m.setEnabled(u)); };
+    LV.underSet = u => { if (u === on) return; on = u; if (LV.caust) LV.caust.setEnabled(u); glow.intensity = u ? .25 : keep.glow; $('underwater').classList.toggle('reef', u); ip.contrast = u ? 1.32 : keep.con; ip.colorCurvesEnabled = u || keep.curves; if (u) { if (!ip.colorCurves) ip.colorCurves = new BABYLON.ColorCurves(); ip.colorCurves.globalSaturation = 38; } shafts.forEach(sh => sh.m.setEnabled(u)); };
     LV.underLight = () => { sun.diffuse.set(.72, .96, 1); hemi.intensity *= .85; pipe.imageProcessing.exposure *= .88; };
     LV.disposables.push({ dispose:() => LV.underSet(false) });
     const tile = (w, f) => { const t = new BABYLON.DynamicTexture('caust', w, scene, true), c = t.getContext(), img = c.createImageData(w, w), T = 6.2832 / w;   // a tiling web of bright caustic lines
@@ -2838,7 +3036,7 @@ function buildReef() {
     const N = 120, X0 = -136, X1 = 136, Z0 = -92, Z1 = 192, pos = [], col = [], uv = [], idx = [];
     for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const x = lerp(X0, X1, i / N), z = lerp(Z0, Z1, j / N), h = H(x, z); pos.push(x, h + .07, z); uv.push(x / 11, z / 11); col.push(1, 1, 1, sstep(-1.4, -3.4, h) * (1 - sstep(-12, -18, h) * .7) * .8); }
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i; idx.push(a, a + 1, a + N + 1, a + 1, a + N + 2, a + N + 1); }
-    const cm = new BABYLON.Mesh('caustics', scene), vd = new BABYLON.VertexData(); vd.positions = pos; vd.indices = idx; vd.colors = col; vd.uvs = uv; vd.normals = pos.map((_, k) => k % 3 === 1 ? 1 : 0); vd.applyToMesh(cm); cm.hasVertexAlpha = true;
+    const cm = LV.caust = new BABYLON.Mesh('caustics', scene), vd = new BABYLON.VertexData(); cm.setEnabled(false); vd.positions = pos; vd.indices = idx; vd.colors = col; vd.uvs = uv; vd.normals = pos.map((_, k) => k % 3 === 1 ? 1 : 0); vd.applyToMesh(cm); cm.hasVertexAlpha = true;
     const mm = new BABYLON.StandardMaterial('caustM', scene); mm.disableLighting = true; mm.diffuseColor = C3.Black(); mm.specularColor = C3.Black(); mm.emissiveColor = hex('#eafcff'); mm.opacityTexture = ta; mm.emissiveTexture = tb; mm.disableDepthWrite = true; mm.zOffset = -2; cm.material = mm; own(cm); glow.addExcludedMesh(cm); LV.disposables.push(mm);
     LV.anims.push(() => { const t = LV.t; ta.uOffset = t * .021 + Math.sin(t * .37) * .04; ta.vOffset = t * .013; tb.uOffset = -t * .017; tb.vOffset = t * .019 + Math.cos(t * .29) * .05; });
     const st = new BABYLON.DynamicTexture('shaftT', { width:64, height:256 }, scene, false), sc = st.getContext();   // a soft beam of light, bright at the top, fading out going down
@@ -3221,7 +3419,7 @@ let LOOK_TREE = null;
 // place one kit model: h = how tall it should stand, r = how wide its solid trunk or body is (0 = walk through)
 function kit(name, x, z, h, o = {}) {
   const c = KIT_CACHE[name]; if (!c) return null;
-  if (LV.hf && o.top == null && /^tree/.test(name)) { let lo = 1e9, hi = -1e9; for (let i = 0; i < 8; i++) { const g = LV.hf(x + Math.cos(i * .785) * 2, z + Math.sin(i * .785) * 2); lo = Math.min(lo, g); hi = Math.max(hi, g); } if (hi - lo > 5.2 || lo < LV.waterY + .35) return null; }   // trees only grow on gentle ground, never out of a cliff
+  if (LV.hf && o.top == null && /^tree/.test(name)) { let lo = 1e9, hi = -1e9, lo2 = 1e9, hi2 = -1e9; for (let i = 0; i < 8; i++) { const c = Math.cos(i * .785), sn = Math.sin(i * .785), g = LV.hf(x + c * 2, z + sn * 2), g2 = LV.hf(x + c * 4.5, z + sn * 4.5); lo = Math.min(lo, g); hi = Math.max(hi, g); lo2 = Math.min(lo2, g2); hi2 = Math.max(hi2, g2); } if (hi - lo > 1.8 || hi2 - lo2 > 3.6 || lo < LV.waterY + .35) return null; }   // trees only grow on gentle ground, never out of a cliff
   if (/^tree/.test(name) && !c.treeMat) { c.treeMat = true; c.meshes.forEach(m => { if (m.material) { LOOK_TREE = LOOK_TREE || m.material.clone('treeM'); m.material = LOOK_TREE; } }); }
   const e = c.instantiateModelsToScene(n => n, false, { doNotInstantiate:!o.inst }), hold = new BABYLON.TransformNode('kit', scene); hold.parent = LV.root;
   e.rootNodes.forEach(n => { n.parent = hold; });
@@ -3240,10 +3438,13 @@ function kit(name, x, z, h, o = {}) {
    the Mushroom Grove to the east, Crystal Hollow to the south, and floating islands climbing into the sky. ---- */
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const polyD = (pts, x, z) => { let best = 1e9; for (let i = 0; i < pts.length - 1; i++) { const [x0, z0] = pts[i], [x1, z1] = pts[i + 1], vx = x1 - x0, vz = z1 - z0, u = clamp(((x - x0) * vx + (z - z0) * vz) / (vx * vx + vz * vz), 0, 1); best = Math.min(best, Math.hypot(x - x0 - vx * u, z - z0 - vz * u)); } return best; };
-const LOOK_PATHS = [[[0, -30], [1.5, -16], [-2.5, -8], [-3, 0], [1, 7], [2, 14], [3, 17]], [[-3, 0], [16, 6], [30, 15], [41, 18], [58, 20], [80, 20]], [[0, -30], [3, -44], [7, -60], [10, -80]], [[-3, 0], [-22, -2], [-41, -5]], [[1, 7], [-12, 22], [-23, 32]], [[2, 14], [14, 40], [16, 70], [10, 96]]];
+const LOOK_PATHS = [[[0, -30], [1.5, -16], [-2.5, -8], [-3, 0], [1, 7], [2, 14], [3, 17]], [[-3, 0], [16, 6], [30, 15], [41, 18], [58, 20], [80, 20]], [[0, -30], [3, -44], [7, -60], [10, -80]], [[-3, 0], [-22, -2], [-41, -5]], [[1, 7], [-12, 22], [-23, 32]], [[26, 11.5], [21, 28], [14, 40], [16, 70], [10, 96], [12, 106]]]   // the Canyon Road's north branch climbs past the falls;
 // where each trail leaves the valley, in story order (west, southwest, south, northwest, southeast, east, northeast, north)
-const LOOK_TRAILS = [[-125, 32], [-85, -85], [-30, -128], [-95, 80], [85, -85], [140, 22], [105, 82], [30, 128]];
-LOOK_PATHS.push([[-23, 32], [-70, 40], [-125, 32]], [[7, -60], [-40, -75], [-85, -85]], [[10, -80], [-10, -106], [-30, -128]], [[-23, 32], [-55, 60], [-95, 80]], [[7, -60], [45, -72], [85, -85]], [[80, 20], [110, 20], [140, 22]], [[58, 20], [84, 46], [105, 82]], [[12, 106], [30, 128]]);
+const LOOK_TRAILS = [[-60, 75], [-112, 58], [-138, -20], [30, 128], [105, 82], [140, 22], [85, -85], [-30, -128]];   // Act I along the Lake Road, Act II up the Canyon Road, Act III down the Frost Trail
+// three roads out of the village, one per act (see DESIGN.md): the Lake Road west (Act I), the Canyon Road north and east (Act II), the Frost Trail south (Act III)
+LOOK_PATHS.push([[-3, 0], [-20, 6], [-35, 12], [-50, 30], [-62, 52], [-60, 75]], [[-62, 52], [-90, 46], [-112, 58]], [[-112, 58], [-125, 40], [-140, 15], [-138, -20]],   // the Lake Road
+  [[10, 4], [7, 11], [0, 14], [-7, 11], [-10, 4], [-7, -3], [0, -6], [7, -3], [10, 4]],   // the village green round the den
+  [[10, -80], [-10, -106], [-30, -128]], [[7, -60], [45, -72], [85, -85]], [[80, 20], [110, 20], [140, 22]], [[58, 20], [84, 46], [105, 82]], [[12, 106], [30, 128]]);
 const LOOK_RIVER = [[24, 108], [38, 84], [44, 52], [41, 18], [30, -14], [3, -44], [-30, -48], [-56, -30]];
 const lookPathD = (x, z) => { let b = 1e9; for (const p of LOOK_PATHS) b = Math.min(b, polyD(p, x, z)); return b; };
 const lookLake = (x, z) => { const l = 1 - sstep(.72, 1.05, Math.hypot((x + 80) / 38, (z + 6) / 29) + fbm(x * .05, 5, z * .05) * .12); return l * sstep(5, 11, Math.hypot(x + 84, z + 9)); };   // the island pokes up in the middle
@@ -3261,7 +3462,7 @@ function lookH(x, z) {
 }
 function landGround(L) {
   const N = 236, S = 440, wy = LV.waterY, pos = [], col = [], GK = [], SK = [], idx = [], lin = c => hex(c).toLinearSpace(), HT = new Float32Array((N + 1) * (N + 1));
-  const pc = L.pal || {}, g1 = lin(pc.g1 || '#5fae3c'), g2 = lin(pc.g2 || '#3f8f34'), g3 = lin(pc.g3 || '#86c44a'), dirt = lin(pc.dirt || '#a9783f'), rock = lin(pc.rock || '#93897a'), rock2 = lin(pc.rock2 || '#5f5a58'), sand = lin('#e6d2a0'), bed = lin(pc.bed || '#3f7f78'), moss = lin('#2f9a80'), violet = lin('#3d3270'), high = lin(pc.high || '#9ad066'), snow = lin('#f2f6fa');
+  const pc = L.pal || {}, g1 = lin(pc.g1 || '#5fae3c'), g2 = lin(pc.g2 || '#3f8f34'), g3 = lin(pc.g3 || '#86c44a'), dirt = lin(pc.dirt || '#a9783f'), rock = lin(pc.rock || '#93897a'), rock2 = lin(pc.rock2 || '#5f5a58'), sand = lin('#e6d2a0'), bed = lin(pc.bed || '#3f7f78'), moss = lin('#2f9a80'), violet = lin(pc.violet || '#7560b0'), high = lin(pc.high || '#9ad066'), snow = lin('#f2f6fa');
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) HT[j * (N + 1) + i] = L.H((i / N - .5) * S, 4 + (j / N - .5) * S);
   const cell = S / N, hAt = (i, j) => HT[clamp(j, 0, N) * (N + 1) + clamp(i, 0, N)];
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
@@ -3270,7 +3471,7 @@ function landGround(L) {
     const n = fbm(x * .09, 2.2, z * .09), c = BABYLON.Color3.Lerp(g1, n > 0 ? g3 : g2, Math.min(1, Math.abs(n) * 1.6));
     const mix = (to, k) => { c.r = lerp(c.r, to.r, k); c.g = lerp(c.g, to.g, k); c.b = lerp(c.b, to.b, k); };
     mix(moss, Z.grove * .8); mix(violet, Z.hollow * .85); mix(high, Z.plat * .6);
-    mix(dirt, 1 - sstep(1.3, 2.7, L.pathD(x, z) + fbm(x * .5, 7, z * .5) * .5));
+    mix(dirt, 1 - sstep(1.9, 2.6, L.pathD(x, z) + fbm(x * .5, 7, z * .5) * .35));   // wide, clear dirt trails
     { const band = .5 + .5 * Math.sin(h * 1.3 + fbm(x * .06, 3, z * .06) * 5), rk = BABYLON.Color3.Lerp(rock, rock2, band); mix(rk, sstep(.7, 1.1, slope)); } if (!L.noSnow) mix(snow, sstep(34, 44, h));
     if (!L.noSand && h < wy + 1.4 && Z.hollow < .2) mix(sand, 1 - sstep(.35, 1.2, Math.abs(h - wy - .1)));
     if (h < wy - .2) mix(bed, sstep(.2, 2.6, wy - h));
@@ -3325,7 +3526,10 @@ function landGround(L) {
     if (sl > 1.3) { const k = Math.min(dt, .05) * 11; P.x -= gx / sl * k; P.z -= gz / sl * k; }
   });
 }
-function lookGround() { landGround({ H:lookH, zone:lookZone, pathD:lookPathD, bare:(x, z) => Math.hypot(x - 10, z + 98) < 24 }); }
+const LOOK_GOLD = hex('#c9a456').toLinearSpace(), LOOK_FROST = hex('#d3e2ec').toLinearSpace();
+function lookGround() { landGround({ H:lookH, zone:lookZone, pathD:lookPathD, bare:(x, z) => Math.hypot(x - 10, z + 98) < 24,
+  tint:(x, z, h, mix) => { const Z = lookZone(x, z), n = fbm(x * .04, 4.4, z * .04) * 14;   // each act's district has its own ground: golden canyon grass east, frost on the trail south
+    mix(LOOK_GOLD, sstep(58, 86, x + n) * (1 - Z.grove) * (1 - sstep(96, 110, z)) * .55); mix(LOOK_FROST, sstep(70, 110, -z + n) * (1 - sstep(.0, .3, Z.hollow)) * .38); } }); }
 // far mountains in fading blues, a low sun with a halo, and a huge ringed planet hanging over the valley
 function lookSky() {
   const mm = new BABYLON.StandardMaterial('ridgeM', scene); mm.disableLighting = true; mm.diffuseColor = C3.Black(); mm.emissiveColor = C3.White(); mm.specularColor = C3.Black(); mm.backFaceCulling = false; mm.fogEnabled = false; LV.disposables.push(mm);
@@ -3381,7 +3585,7 @@ function lookClock(ridgeM, disc, planetM, ringM) {
     if (LV.paintGround) LV.paintGround(sn);
     if (LOOK_TREE) { LOOK_TREE.albedoColor = new C3(...S.tree); LOOK_TREE.emissiveColor = hex(S.emit); }
     bladeMat.diffuseColor = new C3(...(LV.grassTint || S.grass)); bladeMat.emissiveColor = hex(LV.grassEmit || S.gEmit);
-    snowfall.stop(); if (S.fall) { const a = hex(S.fall[0]), b = hex(S.fall[1]); snowfall.color1.set(a.r, a.g, a.b, .95); snowfall.color2.set(b.r, b.g, b.b, .8); snowfall.emitRate = S.fall[2]; snowfall.minSize = S.fall[3]; snowfall.maxSize = S.fall[4]; snowfall.start(); }
+    snowfall.stop(); if (S.fall && !LV.noFall) { const a = hex(S.fall[0]), b = hex(S.fall[1]); snowfall.color1.set(a.r, a.g, a.b, .95); snowfall.color2.set(b.r, b.g, b.b, .8); snowfall.emitRate = S.fall[2]; snowfall.minSize = S.fall[3]; snowfall.maxSize = S.fall[4]; snowfall.start(); }
     if (!quiet) banner(S.name, S.sub, 3);
   };
   LV.setSeason(LV.season, true);
@@ -3389,8 +3593,8 @@ function lookClock(ridgeM, disc, planetM, ringM) {
     if (!LV.seasoned) { LV.seasoned = true; LV.setSeason(LV.season, true); }   // once the trees exist
     const h0 = LV.hour; if (!fixed) LV.hour = (LV.hour + dt * 24 / 600 * (LV.hour > 21 || LV.hour < 4.8 ? 2.2 : 1)) % 24;   // the night goes by quicker
     const h = LV.hour; if (h0 < 5.6 && h >= 5.6 && !fixed && !LV.noSeasonTurn) LV.setSeason((LV.season + 1) % 4);
-    let i = 0; while (SKY_KEYS[i + 1][0] <= h && i < SKY_KEYS.length - 2) i++;
-    const A = SKY_KEYS[i], B = SKY_KEYS[i + 1], u = clamp((h - A[0]) / (B[0] - A[0]), 0, 1), cl = n => BABYLON.Color3.Lerp(hex(A[n]), hex(B[n]), u), nm = n => lerp(A[n], B[n], u);
+    const K = LV.skyKeys || SKY_KEYS; let i = 0; while (K[i + 1][0] <= h && i < K.length - 2) i++;   // a level can bring its own sky colours
+    const A = K[i], B = K[i + 1], u = clamp((h - A[0]) / (B[0] - A[0]), 0, 1), cl = n => BABYLON.Color3.Lerp(hex(A[n]), hex(B[n]), u), nm = n => lerp(A[n], B[n], u);
     const day = h > 5.4 && h < 20, a = day ? (h - 5.4) / 14.6 * Math.PI : 0, dip = Math.min(1, Math.abs(h - 20) / .5, Math.abs(h - 5.4) / .5);
     if (day) sun.direction.set(-Math.cos(a) * .9, -Math.max(.16, Math.sin(a) * .78), .5); else sun.direction.set(.55, -.72, -.4);   // the moon rides opposite
     SUN_DIR.copyFrom(sun.direction).normalize();
@@ -3666,7 +3870,7 @@ function wanderer(kind, hx, hz, rad, o = {}) {
   const ok = (x, z) => { const d = deck(x, z); if (d != null && d > H(x, z) + .3 && d > LV.waterY + .6) return true;   // bridges are fine to walk on
     const h = H(x, z); return h > LV.waterY + .6 && Math.abs(H(x + 1.5, z) - H(x - 1.5, z)) + Math.abs(H(x, z + 1.5) - H(x, z - 1.5)) < 1.6 && keepClear(x, z, 1); };
   let W = null;
-  W = { x:hx, z:hz, face:Math.random() * 6, tx:hx, tz:hz, wait:rnd(1, 3), ph:0, stand:0, said:false, lead:o.lead, C, kind, ride:o.ride, cool:0 };
+  W = { x:hx, z:hz, face:Math.random() * 6, tx:hx, tz:hz, wait:rnd(1, 3), ph:0, stand:0, said:false, lead:o.lead, C, kind, ride:o.ride, cool:0, hx, hz, rad, okSpot:(x, z) => ok(x, z) };
   if (!ok(hx, hz)) { for (let i = 0; i < 40; i++) { const x = hx + rnd(-rad, rad), z = hz + rnd(-rad, rad); if (ok(x, z)) { W.x = W.tx = x; W.z = W.tz = z; break; } } }
   function rnd(a, b) { return a + Math.random() * (b - a); }
   let tag = null;
@@ -3723,17 +3927,82 @@ function mountRide(W, rd) {
   LV.mount = { rig:C, kind:W.kind, seat:rd.seat, hip:rd.hip || .83, back:rd.back ?? .1, ph:0, top:rd.top, trot:0, wander:W, dry:{ x:W.x, z:W.z } };
   P.mode = 'deer'; P.x = W.x; P.z = W.z; P.head = P.face = W.face; P.spd = 0; P.vx = P.vz = 0; P.vy = 0; P.grounded = true; P.y = LV.hf(W.x, W.z);
   sfx.jump && sfx.jump(); squatchy.cheer = .5;
-  toast(isTouch ? `Riding the ${W.kind}! Push to go, Jump to leap, pull back when stopped to hop off.` : `Riding the ${W.kind}! ↑ to go, Space to leap, Shift to hop off.`, 3.2);
+  toast(isTouch ? `Riding the ${W.kind}! Gallop through the flower hoops! Pull back when stopped to hop off.` : `Riding the ${W.kind}! Gallop through the flower hoops! ↑ go · Space leap · Shift hop off`, 3.6);
+  rideRunStart(W);
 }
 function dismountRide() {
   const mt = LV.mount, W = mt && mt.wander; if (!W) return;
-  const wet = rideGround(P.x, P.z) < LV.waterY + .6 && mt.dry;
+  const wet = rideGround(P.x, P.z) < LV.waterY + (mt.kind === 'moose' ? -1.2 : .6) && mt.dry;   // a moose can be left standing in the shallows
   W.ridden = false; W.cool = 1.6; W.x = W.tx = wet ? mt.dry.x : P.x; W.z = W.tz = wet ? mt.dry.z : P.z; W.face = P.head; W.wait = 3;
   const dry = sd => rideGround(P.x + Math.cos(P.head) * sd * 2.4, P.z - Math.sin(P.head) * sd * 2.4) > LV.waterY + .4, sd = dry(1) ? 1 : dry(-1) ? -1 : 0;   // hop off to a dry side
   const sx = sd ? Math.cos(P.head) * sd : -Math.sin(P.head), sz = sd ? -Math.sin(P.head) * sd : -Math.cos(P.head);
   P.safe = { x:P.x, y:P.y, z:P.z, face:P.head };
+  rideRunEnd();
   LV.mount = null; P.mode = 'walk'; P.spd = 0; P.vx = sx * 4; P.vz = sz * 4; P.vy = 7; P.grounded = false; P.x += sx * 1.2; P.z += sz * 1.2;
   squatchy.model.rotation.set(0, 0, 0); squatchy.model.position.y = 0;
+}
+/* ---------- Ride runs: on a wild animal you can ride, a loop of flower hoops appears round its home: gallop through them in order against the clock ---------- */
+const fmtR = t => fmt(t) + '.' + Math.floor(t * 10 % 10);   // race times to a tenth
+const RUN_NAME = { moose:'Moose Meadow Dash', bear:'Bear Berry Run', reindeer:'Reindeer Jingle Loop' }, RUN_COL = ['#ff7eb6', '#ffd23f', '#7ee0ff', '#b48cff', '#7dff9a'];
+function rideRunCourse(W) {
+  const wet = (x, z) => LV.hf(x, z) < LV.waterY + .7, N = 8, pts = [], a0 = Math.atan2(P.z - W.hz, P.x - W.hx) + .5;
+  for (let i = 0; i < N; i++) {
+    const a = a0 + i / N * Math.PI * 2;
+    for (const r of [W.rad + 7, W.rad + 3, W.rad + 11, W.rad, W.rad + 15, W.rad - 3]) {
+      const x = W.hx + Math.cos(a) * r, z = W.hz + Math.sin(a) * r; if (!W.okSpot(x, z)) continue;
+      const q = pts.length ? pts[pts.length - 1] : { x:P.x, z:P.z }, d = Math.hypot(x - q.x, z - q.z);   // no water between this hoop and the last one
+      let dry = true; for (let k = 1; k < d / 1.5; k++) { const f = k * 1.5 / d; if (wet(q.x + (x - q.x) * f, q.z + (z - q.z) * f)) { dry = false; break; } }
+      if (dry) { pts.push({ x, z }); break; }
+    }
+  }
+  return pts.length >= 5 ? pts : null;
+}
+function rideRunStart(W) {
+  rideRunEnd(); if (!W.okSpot || W.hx == null) return;
+  const pts = rideRunCourse(W); if (!pts) return;
+  const run = LV.rideRun = { kind:W.kind, i:0, t:0, hoops:[], W }, best = (SAVE.rideBest || {})[W.kind];
+  pts.forEach((p, i) => {
+    const q = pts[(i + 1) % pts.length], o = pts[(i + pts.length - 1) % pts.length], col = RUN_COL[i % RUN_COL.length];
+    const n = new BABYLON.TransformNode('hoop', scene); n.parent = LV.root; const gy = rideGround(p.x, p.z, LV.hf(p.x, p.z) + 3); n.position.set(p.x, gy + 2.3, p.z);
+    n.rotation.y = Math.atan2(q.x - o.x, q.z - o.z); markDyn(n);   // faces along the course
+    const ring = BABYLON.MeshBuilder.CreateTorus('hoopR', { diameter:3.8, thickness:.42, tessellation:40 }, scene); ring.parent = n; ring.rotation.x = Math.PI / 2;
+    const dim = c => { const h = hex(c).scale(.5); return h.toHexString(); };
+    ring.material = mat(col, { spec:.2, emit:dim(col) }); ring.isPickable = false;
+    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2, f = sphere(.62, 10); f.parent = n; f.position.set(Math.cos(a) * 1.9, Math.sin(a) * 1.9, 0); f.material = mat(k % 2 ? '#fff6d8' : col, { emit:k % 2 ? '#5a5038' : dim(col) }); f.isPickable = false; }   // flowers round the hoop
+    const num = new BABYLON.DynamicTexture('hoopN', { width:128, height:128 }, scene, true), g = num.getContext(); g.fillStyle = '#fffaf0'; g.beginPath(); g.arc(64, 64, 52, 0, 7); g.fill(); g.fillStyle = '#3b2a1e'; g.font = 'bold 70px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(i + 1), 64, 68); num.update(); num.hasAlpha = true;
+    const pl = BABYLON.MeshBuilder.CreatePlane('hoopL', { size:1 }, scene); pl.parent = n; pl.position.y = 2.75; pl.billboardMode = 7; const pm = new BABYLON.StandardMaterial('hoopLM', scene); pm.diffuseTexture = num; pm.emissiveColor = new C3(.85, .85, .85); pm.disableLighting = true; pm.useAlphaFromDiffuseTexture = true; pl.material = pm; pl.isPickable = false;
+    if (typeof glow !== 'undefined' && glow) n.getChildMeshes().forEach(m => glow.addExcludedMesh(m));   // keep the glow from blowing them out to white
+    run.hoops.push({ n, x:p.x, y:gy + 2.3, z:p.z, got:false, gone:0 });
+  });
+  const ui = $('rideRun') || (() => { const d = document.createElement('div'); d.id = 'rideRun'; d.className = 'chip'; d.style.cssText = 'position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:20;pointer-events:none;white-space:nowrap'; document.body.appendChild(d); return d; })();
+  ui.style.display = '';
+  LV.anims.push(function hoops(dt) {
+    if (LV.rideRun !== run) return;
+    const T = performance.now() / 1000;
+    if (!run.done && state === 'play') run.t += dt;
+    run.hoops.forEach((h, i) => {
+      if (h.got) { h.gone += dt; h.n.scaling.setAll(1 + h.gone * 2.5); h.n.getChildMeshes().forEach(m => m.visibility = Math.max(0, 1 - h.gone * 3)); if (h.gone > .4) h.n.setEnabled(false); return; }
+      const next = i === run.i, pulse = next ? 1 + Math.sin(T * 5) * .06 : .8;
+      h.n.scaling.setAll(pulse); h.n.position.y = h.y + (next ? Math.sin(T * 2) * .15 : 0); h.n.getChildMeshes().forEach(m => m.visibility = next ? 1 : i === run.i + 1 ? .55 : .3);
+    });
+    const h = run.hoops[run.i];
+    if (h && !run.done && Math.hypot(P.x - h.x, P.z - h.z) < 2.3 && Math.abs(P.y + 1.8 - h.y) < 3) {
+      h.got = true; run.i++; sfx.ring();
+      if (run.i >= run.hoops.length) {
+        run.done = true; const bests = SAVE.rideBest = SAVE.rideBest || {}, nb = !bests[run.kind] || run.t < bests[run.kind]; if (nb) bests[run.kind] = +run.t.toFixed(2); persist();
+        banner(RUN_NAME[run.kind] || 'Ride run!', nb ? `${fmtR(run.t)}  ★ New best!` : `${fmtR(run.t)}  ·  Best ${fmtR(bests[run.kind])}`, 3.4);
+        sfx.present(); squatchy.cheer = 1.5; confetti.emitter = new V3(P.x, P.y + 5, P.z); confetti.start(); setTimeout(() => confetti.stop(), 1400);
+        setTimeout(() => { if (LV.rideRun === run && LV.mount && LV.mount.wander === run.W) { rideRunStart(run.W); toast('New hoops! Go again to beat your time.', 2.6); } }, 4200);
+      }
+    }
+    const bs = (SAVE.rideBest || {})[run.kind], label = run.done ? `🏁 ${fmtR(run.t)}` : `🌸 Hoop ${run.i + 1} / ${run.hoops.length}  ·  ${fmtR(run.t)}${bs ? `  ·  Best ${fmtR(bs)}` : ''}`;
+    if (ui.textContent !== label) ui.textContent = label;
+  });
+  if (best) setTimeout(() => { if (LV.rideRun === run) toast(`${RUN_NAME[W.kind]}: beat ${fmtR(best)}!`, 2.4); }, 3700);
+}
+function rideRunEnd() {
+  const run = LV && LV.rideRun; if (run) { run.hoops.forEach(h => h.n.dispose()); LV.rideRun = null; }
+  const ui = $('rideRun'); if (ui) ui.style.display = 'none';
 }
 // where Squatchy sits on each animal he can ride, and how he holds on (grip: his hands reach for the grip spots on its antlers, like handlebars). seat is the height of his hips: his bottom is .46 below them, so seat = the top of
 // the animal's back there + about .4. back moves him toward the tail. pose: lean forward; thighs forward (legX) and out (legZ); knee bend forward (knee) and
@@ -3754,11 +4023,24 @@ function buildLook() {
   const H = lookH, wy = LV.waterY, rnd = (a, b) => a + Math.random() * (b - a), dry = (x, z) => H(x, z) > wy + .5;
   const ch = chapter(), spot = (x, z, face) => ({ x, y:H(x, z) + .1, z, face });
   LV.home = spot(0, 8, Math.PI);
-  LV.cp = ARRIVE_SLEIGH ? spot(VSLEIGH[0] + 5, VSLEIGH[1] + 3, .9) : ARRIVE_SHORE ? spot(-38, -5, Math.PI / 2) : !ARRIVE_DEN && SAVE.lastArea != null && TRAILS[SAVE.lastArea] ? (() => { const T = TRAILS[SAVE.lastArea], L = Math.hypot(T.x, T.z); return spot(T.x - T.x / L * 11, T.z - T.z / L * 11, Math.atan2(-T.x, -T.z)); })() : spot(0, 6, 0);
+  LV.cp = ARRIVE_SLEIGH ? spot(VSLEIGH[0] + 5, VSLEIGH[1] + 3, .9) : ARRIVE_SHORE ? spot(-38, -5, Math.PI / 2) : !ARRIVE_DEN && SAVE.lastArea != null && TRAILS[SAVE.lastArea] ? (() => { const T = TRAILS[SAVE.lastArea], L = Math.hypot(T.x, T.z); let d = 11; while (d < L - 10 && (H(T.x - T.x / L * d, T.z - T.z / L * d) > 4 || H(T.x - T.x / L * d, T.z - T.z / L * d) < wy + .8 || polyD(LOOK_RIVER, T.x - T.x / L * d, T.z - T.z / L * d) < 7)) d += 3;   // come back down the trail to low ground, never up on a cliff top
+    return spot(T.x - T.x / L * d, T.z - T.z / L * d, Math.atan2(-T.x, -T.z)); })() : spot(0, 6, 0);
   LOOK_PATHS.forEach(pts => { for (let i = 0; i < pts.length - 1; i++) { const [x0, z0] = pts[i], [x1, z1] = pts[i + 1]; LV.paths.push([x0, z0, x1, z1, 4.4]); for (let k = 0; k < 4; k++) LV.keep.push([lerp(x0, x1, k / 4), lerp(z0, z1, k / 4), 2.6]); } });
   // the story hub: a trailhead for every place, friends in the yard, the keepsake table, Penny's camp and her cameras
   LV.trailPts = []; TRAILS.forEach((T, i) => trailhead(i));
+  [[ACTS[0], -24, 7.5, 'Chapters 1–3 · the Lake Road'], [ACTS[1], 20, 8.6, 'Chapters 4–6 · the Canyon Road'], [ACTS[2], .8, -22, 'Chapters 7–8 · the Frost Trail']].forEach(([a, x, z, sub]) => actGate(a, x, z, sub));
   valleyWildlife();
+  { const nx = PLACES.findIndex((p, k) => !SAVE.done[p.id] && unlocked(k)); if (nx >= 0) {   // a gold marker that points the way to the next chapter's trailhead
+    const T = TRAILS[nx], tgt = new V3(T.x, H(T.x, T.z) + 6, T.z), el = $('wayPt'), ic = el.querySelector('i'), tx = el.querySelector('span'), nm = `Ch ${nx + 1} · ${PLACES[nx].name}`;
+    LV.anims.push(() => {
+      const d = Math.hypot(P.x - T.x, P.z - T.z); if (state !== 'play' || d < 9) { el.style.display = 'none'; return; }
+      const cv = engine.getRenderingCanvas(), W = cv.clientWidth, Hh = cv.clientHeight, pr = BABYLON.Vector3.Project(tgt, BABYLON.Matrix.Identity(), scene.getTransformMatrix(), new BABYLON.Viewport(0, 0, W, Hh));
+      let x = pr.x, y = pr.y; const behind = pr.z > 1 || pr.z < 0; if (behind) { x = W - x; y = Hh - 40; }
+      const m = el.offsetWidth / 2 + 14, cx = clamp(x, m, W - m), cy = clamp(y, 96, Hh - 70), off = behind || cx !== x || cy !== y;
+      el.style.display = 'flex'; el.style.left = cx + 'px'; el.style.top = cy + 'px';
+      ic.style.transform = `rotate(${off ? Math.atan2(y - Hh / 2, x - W / 2) * 180 / Math.PI + 90 : 180}deg)`;
+      const label = `${nm} · ${Math.round(d)}m`; if (tx.textContent !== label) tx.textContent = label;
+    }); } }
   if (WORLDS.includes(XMAS)) {   // Santa's sleigh, parked in the valley: hop in to fly to the North Pole
     const [vx, vz, vr] = VSLEIGH, sl = santaSleigh(vx, vz, H(vx, vz) - .05, vr);
     LV.portals = (LV.portals || []).concat([{ x:vx, z:vz, r:2.2, to:XMAS, kind:'sleigh', vehicle:sl, title:'Flying to the North Pole' }]);
@@ -3783,7 +4065,7 @@ function buildLook() {
     LV.penny = watcher({ x:46, z:-18, gy, path:[[46, -18], [56, -17], [57, -29], [48, -31]], speed:1.6, pause:2.2, range:9, fov:.5, kind:'penny' });
     LV.keep.push([cx, cz, 14]);
   }
-  [[-62, 39, Math.PI], [-30, -70, Math.PI / 2], [40, -71, -Math.PI / 2], [98, 20, Math.PI], [-50, 56, Math.PI / 2], [82, 44, -Math.PI / 2]].forEach(([x, z, f], i) => { if (!SAVE.hub.cams[i]) { const w = trailCam(x + 3, z + 3, H(x + 3, z + 3), f); w.id = i; } });
+  [[-62, 39, Math.PI], [-30, -70, Math.PI / 2], [40, -71, -Math.PI / 2], [104, 10, Math.PI, 13 + 6.5 * .42], [-50, 56, Math.PI / 2], [124, 38, -Math.PI / 2, 11 + 6 * .42]].forEach(([x, z, f, cap], i) => { if (!SAVE.hub.cams[i]) { const w = cap ? trailCam(x, z, H(x, z) - .3 + cap + .1, f) : trailCam(x + 3, z + 3, H(x + 3, z + 3), f); w.id = i; } });   // two are up on the giant mushroom caps: bounce up to reach them
   LV.hubCams = 6; LV.hubCones = 10;
   // the island in Hidden Lake is the way to the Secret Island, and the bamboo raft drifts off to cousin Bob's jungle
   LV.isle = { x:-84, z:-9, r:4.2 }; LV.raft = { x:-100, z:9, r:4.4, plane:seaplane(-100, 9, 2.28), title:'Flying to Banana Jungle', from:() => ISLAND.node, to:() => JUNGLE.node };
@@ -3801,7 +4083,7 @@ function buildLook() {
   kit('tree_single_A', -84, -9, 13, { r:.7, sink:.3 });
   // the waterfall off the north cliff, feeding the river
   fallSheet(24, 103.2, H(24, 116) + .4, wy, 7, 0);
-  [[19, 108], [29.5, 108], [18, 113], [31, 114]].forEach(([x, z], i) => kit('rock_single_' + 'ABCD'[i], x, z, rnd(3, 5), { r:1.5, sink:.8 }));
+  [[17, 100], [15, 96], [36, 100], [38, 96]].forEach(([x, z], i) => kit('rock_single_' + 'ABCD'[i], x, z, rnd(3, 5), { r:1.5, sink:.8 }));   // boulders round the plunge pool, at the foot of the falls
   // the Mushroom Grove: giant mushrooms to climb about on, small red ones to bounce from
   const caps = [['#e8506a', '#fff2c8'], ['#3fb6c8', '#e8fff8'], ['#f0a03c', '#fff6d0'], ['#9a6ad8', '#ffe0f6'], ['#58c47a', '#f4ffd0']];
   [[86, 12, 5, 4.2], [94, 24, 9, 5.5], [104, 10, 13, 6.5], [112, 26, 17, 7.5], [100, 38, 7, 4.6], [118, 6, 6, 4], [78, 30, 4, 3.4], [124, 38, 11, 6], [90, -2, 8, 5], [108, -8, 5, 3.8]].forEach(([x, z, h, r], i) => { const t = giantShroom(x, z, h, r, caps[i % 5][0], caps[i % 5][1]); if (i < 4) berry(x, t + 1, z); });
@@ -3814,24 +4096,25 @@ function buildLook() {
   { const pl = new BABYLON.PointLight('hollow', new V3(10, H(10, -98) + 7, -98), scene); pl.diffuse = hex('#b89cff'); pl.specular = C3.Black(); pl.range = 46; pl.intensity = 1.1; LV.disposables.push(pl); }
   // a glowing super-mushroom at the foot of the cliff throws him up to the high meadow; boulders make the cliff craggy
   shroom(10, 96.5, H(10, 96.5), 1.5, { power:38, glow:true });
-  for (let i = 0; i < 46; i++) { const x = rnd(-170, 170), z = 104 - fbm(x * .04, 8, 4.2) * 7 + rnd(-5, 5); if (Math.abs(x - 24) > 9 && Math.abs(x - 10) > 7) kit('rock_single_' + 'ABCDE'[i % 5], x, z, rnd(4, 10), { sink:1.5, inst:true, cast:false }); }
-  // floating islands climbing from the windmill knoll up to a sky island, with a waterfall pouring off it into the lake
+  for (let i = 0; i < 46; i++) { const x = rnd(-170, 170), z = 104 - fbm(x * .04, 8, 4.2) * 7 + rnd(-5, 5), sl = Math.max(...[[6, 0], [-6, 0], [0, 6], [0, -6], [4, 4], [-4, -4], [4, -4], [-4, 4]].map(([dx, dz]) => Math.abs(H(x + dx, z + dz) - H(x, z)))) / 6; if (sl < .3 && Math.abs(x - 24) > 9 && Math.abs(x - 10) > 7) kit('rock_single_' + 'ABCDE'[i % 5], x, z, rnd(4, 10), { sink:1.5, inst:true, cast:false }); }
+  // floating islands climbing from the windmill knoll up to a sky island (no water pours off it: it has no spring)
   const kn = H(-31, 41);
   shroom(-31, 41, kn, 1.1, { power:24 });
   [[-38, 48, 3.2, kn + 5.5], [-46, 56, 3.2, kn + 10.5], [-54, 62, 3.4, kn + 15.5], [-63, 66, 3.4, kn + 20.5]].forEach(([x, z, r, t]) => { floater(x, z, r, t, 2.2); shroom(x - .6, z + .5, t, 1, { power:24 }); berry(x + 1.2, t + 1, z - 1); });
   const SKY = kn + 25.5; floater(-76, 62, 11, SKY, 5); kit('tree_single_B', -79, 65, 11, { top:SKY - .2, r:.6 }); kit('tree_single_A', -72, 58, 8, { top:SKY - .2, r:.5 }); pinecone(-76, SKY + .7, 62, true, 2);
-  fallSheet(-80, 51.5, SKY - .2, wy, 3, .5); fallSheet(-86.5, 60, SKY - .2, H(-86.5, 60), 2, 1.5);
-  [[-20, -70, 4, 9], [60, -50, 5, 13], [70, 70, 4.5, 16], [-110, 50, 6, 20], [30, 60, 3.5, 22]].forEach(([x, z, r, t]) => { floater(x, z, r, H(x, z) + t, 2.6); kit('tree_single_A', x, z, 6, { top:H(x, z) + t - .2 }); });
   // woods: single trees through the meadow, thick forest in clumps across the valley, elder trees up on the high meadow
-  [[-8, -13, 8], [9, -11, 9], [19, 1, 8.5], [-13, 6, 9.5], [-7, 28, 10], [14, 25, 9], [23, 16, 8], [-15, 22, 8.5], [-12, -20, 9], [22, -14, 10]].forEach(([x, z, h], i) => { if (dry(x, z)) kit(i % 2 ? 'tree_single_A' : 'tree_single_B', x, z, h, { r:.55, sink:.2, inst:true }); });
+  [[-8, -13, 8], [9, -11, 9], [19, 1, 8.5], [-13, 6, 9.5], [-7, 28, 10], [14, 25, 9], [23, 16, 8], [-15, 22, 8.5], [-12, -20, 9], [22, -14, 10]].forEach(([x, z, h], i) => { if (dry(x, z) && lookPathD(x, z) > 5.5) kit(i % 2 ? 'tree_single_A' : 'tree_single_B', x, z, h, { r:.55, sink:.2, inst:true }); });
   let made = 0;
   for (let i = 0; i < 6000 && made < 430; i++) {
     const a = Math.random() * 6.283, d = 27 + Math.pow(Math.random(), .75) * 165, x = Math.cos(a) * d, z = 4 + Math.sin(a) * d, Z = lookZone(x, z);
-    if (!dry(x, z) || lookPathD(x, z) < 5 || polyD(LOOK_RIVER, x, z) < 9 || Z.grove > .1 || Z.hollow > .05 || Math.hypot(x + 27, z - 36) < 9 || Math.hypot(x - 62, z - 34) < 8 || Math.hypot(x + 80, z + 6) < 46) continue;
+    const kind = ['trees_A_large', 'trees_B_large', 'trees_A_medium', 'trees_B_medium', 'tree_single_A', 'tree_single_B'][made % 6], big = made % 6 < 2 ? 1 : made % 6 < 4 ? .7 : .45, sz = rnd(9, 14) * (d > 60 ? 1.25 : 1);
+    if (!dry(x, z) || lookPathD(x, z) < 5 + sz * big * .6 || polyD(LOOK_RIVER, x, z) < 9 || Z.grove > .1 || Z.hollow > .05 || Math.hypot(x + 27, z - 36) < 9 || Math.hypot(x - 62, z - 34) < 8 || Math.hypot(x + 80, z + 6) < 46) continue;
     if (z < -8 && Math.abs(x) < 16 && d < 60) continue;                    // keep the view open down the valley
     if (fbm(x * .04, 12, z * .04) < .05 && d < 160) continue;               // clearings
     const elder = Z.plat > .9 && made % 5 === 0;
-    if (kit(['trees_A_large', 'trees_B_large', 'trees_A_medium', 'trees_B_medium', 'tree_single_A', 'tree_single_B'][made % 6], x, z, elder ? rnd(26, 34) : rnd(9, 14) * (d > 60 ? 1.25 : 1), { r:elder ? 2.4 : d < 150 ? 1.3 : 0, cast:d < 120, sink:.5, inst:true })) made++;
+    const slope = Math.max(Math.abs(H(x + 1.5, z) - H(x - 1.5, z)), Math.abs(H(x, z + 1.5) - H(x, z - 1.5))) / 3, lo = Math.min(H(x + 1.5, z), H(x - 1.5, z), H(x, z + 1.5), H(x, z - 1.5));
+    if (kit(kind, x, z, elder ? rnd(26, 34) : sz, { r:elder ? 2.4 : d < 150 ? 1.3 : 0, cast:d < 120, sink:.5 + slope * 2.2 + (H(x, z) - lo), inst:true })) {   // sunk by the slope, so no trunk floats on the downhill side
+      made++; if (d < 110 && made % 2) flora(x - 2.5, x + 2.5, z - 2.5, z + 2.5, H(x, z), 2); }   // grass and flowers round the foot
   }
   for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283 + .3; kit(i % 2 ? 'cloud_big' : 'cloud_small', Math.cos(a) * rnd(90, 220), 4 + Math.sin(a) * rnd(90, 220), rnd(14, 26), { cast:false, top:rnd(70, 110), glow:'#dfe6ee' }); }
   for (let i = 0; i < 90; i++) { const x = rnd(-150, 150), z = rnd(-140, 100); if (dry(x, z) && keepClear(x, z, 1.5) && lookPathD(x, z) > 3.2 && Math.hypot(x - 3, z - 22.5) > 7) kit('rock_single_' + 'ABCDE'[i % 5], x, z, rnd(.5, 2.2), { r:.5, low:true, sink:.2, inst:true }); }
@@ -3839,7 +4122,7 @@ function buildLook() {
   LOOK_PATHS.forEach(pts => { for (let i = 0; i < pts.length - 1; i++) { const [x0, z0] = pts[i], [x1, z1] = pts[i + 1]; for (const u of [.3, .8]) { const x = lerp(x0, x1, u), z = lerp(z0, z1, u); if (dry(x, z)) berry(x, H(x, z) + 1, z); } } });
   pinecone(-27, H(-27, 31.5) + .7, 31.5, true, 3); pinecone(-70, H(-70, 125) + .7, 125, true, 4); pinecone(24, H(24, 120) + .7, 120, true, 5);
   pinecone(120, H(120, -60) + .7, -60, true, 6); pinecone(-120, H(-120, -70) + .7, -70, true, 7); pinecone(-70, H(-70, 2) + .7, 2, false, 8); pinecone(72, H(72, 40) + .7, 40, true, 9);
-  tip(30, 16, 5, 'Over the bridge: the Mushroom Grove. Bounce on the red ones to reach the giant caps!');
+  tip(30, 16, 5, 'The Mushroom Grove! Penny stuck two of her cameras up on the giant caps. Bounce on the red mushrooms to reach them!');
   tip(10, 90, 6, 'The cliff is too steep to walk up. That glowing mushroom looks extra bouncy...');
   tip(-25, 33, 5, 'Bounce from the red mushroom up to the floating islands. Hold Jump in the air to go higher, press it again to glide.');
 }
@@ -3896,7 +4179,7 @@ function buildMeadowNew() {
   // the sky islands: bounce up the chain to the third pinecone, then glide for Flower Hill
   { const b = H(24, 42); shroom(24, 42, b, 1.1, { power:24 });
     [[30, 48, 3, b + 5.5], [37, 54, 3, b + 10.5], [44, 61, 3.2, b + 15.5]].forEach(([x, z, r, t]) => { floater(x, z, r, t, 2.2); shroom(x - .5, z + .4, t, 1, { power:24 }); berry(x + 1.1, t + 1, z - 1); });
-    const top = b + 20.5; floater(52, 70, 8, top, 4.5); kit('tree_single_B', 55, 73, 9, { top:top - .2, r:.5 }); pinecone(50, top + .7, 68); fallSheet(46.5, 64, top - .2, H(46.5, 64), 2.4, .8);
+    const top = b + 20.5; floater(52, 70, 8, top, 4.5); kit('tree_single_B', 55, 73, 9, { top:top - .2, r:.5 }); pinecone(50, top + .7, 68);
     tip(22, 38, 5, 'Mushroom steps into the sky! From the top island, press Jump in the air to glide.'); }
   // Flower Hill, ringed with giant blooms
   camp(-9, 66, H(-9, 66), { side:-1 });
@@ -4067,8 +4350,11 @@ function campH(x, z) {
   return lerp(0, out, sstep(.5, 7, d));
 }
 function buildCampNew() {
-  LV.startSeason = 1; LV.noSeasonTurn = true; LV.startHour = 21.6; LV.holdHour = true;
-  landGround({ H:campH, zone:meadowZone, pathD:campPathD }); lookSky();
+  LV.startSeason = 1; LV.noSeasonTurn = true; LV.startHour = 21.6; LV.holdHour = true; LV.noFall = true;
+  { const night = [, '#07123a', '#152c66', '#2c4a88', '#1a2a52', '#9fb8ff', .75, .3, 1.15, '#2a3a70', .3, 1];   // a clear moonlit night: blue sky, silver moonlight, warm lamps
+    LV.skyKeys = SKY_KEYS.map(k => k[0] >= 21 || k[0] <= 4.8 ? [k[0], ...night.slice(1)] : k); }
+  LV.grassTint = [.32, .62, .62]; LV.grassEmit = '#0a1626';   // grass silvered blue by the moon
+  landGround({ H:campH, zone:meadowZone, pathD:campPathD, pal:{ g1:'#3a6e66', g2:'#2c5a58', g3:'#4c8274', dirt:'#8a6c52', high:'#4a7a6a' } }); lookSky();
   const H = campH, rnd = (a, b) => a + Math.random() * (b - a), wy = LV.waterY;
   for (let i = 0; i < CAMP_PATH.length - 1; i++) { const [x0, z0] = CAMP_PATH[i], [x1, z1] = CAMP_PATH[i + 1]; LV.paths.push([x0, z0, x1, z1, 4]); }
   fence(-22, -6, -22, 108); fence(22, -6, 22, 108); fence(-22, -6, -17.5, -6); fence(-10.5, -6, 22, -6); fence(-22, 108, 22, 108);   // a gate where the trail comes in
@@ -4370,10 +4656,10 @@ const LOOK = { id:'look', name:'New Squatch Valley', where:'Open-world test', it
 const SPACE = { id:'space', name:'Squatch Moon', where:'Way up past the clouds', item:'star', itemName:'the Great Star', theme:'space', node:[285, 118], hint:'Not found yet. Finish Secret Island, then look for a rocket on its beach.',
   blurb:'Blast off from Secret Island! Float in low gravity, find the star pieces and hop the asteroids.',
   chal:{ text:'Finish in under 4:00', ok:() => LV.time < 240, hud:() => '⏱ under 4:00' }, build:buildSpace };
-const XMAS = { id:'xmas', name:'Jingle Village', where:'The North Pole', item:'xstar', itemName:'the star for the top of the Great Tree', theme:'look', node:[1205, 192], xmas:true, hint:'Not found yet. Whose red sleigh is that, parked in Squatch Valley?',
+const XMAS = { id:'xmas', name:'Jingle Village', where:'The North Pole', item:'xstar', itemName:'the star for the top of the Great Tree', theme:'look', node:[1100, 135], xmas:true, hint:'Not found yet. Whose red sleigh is that, parked in Squatch Valley?',
   blurb:'Santa\'s village at the North Pole! Find his lost presents, dodge the naughty snowmen and climb the Great Tree to put the star back on top.',
   chal:{ text:'Never get hit by a snowball', ok:() => LV.hits === 0, hud:() => '☃️ No snowball hits' }, build:buildXmas };
-const RACE = { id:'reindeer', name:'Great Reindeer Race', where:'The North Pole', item:'bell', itemName:'the Golden Sleigh Bell', theme:'look', node:[1088, 152], xmas:true, back:XMAS, hint:'Not found yet. Help Santa in Jingle Village, then try the stable gate.',
+const RACE = { id:'reindeer', name:'Great Reindeer Race', where:'The North Pole', item:'bell', itemName:'the Golden Sleigh Bell', theme:'look', node:[1205, 205], xmas:true, back:XMAS, hint:'Not found yet. Help Santa in Jingle Village, then try the stable gate.',
   blurb:'Ride Comet the reindeer! Three laps round the North Pole against Bob, Yuki and Pip the elf. Leap the jumps and hit the candy-cane boosts.',
   chal:{ text:'Win 1st place', ok:() => LV.racePlace === 1, hud:() => '🏆 Win the race' }, build:buildRace };
 
@@ -4409,6 +4695,46 @@ const PLACES = [
 ];
 const VALLEY = { id:'valley', name:'Squatch Valley', where:'Home', theme:'day', node:[130, 615], blurb:'Home: Mama\'s den, your friends, Penny\'s camp, and trails to everywhere.', build:buildValley };
 const HOME = VALLEY;
+// one journey, told as chapters: each place picks up where Penny's trail left off, and points on to the next
+const CHAPTERS = {   // t: title, s: the story so far (map card), n: where the trail leads next (win screen), side: the side trip this chapter opens up
+  meadow:{ t:'Chapter 1 · The First Camera', s:'Penny Flash has hidden trail cameras all over Clover\'s meadow. Knock them over before she checks them!', n:'Penny\'s muddy boot prints lead down to Rushing Creek… and one of her waterproof cameras just sank in the lily pond. Something down there is glowing!', side:'grotto' },
+  salmon:{ t:'Chapter 2 · Down by the Creek', s:'Penny followed the creek to Salmon Falls, hoping to snap a squatch catching fish.', n:'Her jeep tracks head up to Ranger Camp. And Rushing Creek runs out into Hidden Lake, where Penny\'s rented a canoe…', side:'island' },
+  camp:{ t:'Chapter 3 · Night at Ranger Camp', s:'Penny got a blurry photo of something big and hairy. Sneak in after dark and take it back.', n:'Her notebook says: "Glowing cave in the Sawtooth hills. Squatch den?" And another page: "Bigfoot seen on a tropical island!" That\'s cousin Bob!', side:'jungle' },
+  cave:{ t:'Chapter 4 · The Glowing Hideaway', s:'Penny found the family\'s secret cave! Clear out her cameras before she comes back.', n:'Penny\'s off to the Snake River Canyon, planning something big. Meanwhile Bob says she\'s been snorkelling his reef with an underwater camera…', side:'reef' },
+  knievel:{ t:'Chapter 5 · The Big Jump', s:'Penny\'s drones are filming the whole canyon from Knievel Hill. Launch across and beat them!', n:'From up in the air you spot Penny on the Perrine Bridge. She dropped her film! (And that rocket on Secret Island\'s beach could fly higher than any drone…)', side:'space' },
+  perrine:{ t:'Chapter 6 · 486 Feet Down', s:'Penny\'s roll of film fell off the Perrine Bridge. Jump after it before she climbs down!', n:'Penny has one last idea: the yetis! She\'s heading for the high country…' },
+  yeti:{ t:'Chapter 7 · Warn the Yetis', s:'Penny is climbing Yeti Mountain with her biggest lens. Warn Yuki before she gets there!', n:'Yuki says Penny is waiting at the top of Frosty Peak for one perfect shot.' },
+  frosty:{ t:'Chapter 8 · The Wild Goose Chase', s:'It all comes down to this: race Yuki down Frosty Peak and lead Penny the wrong way!', n:'Penny\'s camera is full of geese. The squatch secret is safe! But Yuki\'s friend at the North Pole sent a sleigh to Squatch Valley…', side:'xmas' },
+  grotto:{ t:'Side Trip · Glowmoss Grotto', s:'Penny\'s waterproof camera sank in the lily pond and drifted down into a glowing grotto. Dive after it before it snaps the family\'s secret!', n:'Camera found, and the Moon Agate too. Back to Penny\'s trail!' },
+  island:{ t:'Side Trip · Secret Island', s:'Penny paddled her canoe out to Secret Island in Hidden Lake. Swim out and get there first!', n:'Penny\'s canoe sprang a leak, so she paddled home. Good. But whose little red seaplane is that by the island…?' },
+  jungle:{ t:'Side Trip · Cousin Bob\'s Jungle', s:'Penny heard there\'s a "Bigfoot" on a tropical island. That\'s cousin Bob! Fly the seaplane over the ocean and warn him.', n:'Bob\'s safe, and he has the golden bananas. He says Penny\'s been snorkelling round his reef…' },
+  reef:{ t:'Side Trip · Coral Cove', s:'Penny is snorkelling Bob\'s reef with an underwater camera. Dive in, find the pearl and keep Bob\'s secret.', n:'Penny\'s photos are all of fish. Phew! Back to the canyon.' },
+  space:{ t:'Side Trip · Squatch Moon', s:'Penny\'s drones are everywhere, but they can\'t fly to the Moon! Blast off from Secret Island and help Zib the alien.', n:'From the Moon you can see Penny, tiny, far below, heading for the canyon. Time to go back down!' },
+  xmas:{ t:'Holiday Trip · Jingle Village', s:'Penny wants a photo of Santa AND a squatch. Ride the sleigh to the North Pole and help the elves find the star for the Great Tree!', n:'Santa\'s reindeer are lining up for the Great Reindeer Race…' },
+  reindeer:{ t:'Holiday Trip · The Great Reindeer Race', s:'Ride a reindeer in Santa\'s big race round the North Pole, and leave Penny\'s camera in the snow!', n:'Merry Christmas from Squatch Valley!' },
+};
+// the game's structure (see DESIGN.md): three acts along Penny's trail, each with its own side trips
+const ACTS = [
+  { n:'Act I', name:'The Valley', sub:'Penny Flash has come to Squatch Valley with a bag full of cameras', ids:['meadow', 'salmon', 'camp'], sides:['grotto', 'island'], col:'#3f9a4a', dk:'#26702f' },
+  { n:'Act II', name:'The Canyon', sub:'Her trail leads up into the Sawtooth hills and the Snake River Canyon', ids:['cave', 'knievel', 'perrine'], sides:['jungle', 'reef', 'space'], col:'#e0962a', dk:'#a86a08' },
+  { n:'Act III', name:'The High Country', sub:'One last chase, up among the yetis', ids:['yeti', 'frosty'], sides:['xmas', 'reindeer'], col:'#3b82c4', dk:'#25598f' } ];
+const actOf = id => ACTS.find(a => a.ids.includes(id) || a.sides.includes(id));
+const TRIP_AFTER = { island:'salmon', jungle:'camp', reef:'cave', space:'knievel' };   // a side trip opens once the chapter that hints at it is done (the North Pole is open any time)
+function tripLock(dest) {
+  if (TEST_MODE || (SAVE.secrets && SAVE.secrets[dest.id])) return null;
+  const need = TRIP_AFTER[dest.id]; if (!need || SAVE.done[need]) return null;
+  const k = PLACES.findIndex(p => p.id === need); return `Opens after Chapter ${k + 1}: ${PLACES[k].name}`;
+}
+function tripBlocked(dest) {   // true (and a gentle note) if the story hasn't reached this side trip yet
+  const lk = tripLock(dest); if (!lk) return false;
+  if (!LV.lockT || LV.t - LV.lockT > 4) { LV.lockT = LV.t; sfx.locked(); toast(`Not yet! ${lk}.`, 2.8); }
+  return true;
+}
+function actCard(a) {   // a full-screen title card the first time you step into an act
+  const el = $('actCard'); $('actN').textContent = a.n; $('actName').textContent = a.name; $('actSub').textContent = a.sub;
+  el.style.setProperty('--act', a.col); el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); clearTimeout(actCard.t); actCard.t = setTimeout(() => el.classList.remove('on'), 4200);
+}
+
 
 /* ---------- Animal viewer (?zoo): the big animals side by side on a plain floor, for quick design passes ---------- */
 const ZOO = { id:'zoo', name:'Animal Viewer', where:'Design', theme:'day', node:[0, 0], build:buildZoo };
@@ -4763,21 +5089,31 @@ function snakeCanyon(o) {
     mats.push(BABYLON.Matrix.Compose(new V3(d, h, d), BABYLON.Quaternion.FromEulerAngles(lean, R() * 1.05, 0), new V3(x, y0 + h / 2, z)));
     cols.push(b * tint[0], b * tint[1], b * tint[2], 1);
   };
-  const TINTS = [[1, 1, 1], [1, 1, 1], [1.18, .98, .82], [1.25, 1.02, .78], [.95, 1.04, .9], [1.1, 1.08, .8]];
+  const TINTS = [[1, 1, 1], [.92, .96, 1.04], [.9, .94, 1], [1.12, .96, .84], [1.2, .92, .76], [.96, 1.02, .92]];   // cool grey basalt, some rust-stained, a little lichen
   [[zS, 1], [zN, -1]].forEach(([z, dir]) => {
-    for (let x = x0; x <= x1; x += .8 + R() * .55) {
-      const band = rim - cliffH * (.48 + fbm(x * .03, z * .1, 4) * .25), d = .8 + R() * .6, out = fbm(x * .08, 2, z) * 1.2;
-      const b = 1 + R() * .75, tint = TINTS[Math.floor(R() * TINTS.length)];
-      // upper tier: tall columns up to a ragged rim
-      const top = rim - .2 - (R() < .15 ? 1 + R() * 3.5 : R() * .8);
+    let clump = 0, cb = 1, ct = TINTS[0];
+    for (let x = x0; x <= x1; x += .95 + R() * 1.1) {
+      if (--clump <= 0) { clump = 2 + Math.floor(R() * 6); cb = .62 + R() * .5; ct = TINTS[Math.floor(R() * TINTS.length)]; }   // columns weather in clumps that share a shade
+      const band = rim - cliffH * (.48 + fbm(x * .03, z * .1, 4) * .25), d = 1.1 + R() * 1.3, out = fbm(x * .08, 2, z) * 1.2;
+      const b = cb * (.9 + R() * .2), tint = ct;
+      // upper tier: tall columns up to a ragged, broken rim
+      const top = rim - .2 - Math.max(0, fbm(x * .05, z * .2, 7)) * 4.5 - (R() < .18 ? 1 + R() * 3.5 : R() * 1.2);
       col(x, band + .5, top, z + dir * (d * .25 + Math.max(0, out) * .6 + R() * .25), d, (R() - .5) * .06, b, tint);
       // lower tier: columns standing a little further out, some broken off
-      const lt = band - .6 - (R() < .2 ? R() * 4 : 0);
+      const lt = band + .9 - (R() < .12 ? R() * 3 : 0);   // the tiers overlap, so no pale seam runs along the wall
       col(x + R() * .3, cY - .8, lt, z + dir * (d * .45 + .5 + Math.max(0, -out) * .8 + R() * .3), d * (.9 + R() * .3), (R() - .5) * .05, b * .92, tint);
       // the odd fallen stub at the foot of the cliff
       if (R() < .06) col(x, cY - .9, cY + .6 + R() * 1.5, z + dir * (2.2 + R() * 1.5), d * .9, (R() - .5) * .5, b * .85, tint);
     }
   });
+  // the canyon bends away out of sight at each end: a tall basalt shoulder closes the view, so it never just stops at open water
+  if (!o.openEnds) { const eb = rockSrc(), ex = o.bendX ?? 250;
+    [-1, 1].forEach(sd => { const xe = sd * ex;
+      slab(xe + sd * 20, mid, 40, zN - zS + 70, rim + 24, { bottom:bankY - 14, side:M.basalt, cap:M.sand });
+      for (let k = 0; k < 26; k++) { const z = lerp(zS - 20, zN + 20, k / 25) + (R() - .5) * 4, sc = 3 + R() * 5, y = lerp(bankY, cY + 4, R());
+        eb.thinInstanceAdd(BABYLON.Matrix.Compose(new V3(sc, sc * (1.2 + R()), sc), BABYLON.Quaternion.FromEulerAngles(R(), R() * 6, R()), new V3(xe + sd * (R() * 3), y, z))); }
+      for (let z = zS - 30; z <= zN + 30; z += 1.1 + R() * .9) { const tp = rim + 20 - Math.max(0, fbm(z * .06, sd * 3, 5)) * 8 - R() * 2.5; col(xe - sd * R() * .8, cY - .8, tp, z, 1.2 + R() * 1.2, (R() - .5) * .05, .62 + R() * .45, TINTS[Math.floor(R() * 3)]); } });   // faced with the same columns as the canyon walls
+    eb.thinInstanceRefreshBoundingInfo(); }
   const buf = new Float32Array(mats.length * 16); mats.forEach((m, i) => m.copyToArray(buf, i * 16));
   cs.thinInstanceSetBuffer('matrix', buf, 16); cs.thinInstanceSetBuffer('color', new Float32Array(cols), 4); cs.thinInstanceRefreshBoundingInfo();
   return { rS, rN, tS, tN, cY, mid, prof, zS, zN };
@@ -4935,10 +5271,12 @@ function knievelH(x, z) {
   return lerp(-45, h, z <= .4 ? sstep(.4, -1.6, z) : sstep(99.6, 101.6, z));
 }
 function buildKnievelNew() {
-  LV.startSeason = 1; LV.noSeasonTurn = true; LV.startHour = 18.3; LV.holdHour = true; LV.grassTint = [3.6, 1.05, .45]; LV.grassEmit = '#241a06';   // an evening jump, in dry bunchgrass
+  LV.startSeason = 1; LV.noSeasonTurn = true; LV.startHour = 18.3; LV.holdHour = true; LV.grassTint = [2.2, 1.25, .55]; LV.grassEmit = '#1e1806';   // an evening jump, in dry bunchgrass
+  { const gold = [, '#2a64c8', '#f2a868', '#ffd59a', '#f2c894', '#ffb466', 1.55, .42, 1.02, '#e8a888', .6, 0];   // golden hour: blue sky overhead, a warm glowing horizon, long shadows
+    LV.skyKeys = SKY_KEYS.map(k => k[0] >= 16.5 && k[0] <= 19 ? [k[0], ...gold.slice(1)] : k); }
   LV.cp = { x:0, y:0, z:-140, face:0, mode:'rocket' };
   const H = knievelH, rnd = (a, b) => a + Math.random() * (b - a);
-  landGround({ H, zone:() => KN_ZONE, pathD:knPathD, ringR:224, pal:{ g1:'#b29a60', g2:'#8f8a58', g3:'#cdb67c', dirt:'#c9a56e', rock:'#6c625a', rock2:'#3e3a38', high:'#cdb67c' } }); lookSky();
+  landGround({ H, zone:() => KN_ZONE, pathD:knPathD, ringR:224, pal:{ g1:'#a59458', g2:'#7b8452', g3:'#c2a86a', dirt:'#c99c64', rock:'#5e5852', rock2:'#34302e', high:'#c2a86a' } }); lookSky();
   const C = snakeCanyon({ zS:0, zN:100, bankY:-28.5, cliffH:19, riverW:38, bankW:8, noSouth:true, noNorth:true });
   [-1, 1].forEach(s => { slab(s * 282, -110, 124, 220, 0, { bottom:C.cY - 1 }); slab(s * 282, 160, 124, 120, 0, { bottom:C.cY - 1 }); });   // the rims carry on past the sculpted land
   addBox(0, 129, 47, 29, .02, -2, { landing:true });                    // the far rim: touch down anywhere here
@@ -6544,7 +6882,7 @@ function buildHome() {
    SQUATCHY, MAMA AND THE GEAR
    ========================================================= */
 const squatchy = buildSquatch({ bigFeet:true });
-const mama = buildSquatch({ fur:'#9a5f2c', furDk:'#7a4520', furLt:'#b47640', tan:'#e3c39c', tanDk:'#c9a27a', muzzle:'#eed6b4', emit:'#1e1006', scale:1.55, flower:true });
+const mama = buildSquatch({ bigFeet:true, fur:'#9a5f2c', furDk:'#7a4520', furLt:'#b47640', tan:'#e3c39c', tanDk:'#c9a27a', muzzle:'#eed6b4', line:'#8a6a48', rim:'#7a4520', emit:'#1e1006', scale:1.42, flower:true, plump:1.06 });   // the same soft plush as Squatchy, just bigger, with a flower behind her ear (no lashes, brows or pearls: they made her look stern)
 squatchy.meshes.concat(mama.meshes).forEach(m => { m.metadata = { live:true }; });
 mama.meshes.forEach(m => shadows.addShadowCaster(m)); mama.root.setEnabled(false);
 const blob = BABYLON.MeshBuilder.CreateDisc('blob', { radius:.6, tessellation:20 }, scene);
@@ -6968,8 +7306,15 @@ function step(dt, gp) {
       LV.backT = P.spd < .5 && m.sy < -.5 ? (LV.backT || 0) + dt : 0;
       if (keys.dive || input.diveHeld || input.gpDive || input.trickPressed || LV.backT > .45) { input.trickPressed = false; LV.backT = 0; dismountRide(); }
       else { const mt = LV.mount, g = rideGround(P.x, P.z), ahead = rideGround(P.x + Math.sin(P.head) * 2.2, P.z + Math.cos(P.head) * 2.2);
-        if (g > LV.waterY + .6) mt.dry = { x:P.x, z:P.z, y:g }; else if (g < LV.waterY + .2 && mt.dry && P.grounded) { P.x = mt.dry.x; P.z = mt.dry.z; P.y = mt.dry.y ?? LV.hf(P.x, P.z); P.spd = 0; }
-        if (ahead < LV.waterY + .4 && P.spd > 0) { P.spd = 0; P.vx = P.vz = 0; if (!LV.wetTold || LV.t - LV.wetTold > 4) { LV.wetTold = LV.t; toast(`The ${W.kind} doesn't want to get its feet wet!`, 1.8); } } }
+        if (W.kind === 'moose') {   // moose love water: wade in, and swim where it's deep, head and Squatchy held up above the surface
+          if (g > LV.waterY + .6) mt.dry = { x:P.x, z:P.z, y:g };
+          const fl = LV.waterY - 2.3; mt.swim = g < fl;
+          if (mt.swim) { P.y = Math.max(P.y, fl + Math.sin(LV.t * 3) * .06); P.vy = Math.max(P.vy, 0); P.grounded = true; P.spd = Math.min(P.spd, 8);
+            mt.splT = (mt.splT || 0) - dt; if (mt.splT <= 0 && P.spd > 1) { mt.splT = .35; splashAt(P.x + Math.sin(P.head) * 2.6, P.z + Math.cos(P.head) * 2.6, { d:1.6, grow:2.2, drops:6 }); }
+            if (!LV.swimTold) { LV.swimTold = true; toast('Moose are great swimmers! Paddle across!', 2.4); } }
+          else if (g < LV.waterY + .2 && P.spd > 1) { mt.splT = (mt.splT || 0) - dt; if (mt.splT <= 0) { mt.splT = .25; splashAt(P.x, P.z, { d:1.1, grow:1.6, drops:8 }); } }
+        } else if (g > LV.waterY + .6) mt.dry = { x:P.x, z:P.z, y:g }; else if (g < LV.waterY + .2 && mt.dry && P.grounded) { P.x = mt.dry.x; P.z = mt.dry.z; P.y = mt.dry.y ?? LV.hf(P.x, P.z); P.spd = 0; }
+        if (W.kind !== 'moose' && ahead < LV.waterY + .4 && P.spd > 0) { P.spd = 0; P.vx = P.vz = 0; if (!LV.wetTold || LV.t - LV.wetTold > 4) { LV.wetTold = LV.t; toast(`The ${W.kind} doesn't want to get its feet wet!`, 1.8); } } }
     }
     if (P.mode === 'deer') stepDeer(dt, m);
   }
@@ -7201,17 +7546,18 @@ function collect(dt) {
   for (const w of LV.watchers) if (w.kind === 'cam' && !w.dead && Math.hypot(w.x - P.x, w.z - P.z) < 1.15 + .35 * w.scale && Math.abs(P.y - w.gy) < 2.5 && w.sus < .75) knockCam(w);
   for (const sp of LV.talks) if (!sp.done && Math.hypot(sp.x - P.x, sp.z - P.z) < sp.r) { sp.done = true; say(sp.lines); return; }
   stepFriends(dt); if (state !== 'play') return;
-  if (LV.isle && Math.hypot(LV.isle.x - P.x, LV.isle.z - P.z) < LV.isle.r) {
+  if (LV.isle && Math.hypot(LV.isle.x - P.x, LV.isle.z - P.z) < LV.isle.r && !tripBlocked(ISLAND)) {
     LV.isle = null; state = 'respawning'; const first = !(SAVE.secrets && SAVE.secrets.island);
     SAVE.secrets = SAVE.secrets || {}; SAVE.secrets.island = true; persist(); if (first) sfx.present();
     travelTo(ISLAND, { kind:'swim', title:'Swimming to Secret Island', from:() => HOME.node, to:() => ISLAND.node }); return;
   }
-  if (LV.ship && Math.hypot(LV.ship.x - P.x, LV.ship.z - P.z) < LV.ship.r) {
+  if (LV.ship && Math.hypot(LV.ship.x - P.x, LV.ship.z - P.z) < LV.ship.r && !tripBlocked(SPACE)) {
     const sh = LV.ship; LV.ship = null; state = 'respawning'; const first = !(SAVE.secrets && SAVE.secrets.space);
     SAVE.secrets = SAVE.secrets || {}; SAVE.secrets.space = true; persist(); if (first) sfx.present();
     travelTo(SPACE, { kind:'rocket', vehicle:sh.rocket, title:'Blasting off to Squatch Moon', from:() => ISLAND.node, to:() => SPACE.node }); return;
   }
   if (LV.portals) for (const pt of LV.portals) if (Math.hypot(pt.x - P.x, pt.z - P.z) < pt.r && (!pt.swim || P.swimming) && P.mode === 'walk') {
+    if (tripLock(pt.to)) { tripBlocked(pt.to); continue; }
     if (pt.locked && pt.locked()) { if (!pt.warned) { pt.warned = true; sfx.locked(); toast(pt.lockMsg, 2.6); } continue; }
     LV.portals = null; state = 'respawning'; const first = !(SAVE.secrets && SAVE.secrets[pt.to.id]);
     SAVE.secrets = SAVE.secrets || {}; SAVE.secrets[pt.to.id] = true; persist(); if (first) sfx.present();
@@ -7220,7 +7566,7 @@ function collect(dt) {
     else { toast(pt.msg, 2); startPlace(pt.to); }
     return;
   }
-  if (LV.raft && Math.hypot(LV.raft.x - P.x, LV.raft.z - P.z) < LV.raft.r) {
+  if (LV.raft && Math.hypot(LV.raft.x - P.x, LV.raft.z - P.z) < LV.raft.r && !tripBlocked(JUNGLE)) {
     const rf = LV.raft; LV.raft = null; state = 'respawning'; const first = !(SAVE.secrets && SAVE.secrets.jungle);
     SAVE.secrets = SAVE.secrets || {}; SAVE.secrets.jungle = true; persist(); if (first) sfx.present();
     if (rf.plane) flyTo(JUNGLE, rf); else startPlace(JUNGLE);
@@ -7511,7 +7857,7 @@ function updateCamera(dt, gp) {
   const pos = camTgt.add(dir.scale(camDist));
   if (LV && P.diving) pos.y = clamp(pos.y, LV.bedY + .6, LV.waterY - .35);
   else pos.y = Math.max(pos.y, LV ? LV.waterY + .4 : -.2);
-  if (LV.hf) pos.y = Math.max(pos.y, LV.hf(pos.x, pos.z) + 1.5);   // keep the camera above sculpted ground
+  if (LV.hf && !LV.underground && LV.place.id !== 'cave' && LV.place.id !== 'grotto') pos.y = Math.max(pos.y, LV.hf(pos.x, pos.z) + 1.5);   // keep the camera above sculpted ground (not when he's indoors, under it, like in the cave)
   camera.position.copyFrom(pos); camera.setTarget(camTgt);
   underwaterLook();
   // keep crisp shadows around Squatchy
@@ -7541,12 +7887,12 @@ const THEME_MATS = {
   space:{ cap:mat('#b6b9c6', { tex:TX.snow }), side:mat('#80838f', { tex:TX.snow }), side2:mat('#80838f', { tex:TX.snow }), rock:mat('#8a8e9a') },
 };
 const hashStr = s => { let h = 7; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 2654435761); return h; };
-function disposeLevel() {
+function disposeLevel() { $('wayPt').style.display = 'none'; document.body.classList.remove('celebrating'); $('toast').classList.remove('on'); toastTimer = 0;
   if (!LV) return;
   LV.root.dispose(false, false);
   LV.disposables.forEach(d => d.dispose());
   LV.yetis.forEach(y => y.root.setEnabled(false));
-  mama.root.setEnabled(false); mama.cheer = 0; if (TALK) { TALK = null; $('talk').classList.remove('on'); }
+  mama.root.setEnabled(false); mama.cheer = 0; if (TALK) { TALK = null; $('talk').classList.remove('on'); } document.body.classList.remove('talking');
   confetti.stop(); confetti.reset(); snowfall.stop(); motes.stop(); motes.reset(); flies.stop(); flies.reset(); fireLight.setEnabled(false);
   splashes.forEach(s => { s.m.material.dispose(); s.m.dispose(); }); splashes.length = 0;
   COL = []; LV = null;
@@ -7570,7 +7916,7 @@ function applyTheme(th, env) {
   water.material = waterStd;
   water.material.diffuseColor = hex(th.water); water.material.emissiveColor = th.night ? hex(th.water).scale(.5) : C3.Black();
   water.position.y = env.waterY;
-  if (th.pbrWater) { water.material = lookWater(); lookWaterM.albedoColor = hex((LV && LV.waterTint) || '#1f8fb0'); }
+  if (th.pbrWater) { water.material = lookWater(); lookWaterM.albedoColor = hex((LV && LV.waterTint) || '#1f8fb0'); lookWaterM.alpha = .8; }   // clear seas can see through to the bottom
   { const d = th.sunDir || [-.45, -1, .35]; sun.direction.set(d[0], d[1], d[2]); SUN_DIR.copyFrom(sun.direction).normalize(); }
   cloudRoot.setEnabled(!!th.clouds);
   lantern.setEnabled(!!th.lantern);
@@ -7988,6 +8334,7 @@ function renderQuest() {
   $('questL').innerHTML = rows.map(r => `<li class="${r.done ? 'done' : ''} ${r.side ? 'side' : ''}">${r.text}</li>`).join('');
 }
 function hud(dt) {
+  if (!LV.rideRun) { const rr = $('rideRun'); if (rr && rr.style.display !== 'none') rr.style.display = 'none'; }
   if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) $('toast').classList.remove('on'); }
   if (bannerTimer > 0) { bannerTimer -= dt; if (bannerTimer <= 0) $('banner').classList.remove('on'); }
   const p = LV.place, chal = p.chal;
@@ -8082,7 +8429,7 @@ const TEST_MODE = new URLSearchParams(location.search).has('test');
 function completeArea() {
   if (LV.won) return;
   const p = LV.place, got = [true, LV.conesGot === 3, p.chal.ok()], old = starsOf(p.id), first = !SAVE.done[p.id];
-  LV.won = true; P.vx = P.vz = 0; levelEnd('finish');
+  LV.won = true; P.vx = P.vz = 0; levelEnd('finish'); document.body.classList.add('celebrating');
   if (LV.ret && LV.ret.kind === 'time' && SAVE.best[p.id] && LV.time < SAVE.best[p.id]) retWin();
   SAVE.stars[p.id] = old.map((s, i) => s || got[i]); SAVE.done[p.id] = true;
   const nb = !SAVE.best[p.id] || LV.time < SAVE.best[p.id]; if (nb) SAVE.best[p.id] = +LV.time.toFixed(2);
@@ -8100,11 +8447,14 @@ function showResults(got, nb, first) {
   if (LV.secret) $('winGoals').innerHTML += '<br>' + (SAVE.secrets && SAVE.secrets[p.id] ? '<span class="ok">🤫 Found the secret spot</span>' : '<span class="no">🤫 There\'s a secret spot somewhere here...</span>');
   if (LV.ret) $('winGoals').innerHTML += '<br>' + `<span class="${LV.ret.done ? 'ok' : 'no'}">${retLine()}${LV.ret.done ? ' ✓' : ''}</span>` + '<br><span class="no">Come back again for a different bonus</span>';
   $('winTime').innerHTML = `Time ${fmt(LV.time)}${nb ? ' &nbsp;★ New best!' : ' · Best ' + fmt(SAVE.best[p.id])} &nbsp;·&nbsp; Berries ${LV.berriesGot} of ${LV.berryTotal}`;
+  { const ch = CHAPTERS[p.id]; $('winNext').innerHTML = ch && ch.n ? `<small>Where the trail leads</small>${ch.n}` : ''; $('winNext').style.display = ch && ch.n ? '' : 'none'; }
   if (LV.trickScore) { SAVE.tricks = SAVE.tricks || {}; const tb = LV.trickScore > (SAVE.tricks[p.id] || 0); if (tb) { SAVE.tricks[p.id] = LV.trickScore; persist(); } $('winTime').innerHTML += `<br>🤸 Trick score ${LV.trickScore}${tb ? ' &nbsp;★ New best!' : ' · Best ' + SAVE.tricks[p.id]}`; }
   const btns = $('winBtns'); btns.innerHTML = '';
   const add = (label, cls, fn) => { const b = document.createElement('button'); b.className = 'big ' + cls; b.textContent = label; b.onclick = () => { sfx.click(); $('win').classList.remove('on'); fn(); }; btns.appendChild(b); };
   const allDone = PLACES.every(q => SAVE.done[q.id]);
+  const nx = PLACES.findIndex((q, k) => !SAVE.done[q.id] && unlocked(k)), isCh = PLACES.includes(p);
   if (p.back) add(`Back to ${p.back.name} ›`, '', () => startPlace(p.back));
+  else if (isCh && nx >= 0) { add(`Next: Chapter ${nx + 1} · ${PLACES[nx].name} ▶`, '', () => startPlace(PLACES[nx])); add('Back to Squatch Valley', 'home', () => startPlace(VALLEY)); }   // straight on along Penny's trail
   else add(allDone && first && !p.xmas ? 'Home for the party! 🎂' : 'Back to Squatch Valley ›', '', () => startPlace(VALLEY));
   add('Play again', 'alt', () => startPlace(p));
   $('win').classList.add('on');
@@ -8121,7 +8471,10 @@ function startPlace(p, opts = {}) {
   fade(() => {
     loadPlace(p); levelBegin(p);
     state = 'play'; document.body.classList.add('playing'); canvas.focus();
-    banner(p.name, p.where);
+    { const ch = CHAPTERS[p.id], a = actOf(p.id); SAVE.actSeen = SAVE.actSeen || {};
+      if (a && a.ids[0] === p.id && !SAVE.actSeen[a.n]) { SAVE.actSeen[a.n] = true; persist(); actCard(a); }
+      else if (ch && ch.t.startsWith('Chapter')) banner(ch.t.split(' · ')[0], (a ? a.n + ' · ' : '') + p.name);
+      else banner(p.name, ch ? ch.t.split(' · ')[0] + (a ? ' · ' + a.n : '') : p.where); }
     setTimeout(() => { if (LV && LV.place === p && state === 'play') storyOnArrive(p); }, 1300);
   });
 }
@@ -8144,14 +8497,37 @@ function storyOnArrive(p) {
 function togglePause() {
   if (state === 'play') {
     state = 'paused'; const p = LV.place;
-    $('pauseSub').textContent = p.name;
+    $('pauseSub').textContent = p.name; { const ch = CHAPTERS[p.id]; const a = actOf(p.id); $('pauseCh').textContent = ch ? (a ? a.n + ' · ' : '') + ch.t : p.where || ''; $('pauseStory').textContent = ch ? ch.s : (p.blurb || ''); }
     $('pauseGoals').innerHTML = p.chal ? goalLines(p, [false, LV.conesGot === 3, p.chal.ok()]).slice(1).join('<br>') : mainObjective();
     $('restartBtn').style.display = p.chal ? '' : 'none';
     $('toMapBtn').style.display = LV.hub ? 'none' : '';
     $('pause').classList.add('on');
-  } else if (state === 'paused') { state = 'play'; $('pause').classList.remove('on'); }
+  } else if (state === 'paused') { state = 'play'; $('pause').classList.remove('on'); $('howto').classList.remove('on'); }
 }
-function setKeyText() {
+const HOWTO = {   // [icon, title, rows of [what, keys]]: keyboard first, then touch
+  keys:[
+    ['🐾', 'Getting around', [['Move', '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows'], ['Jump', '<kbd>Space</kbd>'], ['Glide', '<kbd>Space</kbd> again, hold']]],
+    ['🎥', 'Camera', [['Look around', 'drag mouse, <kbd>Q</kbd> <kbd>E</kbd>'], ['Zoom', 'wheel, <kbd>−</kbd> <kbd>+</kbd>'], ['Change camera', '<kbd>V</kbd>'], ['Pause · Mute', '<kbd>P</kbd> <kbd>M</kbd>']]],
+    ['🧗', 'Climbing', [['Climb a cliff or bare trunk', 'walk into it'], ['Keep climbing', 'keep pushing']]],
+    ['🐧', 'Belly slide', [['Slide on snow or ice', '<kbd>Shift</kbd>'], ['Steer · Brake', '<kbd>←</kbd><kbd>→</kbd> · <kbd>↓</kbd>'], ['Stand up', '<kbd>Shift</kbd> or <kbd>Space</kbd>']]],
+    ['🌊', 'Swimming', [['Dive under', '<kbd>Shift</kbd>'], ['Swim up · Stroke', '<kbd>Space</kbd>']]],
+    ['🫎', 'Riding animals', [['Climb on', 'jump beside them'], ['Gallop', '<kbd>W</kbd> / <kbd>↑</kbd>'], ['Hop off', '<kbd>Shift</kbd>']]],
+    ['🛹', 'Board tricks (in the air)', [['Front flip · Backflip', '<kbd>F</kbd>+<kbd>↑</kbd> · <kbd>F</kbd>+<kbd>↓</kbd>'], ['Spin', '<kbd>F</kbd>+<kbd>←</kbd><kbd>→</kbd>'], ['Grab', '<kbd>F</kbd>']]],
+    ['🎮', 'Gamepad', [['Jump · Dive', '<kbd>A</kbd> · <kbd>B</kbd>'], ['Trick · Camera', '<kbd>X</kbd> · <kbd>Y</kbd>']]] ],
+  touch:[
+    ['🐾', 'Getting around', [['Move', 'drag on the left'], ['Jump', 'tap <kbd>Jump</kbd>'], ['Glide', 'tap <kbd>Jump</kbd> again, hold']]],
+    ['🎥', 'Camera', [['Look around', 'drag on the right'], ['Zoom', 'pinch'], ['Change camera', '<kbd>🎥</kbd>']]],
+    ['🧗', 'Climbing', [['Climb a cliff or bare trunk', 'push into it']]],
+    ['🐧', 'Belly slide', [['Slide on snow or ice', 'tap <kbd>Slide</kbd>']]],
+    ['🌊', 'Swimming', [['Dive under', 'hold <kbd>Dive</kbd>']]],
+    ['🫎', 'Riding animals', [['Climb on', 'jump beside them'], ['Hop off', 'tap <kbd>Trick</kbd>']]],
+    ['🛹', 'Board tricks', [['Do a trick', 'tap <kbd>Trick</kbd> in the air']]] ] };
+let howFrom = null;
+function openHow(from) { howFrom = from; $('howGrid').innerHTML = HOWTO[isTouch ? 'touch' : 'keys'].map(([ic, t, rows]) => `<div class="howCard"><h4><i>${ic}</i>${t}</h4>${rows.map(([a, b]) => `<div class="howRow"><span>${a}</span><span>${b}</span></div>`).join('')}</div>`).join(''); $(from).classList.remove('on'); $('howto').classList.add('on'); }
+$('titleHow').onclick = () => { sfx.click(); openHow('title'); };
+$('pauseHow').onclick = () => { sfx.click(); openHow('pause'); };
+$('howBack').onclick = () => { sfx.click(); $('howto').classList.remove('on'); if (howFrom) $(howFrom).classList.add('on'); };
+function setKeyText() { return;
   $('titleKeys').innerHTML = isTouch
     ? 'Drag on the left side to move · tap <b>Jump</b> · drag on the right side to look around, pinch with two fingers to zoom<br>🎥 button changes the camera · on a board, tap <b>Trick</b> in the air · swimming, hold <b>Dive</b> to go under · on snow or ice, tap <b>Slide</b> to belly slide downhill<br>Push into a cliff or a tall bare tree trunk to climb it · tap <b>Jump</b> again in the air and hold it to glide'
     : '<b>WASD</b> / arrows move · <b>Space</b> jump · drag the mouse or <b>Q</b>/<b>E</b> to look · mouse wheel or <b>−</b>/<b>+</b> zoom · <b>V</b> camera · <b>P</b> pause · <b>M</b> mute<br>Climbing: walk into a cliff or a tall bare tree trunk and keep pushing · Gliding: press <b>Space</b> again in the air and hold it<br>Belly slide on snow or ice: <b>Shift</b>, ←/→ steer, ↓ brake, <b>Shift</b> again or <b>Space</b> to stand up · Swimming: <b>Shift</b> dive under, <b>Space</b> swim up / stroke<br>On a board, in the air: <b>F</b> + ↑ front flip, <b>F</b> + ↓ backflip, <b>F</b> + ←/→ spin, <b>F</b> alone grab<br>Gamepads work too (A jump, B dive, X trick, Y camera)';
@@ -8376,6 +8752,18 @@ function paintMapBgNew() {
   });
   // the trail: a worn dirt path with a dotted line down the middle
   stroke(TRAIL, 13, 'rgba(70,45,20,.28)'); stroke(TRAIL, 9, '#d9b27a'); stroke(TRAIL, 3, '#8a5a34', [3, 11]);
+  // region names, all in one storybook style
+  const region = (txt, x, y, rot = 0, col = 'rgba(255,250,240,.95)') => { c.save(); c.translate(x, y); c.rotate(rot); c.font = 'italic 700 19px Fredoka, sans-serif'; c.textAlign = 'center'; c.lineWidth = 5; c.strokeStyle = 'rgba(40,30,20,.55)'; c.lineJoin = 'round';
+    const t = txt.toUpperCase().split('').join(String.fromCharCode(8202)); c.strokeText(t, 0, 0); c.fillStyle = col; c.fillText(t, 0, 0); c.restore(); };
+  const actRibbon = (a, x, y) => { c.save(); c.translate(x, y); c.font = '700 15px Fredoka, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    const t = `${a.n.toUpperCase()} · ${a.name.toUpperCase()}`, w = c.measureText(t).width + 40;
+    c.fillStyle = a.dk; [-1, 1].forEach(sd => { c.beginPath(); c.moveTo(sd * w / 2, -9); c.lineTo(sd * (w / 2 + 16), -9); c.lineTo(sd * (w / 2 + 8), 3); c.lineTo(sd * (w / 2 + 16), 15); c.lineTo(sd * w / 2, 15); c.fill(); });
+    c.fillStyle = a.col; rrect(c, -w / 2, -14, w, 28, 6); c.fill(); c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(-w / 2 + 4, -12, w - 8, 3);
+    c.fillStyle = '#fff'; c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowOffsetY = 2; c.fillText(t, 0, 1); c.restore(); };
+  actRibbon(ACTS[0], 470, 676); actRibbon(ACTS[1], 690, 168); actRibbon(ACTS[2], 1080, 440);
+  region('Far Shores', 92, 128, 0, '#e8f6ff'); region('North Pole', 1212, 124, 0, '#ffffff');
+  // the sleigh's route from Frosty Peak up to the North Pole
+  if (WORLDS.includes(XMAS)) { const [fx, fy] = PLACES[7].node, [ax, ay] = XMAS.node; c.strokeStyle = '#e01e2e'; c.lineWidth = 4; c.setLineDash([2, 10]); c.lineCap = 'round'; c.beginPath(); c.moveTo(fx + 10, fy - 36); c.quadraticCurveTo(fx + 70, ay + 80, ax + 30, ay + 30); c.stroke(); c.setLineDash([]); }
   // a compass, and soft shade round the edges
   { const x = 1215, y = 650; c.fillStyle = 'rgba(255,250,240,.88)'; c.beginPath(); c.arc(x, y, 30, 0, 7); c.fill(); c.strokeStyle = '#8a5a34'; c.lineWidth = 3; c.stroke();
     c.fillStyle = '#c8553d'; c.beginPath(); c.moveTo(x, y - 23); c.lineTo(x + 6, y); c.lineTo(x - 6, y); c.fill(); c.fillStyle = '#3b2a1e'; c.beginPath(); c.moveTo(x, y + 23); c.lineTo(x + 6, y); c.lineTo(x - 6, y); c.fill();
@@ -8412,13 +8800,18 @@ function drawMap() {
     c.lineWidth = 4; c.strokeStyle = done ? '#c98a00' : open ? '#8a5a34' : '#8a8070'; c.stroke();
     c.font = '30px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
     c.globalAlpha = open ? 1 : .45; c.fillText(ICONS[n.id], 0, 2); c.globalAlpha = 1;
-    if (!open) { c.font = '20px sans-serif'; c.fillText('🔒', 20, -20); }
+    if (!open) { c.font = '20px sans-serif'; c.fillText('🔒', 20, -20); const lk = isWorld(i) && tripLock(n); if (lk) { const k = PLACES.findIndex(p => p.id === TRIP_AFTER[n.id]) + 1; c.fillStyle = '#3b2a1e'; rrect(c, -30, -58, 60, 20, 10); c.fill(); c.fillStyle = '#fff6e0'; c.font = '700 12px Fredoka, sans-serif'; c.fillText(`after Ch ${k}`, 0, -47); } }
     if (st) { c.font = '700 17px Fredoka, sans-serif'; st.forEach((on, k) => { c.fillStyle = on ? '#f4b400' : 'rgba(80,60,40,.35)'; c.fillText('★', (k - 1) * 17, -42); }); }
     const label = isWorld(i) && !open ? '???' : n.name; c.font = '700 15px Fredoka, sans-serif'; const w = c.measureText(label).width + 18;
     c.fillStyle = isSel ? '#3b2a1e' : 'rgba(255,250,240,.92)'; rrect(c, -w / 2, 38, w, 24, 12); c.fill();
     c.fillStyle = isSel ? '#fffaf0' : '#3b2a1e'; c.fillText(label, 0, 51);
     c.restore();
   });
+  // a little red flag over the next chapter to play
+  { const nx = PLACES.findIndex((p, k) => !SAVE.done[p.id] && unlocked(k)); if (nx >= 0) { const [fx, fy] = PLACES[nx].node, wv = Math.sin(mapT * 6) * 3;
+    c.save(); c.translate(fx + 30, fy - 62); c.strokeStyle = '#5a3d22'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, 0); c.lineTo(0, 34); c.stroke();
+    c.fillStyle = '#e0442e'; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(22, -4 + wv, 44, 4); c.lineTo(44, 20); c.quadraticCurveTo(22, 14 + wv, 0, 18); c.fill();
+    c.fillStyle = '#fffaf0'; c.font = '700 11px Fredoka, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('NEXT', 21, 10 + wv * .4); c.restore(); } }
   // Squatchy's token walking along the trail
   const [tx, ty] = isWorld(sel) ? NODES[sel].node : trailAt(tokenS), hop = Math.abs(Math.sin(mapT * 9)) * (!isWorld(sel) && Math.abs(tokenS - sel * 24) > .5 ? 8 : 1.5);
   c.save(); c.translate(tx + 26, ty - 30 - hop);
@@ -8441,7 +8834,9 @@ function selectNode(i) {
 }
 function fillCard() {
   const n = NODES[sel], open = nodeOpen(sel), i = sel - 1;
-  $('pcWhere').textContent = n.where; $('pcName').textContent = isWorld(sel) && !open ? 'A far-off world' : n.name; $('pcBlurb').textContent = open ? n.blurb : n.hint || `Locked. Finish ${PLACES[i - 1].name} first.`;
+  const ch = CHAPTERS[n.id];
+  const act = actOf(n.id), lk = isWorld(sel) && !open ? tripLock(n) : null;
+  $('pcWhere').textContent = ch ? (act ? act.n + ' · ' : '') + ch.t : n.where; $('pcName').textContent = isWorld(sel) && !open ? 'A far-off world' : n.name; $('pcBlurb').textContent = open ? (ch ? ch.s : n.blurb) : lk ? `${lk}. Keep following Penny's trail!` : n.hint || `Locked. Finish ${PLACES[i - 1].name} first.`;
   if (i >= 0) { const st = starsOf(n.id); $('pcGoals').innerHTML = goalLines(n, st).map(s => `${s}`).join('') + (SAVE.best[n.id] ? `<span class="no">Best time ${fmt(SAVE.best[n.id])}</span>` : '') + (SAVE.done[n.id] ? `<span class="ok">🎁 A new bonus is waiting${SAVE.ret && SAVE.ret[n.id] && SAVE.ret[n.id].won ? ' · ' + SAVE.ret[n.id].won + ' done so far' : ''}</span>` : ''); }
   else { const k = chapter(); $('pcGoals').innerHTML = `<span class="${k === 8 ? 'ok' : 'no'}">🤫 Places kept secret: ${k} of 8</span><span class="no">${mainObjective()}</span>`; }
   $('pcGo').disabled = !open; $('pcGo').textContent = i < 0 ? 'Go home' : SAVE.done[n.id] ? 'Play again' : 'Go!';
