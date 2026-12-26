@@ -1378,8 +1378,51 @@ M.snowTree = mat('#f4f8fc');
 const TREE_SRC = [[makePine(false, 0), makePine(false, 1)], [makeRound(0), makeRound(1)], [makePine(true, 0), makePine(true, 1)], [makeJuniper()], [makeGlowTree()]];
 TREE_SRC.flat().forEach(t => { shadows.addShadowCaster(t); t.receiveShadows = true; t.position.y = -300; t.isPickable = false; });
 function tree(x, z, kind, s = 1, top = 0, solid = true) {
-  const vs = TREE_SRC[kind], t = vs[Math.floor(R() * vs.length)].createInstance('tree'); t.parent = LV.root; const sy = s * (.9 + R() * .25); t.position.set(x, top - .1, z); t.scaling.set(s, sy, s); t.rotation.y = R() * 6.28; t.isPickable = false;
+  const vs = TREE_SRC[kind], src = vs[Math.floor(R() * vs.length)], t = src.createInstance('tree'); t.parent = LV.root; const sy = s * (.9 + R() * .25); t.position.set(x, top - .1, z); t.scaling.set(s, sy, s); t.rotation.y = R() * 6.28; t.isPickable = false;
   if (solid) addCyl(x, z, (kind === 3 ? .35 : .45) * s, top + 40, top - 1, { block:true, noClimb:true });
+  seeThru([t], x, z, top, (kind === 3 ? 4.1 : kind === 1 ? 6.3 : 7.6) * sy, (kind === 3 ? 1.3 : kind === 1 ? 2.6 : 2.2) * s);
+}
+/* trees between the camera and Squatchy turn see-through, so he never disappears into the woods. A plain mesh just fades (visibility); an instance
+   can't fade on its own (all copies share one draw), so it's hidden and an instance of a glassy twin of its mesh stands in its place. */
+function seeThru(parts, x, z, y0, h, r) { (LV.trees || (LV.trees = [])).push({ parts, x, z, y0, h, r, ghosts:null, fade:0 }); }
+const TREE_GHOST = new Map(), ghostMat = m => { if (!m) return m; if (m.subMaterials) { const mm = new BABYLON.MultiMaterial(m.name + 'Ghost', scene); mm.subMaterials = m.subMaterials.map(ghostMat); return mm; }
+  const c = m.clone(m.name + 'Ghost'); c.alpha = .13; if ('transparencyMode' in c) c.transparencyMode = 2; c.needDepthPrePass = true; return c; };   // glTF (PBR) materials are marked opaque: blend, or the alpha is ignored
+function ghostSrc(src) {
+  let g = TREE_GHOST.get(src); if (g) return g;
+  g = src.clone(src.name + 'Ghost', null, true); g.isPickable = false; g.receiveShadows = false; g.setEnabled(true); g.isVisible = true; g.position.set(0, -300, 0);
+  g.material = ghostMat(src.material); TREE_GHOST.set(src, g); return g;
+}
+function ghostOn(o, gone) {   // gone: the camera is right inside this tree's branches, so it's hidden outright (a see-through crown filling the screen still hides him)
+  o.gone = gone; if (gone) { o.ghosts = o.parts.filter(m => !m.isDisposed()).map(m => { m.isVisible = false; return [m, 'gone']; }); return; }
+  o.ghosts = o.parts.filter(m => !m.isDisposed()).map(m => {
+    if (m instanceof BABYLON.InstancedMesh) { const g = ghostSrc(m.sourceMesh).createInstance('treeGhost'); g.parent = m.parent; g.position.copyFrom(m.position); if (m.rotationQuaternion) g.rotationQuaternion = m.rotationQuaternion.clone(); else g.rotation.copyFrom(m.rotation); g.scaling.copyFrom(m.scaling); g.isPickable = false; m.isVisible = false; return [m, g]; }
+    m.visibility = .13; return [m, null]; });
+}
+function ghostOff(o) { o.ghosts.forEach(([m, g]) => { if (g === 'gone') m.isVisible = true; else if (g) { g.dispose(); m.isVisible = true; } else m.visibility = 1; }); o.ghosts = null; }
+function fadeTrees(eye) {
+  const T = LV && LV.trees; if (!T || !T.length) return;
+  // races and downhill runs (Beat the Yeti, the Reindeer Race, the rocket and board levels): the trees are what you're dodging, so they always stay solid
+  if (LV.track || (LV.cp && (LV.cp.mode === 'board' || LV.cp.mode === 'rocket')) || riding()) { for (const o of T) if (o.ghosts) ghostOff(o); return; }
+  // lines of sight from the camera to Squatchy's feet, middle and head (and a little either side): any tree whose real bounds one of them passes through is in the way
+  const cx = eye.x, cy = eye.y, cz = eye.z, rd = P.mode === 'deer' ? 1.8 : 1, base = P.y + (P.mode === 'deer' && LV.mount ? LV.mount.seat - 1 : 0);
+  const fx = P.x - cx, fz = P.z - cz, fl = Math.hypot(fx, fz) || 1, sx = -fz / fl * .7 * rd, sz = fx / fl * .7 * rd;
+  const tg = [[0, .3], [0, 1.1 * rd], [0, 2.2 * rd], [1, 1.1 * rd], [-1, 1.1 * rd]].map(([sd, h]) => [P.x + sx * sd, base + h, P.z + sz * sd]);
+  const hits = (b, tx, ty, tz) => { let t0 = 0, t1 = 1; const o = [cx, cy, cz], d = [tx - cx, ty - cy, tz - cz];
+    for (let i = 0; i < 3; i++) { if (Math.abs(d[i]) < 1e-6) { if (o[i] < b[0][i] || o[i] > b[1][i]) return false; continue; }
+      let a = (b[0][i] - o[i]) / d[i], c = (b[1][i] - o[i]) / d[i]; if (a > c) [a, c] = [c, a]; t0 = Math.max(t0, a); t1 = Math.min(t1, c); if (t0 > t1) return false; }
+    return t1 > 0 && t0 < .97; };   // not the last few percent, right at Squatchy: a tree he's standing beside doesn't count
+  for (const o of T) {
+    let block = false, inside = false;
+    if (Math.abs(o.x - P.x) < 60 && Math.abs(o.z - P.z) < 60 && Math.hypot(P.x - o.x, P.z - o.z) > .6) {   // never his own tree when he's hugging or climbing it
+      if (!o.bbs) o.bbs = o.parts.filter(m => !m.isDisposed() && m.getTotalVertices() > 0).map(m => { m.computeWorldMatrix(true); const bb = m.getBoundingInfo().boundingBox, lo = bb.minimumWorld, hi = bb.maximumWorld, kx = (hi.x - lo.x) * .12, kz = (hi.z - lo.z) * .12;
+        return [[lo.x + kx, lo.y, lo.z + kz], [hi.x - kx, hi.y, hi.z - kz]]; });   // trimmed a little: a cone's box is fat at the corners
+      for (const b of o.bbs) { if (cx > b[0][0] && cx < b[1][0] && cz > b[0][2] && cz < b[1][2] && cy < b[1][1]) { block = inside = true; break; }
+        if (tg.some(([tx, ty, tz]) => hits(b, tx, ty, tz))) block = true; }
+    }
+    if (block && o.ghosts && o.gone !== inside) ghostOff(o);
+    if (block) { o.fade = 0; if (!o.ghosts) ghostOn(o, inside); }
+    else if (o.ghosts && ++o.fade > 8) ghostOff(o);   // a few frames' grace, so it doesn't flicker at the edge
+  }
 }
 const keepClear = (x, z, pad = 0) => LV.keep.every(([kx, kz, kr]) => Math.hypot(x - kx, z - kz) > kr + pad);
 // rows of trees along the sides of a stretch of ground
@@ -3762,6 +3805,7 @@ function kit(name, x, z, h, o = {}) {
   hold.getChildMeshes().forEach(m => { m.isPickable = o.r >= 3;   // buildings push the camera in front of them (trees don't: there are too many to dodge)
     m.receiveShadows = true; if (o.cast !== false) shadows.addShadowCaster(m); if (o.glow && m.material) { m.material = m.material.clone('kitGlow'); m.material.emissiveColor = hex(o.glow); LV.disposables.push(m.material); } });
   if (o.r) addCyl(x, z, o.r, top + (o.low ? Math.min(h, 1.2) : 40), top - 3, { block:!o.low, noClimb:true });
+  if (/^tree/.test(name)) seeThru(hold.getChildMeshes(), x, z, top, h, Math.max(1.5, Math.max(Math.abs(b.min.x), Math.abs(b.max.x), Math.abs(b.min.z), Math.abs(b.max.z)) * s * .85));
   return hold;
 }
 /* ---- the new Squatch Valley (test): one big open world on sculpted land.
@@ -7668,7 +7712,7 @@ function step(dt, gp) {
       else { const mt = LV.mount, g = rideGround(P.x, P.z), ahead = rideGround(P.x + Math.sin(P.head) * 2.2, P.z + Math.cos(P.head) * 2.2);
         if (W.kind === 'moose') {   // moose love water: wade in, and swim where it's deep, head and Squatchy held up above the surface
           if (g > LV.waterY + .6) mt.dry = { x:P.x, z:P.z, y:g };
-          const fl = LV.waterY - 2.3; mt.swim = g < fl;
+          const fl = LV.waterY - 2.3; mt.swim = g < fl - (mt.swim ? -.4 : .15);   // a little give either way, so he doesn't flick between paddling and wading where the bed is right at float depth
           if (mt.swim) { P.y = Math.max(P.y, fl + Math.sin(LV.t * 3) * .06); P.vy = Math.max(P.vy, 0); P.grounded = true; P.spd = Math.min(P.spd, 8);
             mt.splT = (mt.splT || 0) - dt; if (mt.splT <= 0 && P.spd > 1) { mt.splT = .35; splashAt(P.x + Math.sin(P.head) * 2.6, P.z + Math.cos(P.head) * 2.6, { d:1.6, grow:2.2, drops:6 }); }
             if (!LV.swimTold) { LV.swimTold = true; toast('Moose are great swimmers! Paddle across!', 2.4); } }
@@ -7767,6 +7811,9 @@ function step(dt, gp) {
     P.safe.y = topAt(c, P.safe.x, P.safe.z);
   }
   if (P.grounded && P.onC && P.onC.crumble && P.onC.crumble.st === 0) { P.onC.crumble.st = 1; P.onC.crumble.t = .5; sfx.crumble(); }
+  // a ridden valley animal stands on the lakebed you can see: under the water the colliders are rough boxes well below it, which never matter for Squatchy (he swims there) but would sink a wading moose
+  if (P.mode === 'deer' && LV.mount && LV.mount.wander && LV.hf && !P.climbing) { const mt = LV.mount, bed = Math.max(rideGround(P.x, P.z), mt.swim ? LV.waterY - 2.3 : -1e9);
+    if (P.y < bed && (P.grounded || P.vy <= 0)) { P.y = bed; P.vy = 0; P.gvy = 0; P.grounded = true; P.onC = null; } }
   // falling off things
   if (LV.chuteY != null && P.y < LV.chuteY && (P.mode === 'fall' || (P.mode === 'rocket' && !P.grounded))) { openChute(); if (LV.place.id === 'knievel') toast('Missed the far side! Parachute!', 2); }
   if (LV.swim && !ride && P.mode === 'walk' && !P.grounded && !P.swimming && (keys.dive || input.diveHeld || input.gpDive) && !P.airDive && P.y > LV.waterY && LV.bedY != null) { P.airDive = true; P.vx += Math.sin(P.face) * 3; P.vz += Math.cos(P.face) * 3; P.vy = Math.max(P.vy, 4); sfx.jump(); }
@@ -8219,6 +8266,7 @@ function updateCamera(dt, gp) {
   else pos.y = Math.max(pos.y, LV ? LV.waterY + .4 : -.2);
   if (LV.hf && !LV.underground && LV.place.id !== 'cave' && LV.place.id !== 'grotto') pos.y = Math.max(pos.y, LV.hf(pos.x, pos.z) + 1.5);   // keep the camera above sculpted ground (not when he's indoors, under it, like in the cave)
   camera.position.copyFrom(pos); camera.setTarget(camTgt);
+  fadeTrees(pos);
   underwaterLook();
   // keep crisp shadows around Squatchy
   const sx = Math.round(P.x / 2) * 2, sz = Math.round(P.z / 2) * 2;
