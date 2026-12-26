@@ -2353,8 +2353,8 @@ function actGate(a, x, z, sub) {   // a big painted gate where each act's road l
   [0, Math.PI].forEach(r => { const pl = P_(BABYLON.MeshBuilder.CreatePlane('gateP', { width:6.4, height:1.84 }, scene), 0, 4.8, r ? .12 : -.12, sm); pl.rotation.y = r; });
   LV.keep && LV.keep.push([x, z, 5]);
 }
-function trailhead(i) {
-  const T = TRAILS[i], p = PLACES[i], open = unlocked(i), face = Math.atan2(-T.x, -T.z);   // faces the den
+function trailhead(i, pos) {
+  const T = pos ? { x:pos[0], z:pos[1] } : TRAILS[i], p = PLACES[i], open = unlocked(i), face = Math.atan2(-T.x, -T.z);   // faces the den
   const n = new BABYLON.TransformNode('arch', scene); n.parent = LV.root; n.position.set(T.x, LV.hf ? LV.hf(T.x, T.z) : 0, T.z); n.rotation.y = face;
   const P_ = (m, x, y, z, material) => { m.parent = n; at(m, x, y, z); m.material = material; m.isPickable = false; shadows.addShadowCaster(m); m.receiveShadows = true; return m; };
   [-1, 1].forEach(s => { P_(cylT(.5, .65, 5, 10, M.bark), s * 2.6, 2.5, 0, M.bark); P_(sphere(.5, 10), s * 2.6, 5.15, 0, open ? mat('#ffd86a', { emit:'#ffb020' }) : mat('#666666')); });
@@ -3756,6 +3756,8 @@ async function lookStart(jump) {   // jump: skip the title and go straight to th
   const dem = fetch('assets/canyon.bin').then(r => r.ok ? r.arrayBuffer() : null).then(b => { if (b) CANYON_DEM = new Uint16Array(b); }).catch(() => {});   // the real Snake River Canyon ground
   await Promise.all(KIT_LIST.map(async n => { const i = n.lastIndexOf('/'); KIT_CACHE[n.slice(i + 1)] = await BABYLON.SceneLoader.LoadAssetContainerAsync(KIT + n.slice(0, i + 1), n.slice(i + 1) + '.gltf', scene); }));
   LOOK_TRAILS.forEach(([x, z], i) => { TRAILS[i].x = x; TRAILS[i].z = z; });
+  [6, 7].forEach(i => { TRAILS[i].x = HIGH_GATE[0]; TRAILS[i].z = HIGH_GATE[1]; });   // Act III's trails start in the High Country, up the Frost Trail
+  ENV.high = { floor:-14, waterY:-20, killY:-30 }; NODES.push(HIGH); ICONS.high = '🏔️';
   Object.assign(VALLEY, { theme:'look', build:buildLook }); ENV.valley = ENV.look;
   Object.assign(PLACES[0], { theme:'look', build:buildMeadowNew, chal:{ text:'Finish in under 3:00', ok:() => LV.time < 180, hud:() => `⏱ under 3:00` } }); ENV.meadow = ENV.look; STORY.meadow.extra = meadowExtraNew;
   Object.assign(PLACES[1], { theme:'look', build:buildSalmonNew }); ENV.salmon = { floor:-14, waterY:-.7, killY:-13 }; STORY.salmon.extra = salmonExtraNew;
@@ -4401,20 +4403,26 @@ function buildLook() {
   const H = lookH, wy = LV.waterY, rnd = (a, b) => a + Math.random() * (b - a), dry = (x, z) => H(x, z) > wy + .5;
   const ch = chapter(), spot = (x, z, face) => ({ x, y:H(x, z) + .1, z, face });
   LV.home = spot(0, 8, Math.PI);
-  LV.cp = ARRIVE_SLEIGH ? spot(VSLEIGH[0] + 5, VSLEIGH[1] + 3, .9) : ARRIVE_SHORE ? spot(-38, -5, Math.PI / 2) : !ARRIVE_DEN && SAVE.lastArea != null && TRAILS[SAVE.lastArea] ? (() => { const T = TRAILS[SAVE.lastArea], L = Math.hypot(T.x, T.z); let d = 11; while (d < L - 10 && (H(T.x - T.x / L * d, T.z - T.z / L * d) > 4 || H(T.x - T.x / L * d, T.z - T.z / L * d) < wy + .8 || polyD(LOOK_RIVER, T.x - T.x / L * d, T.z - T.z / L * d) < 7)) d += 3;   // come back down the trail to low ground, never up on a cliff top
+  LV.cp = ARRIVE_FROM === HIGH ? (() => { const [x, z] = HIGH_GATE, L = Math.hypot(x, z); return spot(x - x / L * 9, z - z / L * 9, Math.atan2(-x, -z)); })() : ARRIVE_SLEIGH ? spot(VSLEIGH[0] + 5, VSLEIGH[1] + 3, .9) : ARRIVE_SHORE ? spot(-38, -5, Math.PI / 2) : !ARRIVE_DEN && SAVE.lastArea != null && TRAILS[SAVE.lastArea] ? (() => { const T = TRAILS[SAVE.lastArea], L = Math.hypot(T.x, T.z); let d = 11; while (d < L - 10 && (H(T.x - T.x / L * d, T.z - T.z / L * d) > 4 || H(T.x - T.x / L * d, T.z - T.z / L * d) < wy + .8 || polyD(LOOK_RIVER, T.x - T.x / L * d, T.z - T.z / L * d) < 7)) d += 3;   // come back down the trail to low ground, never up on a cliff top
     return spot(T.x - T.x / L * d, T.z - T.z / L * d, Math.atan2(-T.x, -T.z)); })() : spot(0, 6, 0);
   LOOK_PATHS.forEach(pts => { for (let i = 0; i < pts.length - 1; i++) { const [x0, z0] = pts[i], [x1, z1] = pts[i + 1]; LV.paths.push([x0, z0, x1, z1, 4.4]); for (let k = 0; k < 4; k++) LV.keep.push([lerp(x0, x1, k / 4), lerp(z0, z1, k / 4), 2.6]); } });
   // the story hub: a trailhead for every place, friends in the yard, the keepsake table, Penny's camp and her cameras
-  LV.trailPts = []; TRAILS.forEach((T, i) => trailhead(i));
+  LV.trailPts = []; TRAILS.forEach((T, i) => { if (i < 6) trailhead(i); });
+  { // the Frost Trail gate: up to the High Country, where Act III's trails start
+    const [gx, gz] = HIGH_GATE, open = unlocked(6) || !!(SAVE.secrets && SAVE.secrets.high);
+    actGate(ACTS[2], gx, gz, open ? 'Up the Frost Trail · Frostpine Pass' : 'Snowed in · opens after Chapter 6');
+    LV.portals = (LV.portals || []).concat([{ x:gx, z:gz, r:2.6, to:HIGH, msg:'Up the Frost Trail to the High Country...', locked:() => !open, lockMsg:`The Frost Trail is snowed in! It opens after Chapter 6: ${PLACES[5].name}.` }]);
+    tip(gx + 5, gz + 9, 8, 'The Frost Trail climbs up to the High Country, where the yetis live.');
+    const [bx, bz] = LOOK_TRAILS[6]; signBoard(bx, H(bx, bz) + 2.4, bz, 5, 2.2, Math.atan2(-bx, -bz), [['FROST TRAIL', 36], ['To the High Country:', 24], ['take the main trail south', 24]], '#3b82c4'); LV.keep.push([bx, bz, 4]); }
   [[ACTS[0], -24, 7.5, 'Chapters 1–3 · the Lake Road'], [ACTS[1], 20, 8.6, 'Chapters 4–6 · the Canyon Road'], [ACTS[2], .8, -22, 'Chapters 7–8 · the Frost Trail']].forEach(([a, x, z, sub]) => actGate(a, x, z, sub));
   valleyWildlife();
   { const nx = PLACES.findIndex((p, k) => !SAVE.done[p.id] && unlocked(k));   // a gold marker points the way to the next chapter's trailhead
-    if (nx >= 0) { const T = TRAILS[nx]; wayChip('wayPt', T.x, T.z, `Ch ${nx + 1} · ${PLACES[nx].name}`); } }
+    if (nx >= 0) { const T = TRAILS[nx]; wayChip('wayPt', T.x, T.z, `Ch ${nx + 1} · ${PLACES[nx].name}${nx >= 6 ? ' (via the High Country)' : ''}`); } }
   { const t = TRIP_ORDER.find(id => { const w = WORLDS.find(q => q.id === id); return w && !tripLock(w) && !SAVE.done[id] && !(SAVE.secrets && SAVE.secrets[id]); });   // a blue one to a side trip that's just opened
     if (t) { const w = WORLDS.find(q => q.id === t), [x, z, via] = TRIP_FROM[t](); wayChip('wayTrip', x, z, `Side trip · ${w.name}${via ? ' ' + via : ''}`); } }
   if (WORLDS.includes(XMAS)) {   // Santa's sleigh, parked in the valley: hop in to fly to the North Pole
     const [vx, vz, vr] = VSLEIGH, sl = santaSleigh(vx, vz, H(vx, vz) - .05, vr);
-    LV.portals = (LV.portals || []).concat([{ x:vx, z:vz, r:2.2, to:XMAS, kind:'sleigh', vehicle:sl, title:'Flying to the North Pole' }]);
+    LV.portals = (LV.portals || []).concat([{ x:vx, z:vz, r:2.2, to:XMAS, kind:'sleigh', vehicle:sl, title:'Flying to the North Pole', onGo:() => { SAVE.sleighFrom = 'valley'; } }]);
     tip(vx, vz, 9, 'Santa\'s sleigh, parked in Squatch Valley! Climb in to fly to the North Pole.'); LV.keep.push([vx, vz + 2, 6]);
   }
   friend('mama', -2.5, 14.5, H(-2.5, 14.5), Math.PI + .2, () => [['mama', mainObjective() + '. I believe in you!']], { r:3.6 });
@@ -5078,6 +5086,8 @@ const PLACES = [
 ];
 const VALLEY = { id:'valley', name:'Squatch Valley', where:'Home', theme:'day', node:[130, 615], blurb:'Home: Mama\'s den, your friends, Penny\'s camp, and trails to everywhere.', build:buildValley };
 const HOME = VALLEY;
+const HIGH = { id:'high', name:'The High Country', where:'Frostpine Pass', theme:'look', node:[905, 160], hub:true, hint:'Not found yet. The Frost Trail leads south out of Squatch Valley...', blurb:'A snowy pass among the peaks: trails up to Yeti Mountain and Frosty Peak, Santa\'s sleigh to the North Pole, a frozen pond and a sledding hill.', build:buildHigh };
+const hubOf = p => p && (ACTS[2].ids.includes(p.id) || (p.xmas && SAVE.sleighFrom === 'high')) ? HIGH : VALLEY;   // where "back" goes from a place: the High Country for Act III, Squatch Valley for the rest
 // one journey, told as chapters: each place picks up where Penny's trail left off, and points on to the next
 const CHAPTERS = {   // t: title, s: the story so far (map card), n: where the trail leads next (win screen), side: the side trip this chapter opens up
   meadow:{ t:'Chapter 1 · The First Camera', s:'Penny Flash has hidden trail cameras all over Clover\'s meadow. Knock them over before she checks them!', n:'Penny\'s muddy boot prints lead down to Rushing Creek… and one of her waterproof cameras just sank in the lily pond. Something down there is glowing!', side:'grotto' },
@@ -6468,6 +6478,78 @@ function buildYetiMtn() {
   flora(-12, 12, -5, 11, 0, 30, 'snow');
 }
 
+/* ---- The High Country: Act III's walkable hub. A snowy pass ringed by peaks, with Frostpine village in the middle,
+   trails out to Yeti Mountain and Frosty Peak, Santa's sleigh to the North Pole, the start of the reindeer race,
+   a frozen pond for belly slides and a sledding hill. The Frost Trail leads back down to Squatch Valley. ---- */
+const HIGH_GATE = [-30, -128];                  // where the Frost Trail leaves Squatch Valley
+const HIGH_TH = { 6:[-64, 60], 7:[68, 66] };    // trailheads in the High Country: Yeti Mountain, Frosty Peak
+const HIGH_SLEIGH = [50, -14, -Math.PI / 2], HIGH_RACE = [-50, -18], HIGH_POND = [-36, 4, 10], HIGH_HILL = [36, -52];
+const HIGH_PATHS = [[[0, -96], [2, -66], [-3, -44], [1, -22], [0, -6]], [[0, -6], [-18, 14], [-36, 34], [-52, 46], [-64, 60]], [[0, -6], [20, 14], [40, 32], [56, 50], [68, 66]], [[0, -6], [24, -10], [46, -14]], [[0, -6], [-24, -12], [-48, -18]]];
+const highPathD = (x, z) => { let b = 1e9; for (const p of HIGH_PATHS) b = Math.min(b, polyD(p, x, z)); return b; };
+function highH(x, z) {
+  const n = fbm(x * .03, 7.7, z * .03), d = Math.hypot(x, z * .92);
+  let h = n * .5 * sstep(16, 44, d) + sstep(60, 95, d) * (2.5 + n * 3) + sstep(100, 140, d) * 62 * (1 + n * .4);   // a bowl of snow, and the peaks all round
+  h += 7 * Math.exp(-((x - HIGH_HILL[0]) ** 2 + (z - HIGH_HILL[1]) ** 2) / 260);                                     // the sledding hill
+  return lerp(h, 0, 1 - sstep(HIGH_POND[2], HIGH_POND[2] + 5, Math.hypot(x - HIGH_POND[0], z - HIGH_POND[1])));        // level round the frozen pond
+}
+function buildHigh() {
+  LV.hub2 = true; LV.climb = true; LV.glide = true; LV.startSeason = 3; LV.noSeasonTurn = true; LV.startHour = 13;
+  LV.vParts = {}; LV.vNodes = []; LV.bulbN = 0;
+  const H = highH, rnd = (a, b) => a + Math.random() * (b - a), spot = (x, z, face) => ({ x, y:H(x, z) + .1, z, face });
+  landGround({ H, zone:() => KN_ZONE, pathD:highPathD, noSand:true, noGrass:true, pal:{ g1:'#eef3fa', g2:'#e2eaf4', g3:'#f8fbff', dirt:'#a6b8d0', rock:'#8e97a6', rock2:'#6a7280', high:'#f4f8fc' } });
+  LV.paintGround = null;   // keep these snow colours (winter would repaint the trails white too)
+  lookSky(); snowPrints(H);
+  HIGH_PATHS.forEach(pts => { for (let i = 0; i < pts.length - 1; i++) { const [x0, z0] = pts[i], [x1, z1] = pts[i + 1]; LV.paths.push([x0, z0, x1, z1, 4.4]); for (let k = 0; k < 4; k++) LV.keep.push([lerp(x0, x1, k / 4), lerp(z0, z1, k / 4), 2.6]); } });
+  // where Squatchy comes in: up the Frost Trail from the valley, back down a mountain trail, or off Santa's sleigh
+  const from = ARRIVE_FROM, back = from && HIGH_TH[PLACES.indexOf(from)];
+  LV.home = spot(-3, -10, 0);
+  const arrive = back ? (() => { const [x, z] = back, L = Math.hypot(x, z); return spot(x - x / L * 8, z - z / L * 8, Math.atan2(-x, -z)); })()
+    : from && from.xmas ? spot(HIGH_SLEIGH[0] - 5, HIGH_SLEIGH[1] + 3, -Math.PI / 2) : spot(0, -77, 0);
+  // the trailheads up to the two mountains, and the Frost Trail gate home
+  trailhead(6, HIGH_TH[6]); trailhead(7, HIGH_TH[7]);
+  { const nx = PLACES.findIndex((p, k) => !SAVE.done[p.id] && unlocked(k)); if (HIGH_TH[nx]) wayChip('wayPt', HIGH_TH[nx][0], HIGH_TH[nx][1], `Ch ${nx + 1} · ${PLACES[nx].name}`); }
+  actGate({ n:'Home', name:'Squatch Valley', col:'#3f9a4a', dk:'#26702f' }, 0, -92, 'Down the Frost Trail');
+  LV.portals = [{ x:0, z:-93.5, r:2.6, to:VALLEY, msg:'Down the Frost Trail to Squatch Valley...' }];
+  // Santa's sleigh, ready to fly to the North Pole, and the start of the Great Reindeer Race
+  { const [sx, sz, sr] = HIGH_SLEIGH, sl = santaSleigh(sx, sz, H(sx, sz) - .05, sr);
+    LV.portals.push({ x:sx, z:sz, r:2.2, to:XMAS, kind:'sleigh', vehicle:sl, title:'Flying to the North Pole', onGo:() => { SAVE.sleighFrom = 'high'; } });
+    tip(sx - 7, sz, 7, 'Santa\'s sleigh! Climb in to fly to Jingle Village at the North Pole.'); LV.keep.push([sx, sz, 6]); }
+  { const [rx, rz] = HIGH_RACE, gy = H(rx, rz);
+    [-1, 1].forEach(s => { finish(at(cylT(.22, .22, 4.4, 8, mat('#e01e2e')), rx, gy + 2.2, rz + s * 3)); finish(at(sphere(.42, 10), rx, gy + 4.5, rz + s * 3), { cast:false }).material = mat('#ffd84a', { emit:'#c89010' }); addCyl(rx, rz + s * 3, .35, gy + 5, gy - 1); });
+    signBoard(rx - .3, gy + 3.6, rz, 5.2, 1.3, Math.PI / 2, [['GREAT REINDEER RACE', 34], ['starts here', 22]], '#b0182a');
+    const dr = critterRig('reindeer', 1, {}); dr.root.position.set(rx - 3, gy, rz - 5.5); dr.root.rotation.y = .6; addCyl(rx - 3, rz - 5.5, 1.1, gy + 3, gy - 1);
+    LV.portals.push({ x:rx, z:rz, r:2.4, to:RACE, msg:'Off to the Great Reindeer Race!', locked:() => !SAVE.done.xmas && !TEST_MODE, lockMsg:'The reindeer race starts once Santa\'s star is on the Great Tree. Take the sleigh to Jingle Village first!' });
+    LV.keep.push([rx, rz, 7]); }
+  // Frostpine village: snowy cottages round a plaza, cocoa by the fire, a signpost and Hoot
+  [[-17, 2, 6, 5, 4.2, Math.PI / 2, true], [17, 2, 5.5, 5, 4, -Math.PI / 2, true], [-15, -23, 5, 5.5, 4.4, Math.PI / 2, false], [16, -25, 6, 5, 4.2, -Math.PI / 2, true]]
+    .forEach(([x, z, w, d, h, r, smoke]) => { cottage(x, z, w, d, h, r, { smoke }); LV.keep.push([x, z, 5]); });
+  vFlush(); xmTwinkle();   // the cottages wear strings of twinkling lights
+  cocoaFire(-6, -1, H(-6, -1), { lit:true, face:Math.PI });
+  signBoard(5, H(5, -3) + 3, -3, 5.6, 3.6, Math.PI, [['FROSTPINE PASS', 40], ['⛄ Yeti Mountain · northwest', 24], ['🏂 Frosty Peak · northeast', 24], ['🛷 North Pole sleigh · east', 24], ['🦌 Reindeer Race · west', 24], ['🏡 Squatch Valley · south', 24]], '#3b82c4');
+  LV.keep.push([5, -3, 3.5]);
+  kit('crate_A_big', 7.5, 4.5, 1.3, { rot:.3, r:.9, low:true });
+  friend('owl', 7.5, 4.5, H(7.5, 4.5) + 1.2, Math.PI + .4, () => [['hoot', 'Hoo! Welcome to the High Country. ' + mainObjective() + '.'], ['hoot', 'The trails up the mountains start at the glowing arches. And try a belly slide on the frozen pond!']]);
+  if (SAVE.done.yeti) friend('yuki', -8, -15, H(-8, -15), .5, [['yuki', SAVE.done.frosty ? 'Penny went home with a camera full of geese! Want to race down Frosty Peak again?' : 'Penny is waiting at the top of Frosty Peak. The trail starts northeast of the village!']], { who:'yuki' });
+  [[9, -15, -.5], [-22, 30, .9], [28, -38, -.8], [-44, 40, 2.4]].forEach(([x, z, f]) => { snowman(x, z, H(x, z), .9, { face:f }); addCyl(x, z, 1.4, H(x, z) + 3, H(x, z) - 1); LV.keep.push([x, z, 3]); });
+  // the frozen pond and the sledding hill
+  { const [px, pz, pr] = HIGH_POND; const iceM = mat('#ffffff', { tex:TX.ice, spec:.9, emit:'#2a5470' }), ice = own(BABYLON.MeshBuilder.CreateDisc('pond', { radius:pr, tessellation:48 }, scene));
+    at(ice, px, .16, pz); ice.rotation.x = Math.PI / 2; ice.material = iceM; ice.receiveShadows = true; addCyl(px, pz, pr, .16, -1, { ice:true }); LV.keep.push([px, pz, pr + 3]);
+    for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283 + .2, x = px + Math.cos(a) * (pr + 1.6), z = pz + Math.sin(a) * (pr + 1.6); if (highPathD(x, z) > 3.5) kit('rock_single_' + 'ABCDE'[i % 5], x, z, rnd(.7, 1.6), { r:.5, low:true, sink:.25, inst:true }); }
+    tip(px + pr + 3, pz, 5, () => isTouch ? 'A frozen pond! Tap Slide to belly-slide across the ice.' : 'A frozen pond! Press Shift to belly-slide across the ice.');
+    for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283; berry(px + Math.cos(a) * pr * .55, .9, pz + Math.sin(a) * pr * .55); } }
+  { const [hx, hz] = HIGH_HILL; LV.keep.push([hx, hz, 12]);
+    for (let k = 0; k < 9; k++) { const a = k * .8, r = 13 - k * 1.4, x = hx + Math.cos(a) * r, z = hz + Math.sin(a) * r; berry(x, H(x, z) + .8, z); }
+    tip(hx - 12, hz + 6, 6, 'The sledding hill! Climb to the top, then belly-slide all the way down.'); }
+  // berries along every trail
+  HIGH_PATHS.forEach(pts => { for (let i = 0; i < pts.length - 1; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1], n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 7)); for (let k = 1; k <= n; k++) { const x = lerp(ax, bx, k / n) + 1.2, z = lerp(az, bz, k / n); berry(x, H(x, z) + .8, z); } } });
+  // snowy pines in clumps round the bowl, and boulders poking through the snow
+  { let made = 0; for (let i = 0; i < 2400 && made < 210; i++) { const x = rnd(-118, 118), z = rnd(-118, 118), d = Math.hypot(x, z * .92), w = fbm(x * .03, 2.5, z * .03);
+      if (d > 112 || highPathD(x, z) < 5 || Math.hypot(x, z + 6) < 30 || !keepClear(x, z, 3) || (d < 95 && w < 0 && Math.random() < .85)) continue;
+      if (kit(['tree_single_A', 'tree_single_B', 'trees_A_small', 'trees_B_medium', 'trees_A_medium'][made % 5], x, z, rnd(4.5, 8.5), { inst:true, cast:made % 3 === 0 })) made++; } }
+  for (let i = 0; i < 40; i++) { const x = rnd(-100, 100), z = rnd(-100, 100), h = rnd(.8, 2.4); if (Math.hypot(x, z * .92) < 100 && highPathD(x, z) > 4 && keepClear(x, z, 2)) kit('rock_single_' + 'ABCDE'[i % 5], x, z, h, { r:h * .42, low:true, sink:h * .3, inst:true }); }
+  LV.cp = arrive;   // (the lit cocoa fire would otherwise make itself the start)
+}
+
 /* ---- Yeti Mountain in the new look: one sculpted winter mountain. A frozen pond, Grumbo's snowball slope,
    a knife-edge ridge in the wind, and the ski lift up a cliff to Yuki's summit. ---- */
 const yetiSlope = z => 3.6 * clamp((z - 42) / 20, 0, 1);
@@ -7365,7 +7447,7 @@ function buildXmas() {
   LV.paintGround = null; lookSky(); xmTwinkle();
   // Santa's sleigh, that brought Squatchy here (and flies him home)
   const sl = santaSleigh(8, -38, H(8, -38), Math.PI);
-  LV.portals = [{ x:8, z:-38.5, r:2.3, to:VALLEY, kind:'sleigh', vehicle:sl, title:'Flying home to Squatch Valley' },
+  LV.portals = [{ x:8, z:-38.5, r:2.3, to:hubOf(XMAS), kind:'sleigh', vehicle:sl, title:`Flying home to ${hubOf(XMAS).name}` },
     { x:-29.5, z:30, r:2.4, to:RACE, msg:'Off to the Great Reindeer Race!', locked:() => !SAVE.done.xmas && !TEST_MODE, lockMsg:'The reindeer are still getting ready. Help Santa first!' }];
   LV.keep.push([8, -38, 6]);
   cocoaFire(-3, -30, H(-3, -30), { lit:true, face:0 });
@@ -8468,6 +8550,7 @@ function collect(dt) {
   if (LV.portals) for (const pt of LV.portals) if (Math.hypot(pt.x - P.x, pt.z - P.z) < pt.r && (!pt.swim || P.swimming) && P.mode === 'walk') {
     if (tripLock(pt.to)) { tripBlocked(pt.to); continue; }
     if (pt.locked && pt.locked()) { if (!pt.warned) { pt.warned = true; sfx.locked(); toast(pt.lockMsg, 2.6); } continue; }
+    if (pt.onGo) pt.onGo();
     LV.portals = null; state = 'respawning'; const first = !(SAVE.secrets && SAVE.secrets[pt.to.id]);
     SAVE.secrets = SAVE.secrets || {}; SAVE.secrets[pt.to.id] = true; persist(); if (first) sfx.present();
     if (pt.plane) flyTo(pt.to, { plane:pt.plane, title:pt.title, from:pt.from, to:pt.to2 });
@@ -8481,6 +8564,10 @@ function collect(dt) {
     if (rf.plane) flyTo(JUNGLE, rf); else startPlace(JUNGLE);
     return;
   }
+  if (LV.hub2) for (const th of LV.trailheads) if (Math.hypot(th.x - P.x, th.z - P.z) < 2.3) {
+    if (th.open) { SAVE.lastArea = th.i; persist(); state = 'respawning'; startPlace(PLACES[th.i]); return; }
+    if (!th.warned) { th.warned = true; sfx.locked(); toast(`Snowed in! This trail opens after ${PLACES[th.i - 1].name}.`, 2.6); }
+  } else th.warned = th.warned && Math.hypot(th.x - P.x, th.z - P.z) < 5;
   if (LV.hub) {
     for (const th of LV.trailheads) if (Math.hypot(th.x - P.x, th.z - P.z) < 2.3) {
       if (th.open) { SAVE.lastArea = th.i; persist(); state = 'respawning'; startPlace(PLACES[th.i]); return; }
@@ -8919,11 +9006,11 @@ function loadPlace(p) {
   LV.root.getChildMeshes(false).forEach(m => { if (!isDyn(m)) m.freezeWorldMatrix(); });
   if (!LV.cp) LV.cp = { x:0, y:0, z:0, face:0 };
   placeAt(LV.cp, LV.cp.mode);
-  if (LV.hub) LV.cp = LV.home;
+  if (LV.hub || LV.hub2) LV.cp = LV.home;
   pitch = .36;
   input.jumpPressed = false;
-  $('hudCones').parentElement.classList.toggle('hide', !!LV.hub);
-  $('hudTime').classList.toggle('hide', !!LV.hub);
+  $('hudCones').parentElement.classList.toggle('hide', !!(LV.hub || LV.hub2));
+  $('hudTime').classList.toggle('hide', !!(LV.hub || LV.hub2));
   $('hudChal').classList.toggle('hide', !p.chal); $('hudTask').classList.toggle('hide', !LV.task);
   $('meter').classList.toggle('on', p.id === 'knievel');
   $('hudTrick').classList.toggle('hide', !(p.id === 'knievel' || p.id === 'frosty'));
@@ -9242,6 +9329,7 @@ function render(dt) {
   if (LV.grump) { const near = LV.hazards.some(h => h.kind === 'ball' && h.u < .4); if (near) LV.grump.cheer = .3; }
   if (LV.pal) { const d = Math.hypot(P.x - LV.pal.root.position.x, P.z - LV.pal.root.position.z); if (d < 10) LV.pal.cheer = .3; LV.pal.root.rotation.y += angDiff(LV.pal.root.rotation.y, Math.atan2(P.x - LV.pal.root.position.x, P.z - LV.pal.root.position.z)) * Math.min(1, dt * 2); }
   renderFriends(t, dt);
+  if (LV.hub2) LV.rings2.forEach((r, i) => { r.scaling.setAll(1 + Math.sin(t * 2 + i) * .08); r.position.y = .1 + Math.sin(t * 2 + i) * .05; });
   if (LV.hub) {
     if (SAVE.party) mama.cheer = .5;
     LV.balloons.forEach((b, i) => { b.position.y = 7 + (i % 3) * .6 + Math.sin(t * 1.5 + i) * .3; });
@@ -9271,7 +9359,8 @@ function renderQuest() {
   if (LV.hub) {
     title = 'Keep the Secret';
     rows = [{ text:mainObjective(), done:false }, { text:`Penny's valley cameras: ${Object.keys(SAVE.hub.cams).length} / ${LV.hubCams}`, done:Object.keys(SAVE.hub.cams).length >= LV.hubCams, side:true }, { text:`Golden pinecones: ${Object.keys(SAVE.hub.cones).length} / ${LV.hubCones}`, done:Object.keys(SAVE.hub.cones).length >= LV.hubCones, side:true }];
-  } else if (LV.quest) { title = LV.place.name; rows = LV.quest.map(t => ({ text:t.text + (t.need > 1 ? ` (${t.n}/${t.need})` : ''), done:t.done })); if (LV.ret) rows.push({ text:retLine(), done:LV.ret.done, side:true }); }
+  } else if (LV.hub2) { title = 'The High Country'; rows = [{ text:mainObjective(), done:false }, { text:SAVE.done.xmas ? 'Jingle Village: star on the tree ★' : 'Santa\'s sleigh is parked east of the village', done:!!SAVE.done.xmas, side:true }]; }
+  else if (LV.quest) { title = LV.place.name; rows = LV.quest.map(t => ({ text:t.text + (t.need > 1 ? ` (${t.n}/${t.need})` : ''), done:t.done })); if (LV.ret) rows.push({ text:retLine(), done:LV.ret.done, side:true }); }
   else { $('quest').style.display = 'none'; return; }
   const key = title + JSON.stringify(rows); if (key === lastQuest) return; lastQuest = key;
   $('quest').style.display = ''; $('questT').textContent = title;
@@ -9283,7 +9372,7 @@ function hud(dt) {
   if (bannerTimer > 0) { bannerTimer -= dt; if (bannerTimer <= 0) $('banner').classList.remove('on'); }
   const p = LV.place, chal = p.chal;
   const ok = chal ? chal.ok() : true;
-  if (LV.questDirty || LV.hub) renderQuest();
+  if (LV.questDirty || LV.hub || LV.hub2) renderQuest();
   const h = `${LV.conesGot}|${LV.berriesGot}|${fuelMax()}|${Math.floor(LV.time)}|${LV.task ? LV.task() : ''}|${chal ? chal.hud() + ok : ''}|${P.hidden}|${P.fuel}|${LV.trickScore || 0}`;
   if (h === lastHud) return;
   lastHud = h;
@@ -9400,17 +9489,18 @@ function showResults(got, nb, first) {
   const allDone = PLACES.every(q => SAVE.done[q.id]);
   const nx = PLACES.findIndex((q, k) => !SAVE.done[q.id] && unlocked(k)), isCh = PLACES.includes(p);
   if (p.back) add(`Back to ${p.back.name} ›`, '', () => startPlace(p.back));
-  else if (isCh && nx >= 0) { add(`Next: Chapter ${nx + 1} · ${PLACES[nx].name} ▶`, '', () => startPlace(PLACES[nx])); add('Back to Squatch Valley', 'home', () => startPlace(VALLEY)); }   // straight on along Penny's trail
-  else add(allDone && first && !p.xmas ? 'Home for the party! 🎂' : 'Back to Squatch Valley ›', '', () => startPlace(VALLEY));
+  else if (isCh && nx >= 0) { add(`Next: Chapter ${nx + 1} · ${PLACES[nx].name} ▶`, '', () => startPlace(PLACES[nx])); add(`Back to ${hubOf(p).name}`, 'home', () => startPlace(hubOf(p))); }   // straight on along Penny's trail
+  else if (allDone && first && !p.xmas) add('Home for the party! 🎂', '', () => startPlace(VALLEY));
+  else add(`Back to ${hubOf(p).name} ›`, '', () => startPlace(hubOf(p)));
   add('Play again', 'alt', () => startPlace(p));
   $('win').classList.add('on');
 }
 function goalLines(p, got) {
   return [(STORY[p.id] && STORY[p.id].goalText) || `Find ${p.itemName}`, 'Find all 3 golden pinecones', p.chal.text].map((txt, i) => `<span class="${got[i] ? 'ok' : 'no'}">${got[i] ? '★' : '☆'} ${txt}</span>`);
 }
-var ARRIVE_DEN = false, ARRIVE_SHORE = false, ARRIVE_SLEIGH = false;
+var ARRIVE_DEN = false, ARRIVE_SHORE = false, ARRIVE_SLEIGH = false, ARRIVE_FROM = null;
 function startPlace(p, opts = {}) {
-  ARRIVE_DEN = !!opts.den; ARRIVE_SHORE = p === VALLEY && !!LV && (LV.place === ISLAND || LV.place === JUNGLE || LV.place === SPACE); ARRIVE_SLEIGH = p === VALLEY && !!LV && !!LV.place.xmas;
+  ARRIVE_FROM = LV ? LV.place : null; ARRIVE_DEN = !!opts.den; ARRIVE_SHORE = p === VALLEY && !!LV && (LV.place === ISLAND || LV.place === JUNGLE || LV.place === SPACE); ARRIVE_SLEIGH = p === VALLEY && !!LV && !!LV.place.xmas;
   const pi = PLACES.indexOf(p); if (pi >= 0) { SAVE.lastArea = pi; persist(); }
   ['win', 'pause', 'title'].forEach(id => $(id).classList.remove('on'));
   $('mapScreen').classList.remove('on');
@@ -9445,10 +9535,10 @@ function togglePause() {
     state = 'paused'; const p = LV.place;
     $('pauseSub').textContent = p.name; { const ch = CHAPTERS[p.id]; const a = actOf(p.id); $('pauseCh').textContent = ch ? (a ? a.n + ' · ' : '') + ch.t : p.where || ''; $('pauseStory').textContent = ch ? ch.s : (p.blurb || ''); }
     { const tile = (ic, v, l) => `<div><i>${ic}</i><b>${v}</b><small>${l}</small></div>`, chDone = PLACES.filter(q => SAVE.done[q.id]).length, trips = WORLDS.filter(w => SAVE.done[w.id] || (SAVE.secrets && SAVE.secrets[w.id])).length;
-      $('pauseStats').innerHTML = (LV.hub ? '' : tile('🌰', `${LV.conesGot}/3`, 'Pinecones here')) + tile('🫐', LV.berriesGot || 0, 'Berries') + tile('📖', `${chDone}/${PLACES.length}`, 'Chapters done') + tile('🧭', `${trips}/${WORLDS.length}`, 'Side trips found'); }
+      $('pauseStats').innerHTML = (LV.hub || LV.hub2 ? '' : tile('🌰', `${LV.conesGot}/3`, 'Pinecones here')) + tile('🫐', LV.berriesGot || 0, 'Berries') + tile('📖', `${chDone}/${PLACES.length}`, 'Chapters done') + tile('🧭', `${trips}/${WORLDS.length}`, 'Side trips found'); }
     $('pauseGoals').innerHTML = p.chal ? goalLines(p, [false, LV.conesGot === 3, p.chal.ok()]).slice(1).join('<br>') : mainObjective();
     $('restartBtn').style.display = p.chal ? '' : 'none';
-    $('toMapBtn').style.display = LV.hub ? 'none' : '';
+    $('toMapBtn').style.display = LV.hub || LV.hub2 ? 'none' : ''; $('toMapBtn').innerHTML = '⌂&nbsp; ' + hubOf(p).name;
     $('pause').classList.add('on');
   } else if (state === 'paused') { state = 'play'; $('pause').classList.remove('on'); $('howto').classList.remove('on'); }
 }
@@ -9487,7 +9577,7 @@ $('talk').addEventListener('pointerdown', e => { e.preventDefault(); initAudio()
 $('camBtn').onclick = () => { initAudio(); cycleCam(); };
 $('resumeBtn').onclick = togglePause;
 $('restartBtn').onclick = () => { sfx.click(); startPlace(LV.place); };
-$('toMapBtn').onclick = () => { sfx.click(); $('pause').classList.remove('on'); startPlace(VALLEY); };
+$('toMapBtn').onclick = () => { sfx.click(); $('pause').classList.remove('on'); startPlace(hubOf(LV.place)); };
 $('travelBtn').onclick = () => { sfx.click(); $('pause').classList.remove('on'); openMap(); };
 // back to the Game Clubhouse from anywhere: save first (the adventure picks up from the valley next time), then leave
 function toClubhouse() { try { sfx.click(); persist(); if (typeof cloudPush === 'function') cloudPush(true); } catch (e) {} setTimeout(() => { location.href = 'https://markwarddesign.github.io/'; }, 250); }
@@ -9842,7 +9932,7 @@ function drawMap() {
   c.restore();
   // places
   NODES.forEach((n, i) => {
-    const [x, y] = n.node, open = nodeOpen(i), done = i > 0 && SAVE.done[n.id], st = i > 0 ? starsOf(n.id) : null, isSel = i === sel;
+    const [x, y] = n.node, open = nodeOpen(i), done = i > 0 && SAVE.done[n.id], st = i > 0 && n.chal ? starsOf(n.id) : null, isSel = i === sel;
     const bob = isSel ? Math.sin(mapT * 4) * 2 : 0, sx = isSel && shake > 0 ? Math.sin(shake * 60) * 4 : 0;
     c.save(); c.translate(x + sx, y + bob);
     if (isSel) { c.fillStyle = 'rgba(255,240,150,.55)'; c.beginPath(); c.arc(0, 0, 44 + Math.sin(mapT * 5) * 3, 0, 7); c.fill(); }
@@ -9888,9 +9978,9 @@ function fillCard() {
   const ch = CHAPTERS[n.id];
   const act = actOf(n.id), lk = isWorld(sel) && !open ? tripLock(n) : null;
   $('pcWhere').textContent = ch ? (act ? act.n + ' · ' : '') + ch.t : n.where; $('pcName').textContent = isWorld(sel) && !open ? 'A far-off world' : n.name; $('pcBlurb').textContent = open ? (ch ? ch.s : n.blurb) : lk ? `${lk}. Keep following Penny's trail!` : n.hint || `Locked. Finish ${PLACES[i - 1].name} first.`;
-  if (i >= 0) { const st = starsOf(n.id); $('pcGoals').innerHTML = goalLines(n, st).map(s => `${s}`).join('') + (SAVE.best[n.id] ? `<span class="no">Best time ${fmt(SAVE.best[n.id])}</span>` : '') + (SAVE.done[n.id] ? `<span class="ok">🎁 A new bonus is waiting${SAVE.ret && SAVE.ret[n.id] && SAVE.ret[n.id].won ? ' · ' + SAVE.ret[n.id].won + ' done so far' : ''}</span>` : ''); }
+  if (i >= 0 && n.chal) { const st = starsOf(n.id); $('pcGoals').innerHTML = goalLines(n, st).map(s => `${s}`).join('') + (SAVE.best[n.id] ? `<span class="no">Best time ${fmt(SAVE.best[n.id])}</span>` : '') + (SAVE.done[n.id] ? `<span class="ok">🎁 A new bonus is waiting${SAVE.ret && SAVE.ret[n.id] && SAVE.ret[n.id].won ? ' · ' + SAVE.ret[n.id].won + ' done so far' : ''}</span>` : ''); }
   else { const k = chapter(); $('pcGoals').innerHTML = `<span class="${k === 8 ? 'ok' : 'no'}">🤫 Places kept secret: ${k} of 8</span><span class="no">${mainObjective()}</span>`; }
-  $('pcGo').disabled = !open; $('pcGo').textContent = i < 0 ? 'Go home' : SAVE.done[n.id] ? 'Play again' : 'Go!';
+  $('pcGo').disabled = !open; $('pcGo').textContent = i < 0 ? 'Go home' : n.hub ? 'Go!' : SAVE.done[n.id] ? 'Play again' : 'Go!';
 }
 function openMap(selectIdx) {
   disposeLevel(); state = 'map'; document.body.classList.remove('playing');

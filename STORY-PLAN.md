@@ -174,7 +174,9 @@ Each area gets a walkable world, and paths inside it lead to that area's levels.
 
 - A level's entrance is a gate, trailhead or dock with a sign, its stars and its best time.
 - Locked levels show a closed gate until the story opens them.
-- Open questions: does the map screen stay, for jumping between hubs? Do hubs join up on foot or by travel (train, boat, plane)?
+- **Decided (December 26, 2026): both, twice over.** The map screen stays, so you can jump straight to any hub or level you have found. Hubs that sit next to each other also join on foot (the Frost Trail climbs from Squatch Valley to the High Country), and far-off ones by travel (Santa's sleigh, the seaplane, the rocket).
+- **Built: the High Country (Frostpine Pass).** A snowy bowl ringed by peaks, with Frostpine village (cottages with twinkling lights, a cocoa fire, Hoot and a signpost), trailheads to Yeti Mountain and Frosty Peak, Santa's sleigh to Jingle Village, the start of the Great Reindeer Race, a frozen pond for belly slides and a sledding hill. The Frost Trail gate at the south end of Squatch Valley leads up to it (it opens after Chapter 6), and it has its own spot on the map. Finishing Yeti Mountain or Frosty Peak brings you back here, not to the valley.
+- Still to build: the Far Shores hub. Act II's hub is the canyon, but its trailheads in Squatch Valley still open the old Knievel Hill and Perrine Bridge levels, not the canyon.
 
 ## Decisions (December 26, 2026)
 
