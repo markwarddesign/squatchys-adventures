@@ -3757,7 +3757,7 @@ async function lookStart(jump) {   // jump: skip the title and go straight to th
   await Promise.all(KIT_LIST.map(async n => { const i = n.lastIndexOf('/'); KIT_CACHE[n.slice(i + 1)] = await BABYLON.SceneLoader.LoadAssetContainerAsync(KIT + n.slice(0, i + 1), n.slice(i + 1) + '.gltf', scene); }));
   LOOK_TRAILS.forEach(([x, z], i) => { TRAILS[i].x = x; TRAILS[i].z = z; });
   [6, 7].forEach(i => { TRAILS[i].x = HIGH_GATE[0]; TRAILS[i].z = HIGH_GATE[1]; });   // Act III's trails start in the High Country, up the Frost Trail
-  ENV.high = { floor:-14, waterY:-20, killY:-30 }; NODES.push(HIGH); ICONS.high = '🏔️';
+  ENV.high = { floor:-14, waterY:-20, killY:-30 }; NODES.push(HIGH, SNAKE); ICONS.high = '🏔️'; ICONS.canyon = '🏞️';   // the walkable hub worlds
   Object.assign(VALLEY, { theme:'look', build:buildLook }); ENV.valley = ENV.look;
   Object.assign(PLACES[0], { theme:'look', build:buildMeadowNew, chal:{ text:'Finish in under 3:00', ok:() => LV.time < 180, hud:() => `⏱ under 3:00` } }); ENV.meadow = ENV.look; STORY.meadow.extra = meadowExtraNew;
   Object.assign(PLACES[1], { theme:'look', build:buildSalmonNew }); ENV.salmon = { floor:-14, waterY:-.7, killY:-13 }; STORY.salmon.extra = salmonExtraNew;
@@ -5043,7 +5043,7 @@ const JUNGLE = { id:'jungle', name:'Banana Jungle', where:'Far across Hidden Lak
   blurb:'Cousin Bob lives here! Swing on the vines, find his bananas and climb the Great Tree.',
   chal:{ text:'Never fall in the river', ok:() => LV.falls === 0, hud:() => 'No splashes' }, build:buildJungle };
 const LOOK = { id:'look', name:'New Squatch Valley', where:'Open-world test', item:'flowers', itemName:'nothing', theme:'look', node:[0, 0], blurb:'A test of modelled art and new lighting.', chal:{ text:'Just explore', ok:() => true, hud:() => 'Look test' }, build:buildLook };
-const SNAKE = { id:'canyon', name:'Snake River Canyon', where:'Twin Falls, Idaho', item:'medal', itemName:'nothing yet', theme:'lookDesert', node:[0, 0], blurb:'The real canyon: Perrine Bridge, Pillar Falls, the Knievel jump site and Shoshone Falls.', chal:{ text:'Just explore', ok:() => true, hud:() => '🏞 Snake River Canyon' }, build:buildCanyon };   // the replica canyon (test: index.html?canyon); it will take over chapters 5 and 6
+const SNAKE = { id:'canyon', name:'Snake River Canyon', where:'Twin Falls, Idaho', item:'medal', itemName:'nothing yet', theme:'lookDesert', node:[858, 468], hub:true, opens:0, blurb:'The real canyon: Perrine Bridge, Up-N-Over Burger, the Knievel ramp and rocket-cycle, the kayak trip to Pillar Falls and Shoshone Falls.', chal:{ text:'Just explore', ok:() => true, hud:() => '🏞 Snake River Canyon' }, build:buildCanyon };   // the replica canyon (test: index.html?canyon); it will take over chapters 5 and 6
 const SPACE = { id:'space', name:'Squatch Moon', where:'Way up past the clouds', item:'star', itemName:'the Great Star', theme:'space', node:[285, 118], hint:'Not found yet. Finish Secret Island, then look for a rocket on its beach.',
   blurb:'Blast off from Secret Island! Float in low gravity, find the star pieces and hop the asteroids.',
   chal:{ text:'Finish in under 4:00', ok:() => LV.time < 240, hud:() => '⏱ under 4:00' }, build:buildSpace };
@@ -5086,7 +5086,7 @@ const PLACES = [
 ];
 const VALLEY = { id:'valley', name:'Squatch Valley', where:'Home', theme:'day', node:[130, 615], blurb:'Home: Mama\'s den, your friends, Penny\'s camp, and trails to everywhere.', build:buildValley };
 const HOME = VALLEY;
-const HIGH = { id:'high', name:'The High Country', where:'Frostpine Pass', theme:'look', node:[905, 160], hub:true, hint:'Not found yet. The Frost Trail leads south out of Squatch Valley...', blurb:'A snowy pass among the peaks: trails up to Yeti Mountain and Frosty Peak, Santa\'s sleigh to the North Pole, a frozen pond and a sledding hill.', build:buildHigh };
+const HIGH = { id:'high', name:'The High Country', where:'Frostpine Pass', theme:'look', node:[905, 160], hub:true, opens:6, hint:'Opens after Chapter 6: Perrine Bridge. Then take the Frost Trail south out of Squatch Valley, or come straight here from the map.', blurb:'A snowy pass among the peaks: trails up to Yeti Mountain and Frosty Peak, Santa\'s sleigh to the North Pole, a frozen pond and a sledding hill.', build:buildHigh };
 const hubOf = p => p && (ACTS[2].ids.includes(p.id) || (p.xmas && SAVE.sleighFrom === 'high')) ? HIGH : VALLEY;   // where "back" goes from a place: the High Country for Act III, Squatch Valley for the rest
 // one journey, told as chapters: each place picks up where Penny's trail left off, and points on to the next
 const CHAPTERS = {   // t: title, s: the story so far (map card), n: where the trail leads next (win screen), side: the side trip this chapter opens up
@@ -9913,7 +9913,7 @@ function paintMapBgNew() {
 }
 const ICONS = { island:'🏝️', jungle:'🍌', space:'🚀', valley:'🏡', home:'🏠', meadow:'🌼', salmon:'🐟', camp:'🏕️', cave:'💎', knievel:'🛹', perrine:'🪂', yeti:'⛄', frosty:'🏂' };
 const isWorld = i => i > PLACES.length;
-const nodeOpen = i => isWorld(i) ? TEST_MODE || !!(SAVE.secrets && SAVE.secrets[NODES[i].id]) || !!SAVE.done[NODES[i].id] : i === 0 || unlocked(i - 1);
+const nodeOpen = i => NODES[i].hub ? TEST_MODE || unlocked(NODES[i].opens) || !!(SAVE.secrets && SAVE.secrets[NODES[i].id]) : isWorld(i) ? TEST_MODE || !!(SAVE.secrets && SAVE.secrets[NODES[i].id]) || !!SAVE.done[NODES[i].id] : i === 0 || unlocked(i - 1);
 function drawMap() {
   const dpr = Math.min(devicePixelRatio || 1, 2), W = innerWidth, H = innerHeight;
   if (mapC.width !== Math.round(W * dpr) || mapC.height !== Math.round(H * dpr)) { mapC.width = Math.round(W * dpr); mapC.height = Math.round(H * dpr); }
@@ -9932,7 +9932,7 @@ function drawMap() {
   c.restore();
   // places
   NODES.forEach((n, i) => {
-    const [x, y] = n.node, open = nodeOpen(i), done = i > 0 && SAVE.done[n.id], st = i > 0 && n.chal ? starsOf(n.id) : null, isSel = i === sel;
+    const [x, y] = n.node, open = nodeOpen(i), done = i > 0 && SAVE.done[n.id], st = i > 0 && n.chal && !n.hub ? starsOf(n.id) : null, isSel = i === sel;
     const bob = isSel ? Math.sin(mapT * 4) * 2 : 0, sx = isSel && shake > 0 ? Math.sin(shake * 60) * 4 : 0;
     c.save(); c.translate(x + sx, y + bob);
     if (isSel) { c.fillStyle = 'rgba(255,240,150,.55)'; c.beginPath(); c.arc(0, 0, 44 + Math.sin(mapT * 5) * 3, 0, 7); c.fill(); }
@@ -9940,10 +9940,10 @@ function drawMap() {
     c.fillStyle = done ? '#f4c430' : open ? '#fffaf0' : '#b9ad98'; c.beginPath(); c.arc(0, 0, 32, 0, 7); c.fill();
     c.lineWidth = 4; c.strokeStyle = done ? '#c98a00' : open ? '#8a5a34' : '#8a8070'; c.stroke();
     c.font = '30px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.globalAlpha = open ? 1 : .45; c.fillText(ICONS[n.id], 0, 2); c.globalAlpha = 1;
+    c.globalAlpha = open || n.hub ? 1 : .45; c.fillText(ICONS[n.id], 0, 2); c.globalAlpha = 1;
     if (!open) { c.font = '20px sans-serif'; c.fillText('🔒', 20, -20); const lk = isWorld(i) && tripLock(n); if (lk) { const k = PLACES.findIndex(p => p.id === TRIP_AFTER[n.id]) + 1; c.fillStyle = '#3b2a1e'; rrect(c, -30, -58, 60, 20, 10); c.fill(); c.fillStyle = '#fff6e0'; c.font = '700 12px Fredoka, sans-serif'; c.fillText(`after Ch ${k}`, 0, -47); } }
     if (st) { c.font = '700 17px Fredoka, sans-serif'; st.forEach((on, k) => { c.fillStyle = on ? '#f4b400' : 'rgba(80,60,40,.35)'; c.fillText('★', (k - 1) * 17, -42); }); }
-    const label = isWorld(i) && !open ? '???' : n.name; c.font = '700 15px Fredoka, sans-serif'; const w = c.measureText(label).width + 18;
+    const label = isWorld(i) && !open && !n.hub ? '???' : n.name; c.font = '700 15px Fredoka, sans-serif'; const w = c.measureText(label).width + 18;
     c.fillStyle = isSel ? '#3b2a1e' : 'rgba(255,250,240,.92)'; rrect(c, -w / 2, 38, w, 24, 12); c.fill();
     c.fillStyle = isSel ? '#fffaf0' : '#3b2a1e'; c.fillText(label, 0, 51);
     c.restore();
@@ -9977,8 +9977,8 @@ function fillCard() {
   const n = NODES[sel], open = nodeOpen(sel), i = sel - 1;
   const ch = CHAPTERS[n.id];
   const act = actOf(n.id), lk = isWorld(sel) && !open ? tripLock(n) : null;
-  $('pcWhere').textContent = ch ? (act ? act.n + ' · ' : '') + ch.t : n.where; $('pcName').textContent = isWorld(sel) && !open ? 'A far-off world' : n.name; $('pcBlurb').textContent = open ? (ch ? ch.s : n.blurb) : lk ? `${lk}. Keep following Penny's trail!` : n.hint || `Locked. Finish ${PLACES[i - 1].name} first.`;
-  if (i >= 0 && n.chal) { const st = starsOf(n.id); $('pcGoals').innerHTML = goalLines(n, st).map(s => `${s}`).join('') + (SAVE.best[n.id] ? `<span class="no">Best time ${fmt(SAVE.best[n.id])}</span>` : '') + (SAVE.done[n.id] ? `<span class="ok">🎁 A new bonus is waiting${SAVE.ret && SAVE.ret[n.id] && SAVE.ret[n.id].won ? ' · ' + SAVE.ret[n.id].won + ' done so far' : ''}</span>` : ''); }
+  $('pcWhere').textContent = ch ? (act ? act.n + ' · ' : '') + ch.t : n.where; $('pcName').textContent = isWorld(sel) && !open && !n.hub ? 'A far-off world' : n.name; $('pcBlurb').textContent = open ? (ch ? ch.s : n.blurb) : lk ? `${lk}. Keep following Penny's trail!` : n.hint || `Locked. Finish ${PLACES[i - 1].name} first.`;
+  if (i >= 0 && n.chal && !n.hub) { const st = starsOf(n.id); $('pcGoals').innerHTML = goalLines(n, st).map(s => `${s}`).join('') + (SAVE.best[n.id] ? `<span class="no">Best time ${fmt(SAVE.best[n.id])}</span>` : '') + (SAVE.done[n.id] ? `<span class="ok">🎁 A new bonus is waiting${SAVE.ret && SAVE.ret[n.id] && SAVE.ret[n.id].won ? ' · ' + SAVE.ret[n.id].won + ' done so far' : ''}</span>` : ''); }
   else { const k = chapter(); $('pcGoals').innerHTML = `<span class="${k === 8 ? 'ok' : 'no'}">🤫 Places kept secret: ${k} of 8</span><span class="no">${mainObjective()}</span>`; }
   $('pcGo').disabled = !open; $('pcGo').textContent = i < 0 ? 'Go home' : n.hub ? 'Go!' : SAVE.done[n.id] ? 'Play again' : 'Go!';
 }
