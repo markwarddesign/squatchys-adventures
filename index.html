@@ -3753,6 +3753,7 @@ async function lookStart(jump) {   // jump: skip the title and go straight to th
   $('loading').style.display = ''; $('title').classList.remove('on'); state = 'loading';
   if (!BABYLON.GLTF2) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/babylonjs-loaders@9.38.1/babylonjs.loaders.min.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
   scene.environmentTexture = BABYLON.CubeTexture.CreateFromPrefilteredData('https://assets.babylonjs.com/environments/environmentSpecular.env', scene); scene.environmentIntensity = .85;
+  const dem = fetch('assets/canyon.bin').then(r => r.ok ? r.arrayBuffer() : null).then(b => { if (b) CANYON_DEM = new Uint16Array(b); }).catch(() => {});   // the real Snake River Canyon ground
   await Promise.all(KIT_LIST.map(async n => { const i = n.lastIndexOf('/'); KIT_CACHE[n.slice(i + 1)] = await BABYLON.SceneLoader.LoadAssetContainerAsync(KIT + n.slice(0, i + 1), n.slice(i + 1) + '.gltf', scene); }));
   LOOK_TRAILS.forEach(([x, z], i) => { TRAILS[i].x = x; TRAILS[i].z = z; });
   Object.assign(VALLEY, { theme:'look', build:buildLook }); ENV.valley = ENV.look;
@@ -3774,7 +3775,9 @@ async function lookStart(jump) {   // jump: skip the title and go straight to th
   Object.assign(PLACES[6], { theme:'look', build:buildYetiNew }); ENV.yeti = { floor:-14, waterY:-.6, killY:-13 };
   Object.assign(PLACES[4], { build:buildKnievelNew }); STORY.knievel.extra = () => trailCam(9, 188, 0, Math.PI, { scale:2.4, task:'bigcam', fov:.36 });   // the Snake River Canyon keeps its real shape, in golden-hour light with the new water
   $('loading').style.display = 'none';
-  if (jump) startPlace(VALLEY); else { state = 'title'; $('title').classList.add('on'); refreshTitle(); }
+  await dem;
+  if (new URLSearchParams(location.search).has('canyon')) startPlace(SNAKE);
+  else if (jump) startPlace(VALLEY); else { state = 'title'; $('title').classList.add('on'); refreshTitle(); }
 }
 let LOOK_TREE = null;
 // place one kit model: h = how tall it should stand, r = how wide its solid trunk or body is (0 = walk through)
@@ -3836,12 +3839,12 @@ function lookH(x, z) {
   return lerp(h, -6.5, lookLake(x, z));
 }
 function landGround(L) {
-  const N = L.N || 236, S = L.S || 440, CZ = L.cz ?? 4, wy = LV.waterY, pos = [], col = [], GK = [], SK = [], idx = [], lin = c => hex(c).toLinearSpace(), HT = new Float32Array((N + 1) * (N + 1));
+  const NX = L.NX || L.N || 236, NZ = L.NZ || L.N || 236, SX = L.SX || L.S || 440, SZ = L.SZ || L.S || 440, CX = L.cx || 0, CZ = L.cz ?? 4, wy0 = LV.waterY, WY = L.wy || (() => wy0), pos = [], col = [], GK = [], SK = [], idx = [], lin = c => hex(c).toLinearSpace(), HT = new Float32Array((NX + 1) * (NZ + 1));   // NX x NZ cells over SX x SZ metres centred on CX, CZ (square unless a level asks for a strip, like the canyon)
   const pc = L.pal || {}, g1 = lin(pc.g1 || '#5fae3c'), g2 = lin(pc.g2 || '#3f8f34'), g3 = lin(pc.g3 || '#86c44a'), dirt = lin(pc.dirt || '#a9783f'), rock = lin(pc.rock || '#93897a'), rock2 = lin(pc.rock2 || '#5f5a58'), sand = lin('#e6d2a0'), bed = lin(pc.bed || '#3f7f78'), moss = lin('#2f9a80'), violet = lin(pc.violet || '#7560b0'), high = lin(pc.high || '#9ad066'), snow = lin('#f2f6fa');
-  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) HT[j * (N + 1) + i] = L.H((i / N - .5) * S, CZ + (j / N - .5) * S);
-  const cell = S / N, hAt = (i, j) => HT[clamp(j, 0, N) * (N + 1) + clamp(i, 0, N)];
-  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
-    const x = (i / N - .5) * S, z = CZ + (j / N - .5) * S, h = hAt(i, j); pos.push(x, h, z);
+  for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) HT[j * (NX + 1) + i] = L.H(CX + (i / NX - .5) * SX, CZ + (j / NZ - .5) * SZ);
+  const cell = SX / NX, hAt = (i, j) => HT[clamp(j, 0, NZ) * (NX + 1) + clamp(i, 0, NX)];
+  for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) {
+    const x = CX + (i / NX - .5) * SX, z = CZ + (j / NZ - .5) * SZ, h = hAt(i, j), wy = WY(x, z); pos.push(x, h, z);   // wy: the water here (one level, or a river that steps down falls)
     const slope = Math.hypot(hAt(i + 1, j) - hAt(i - 1, j), hAt(i, j + 1) - hAt(i, j - 1)) / (2 * cell), Z = L.zone(x, z);
     const n = fbm(x * .09, 2.2, z * .09), c = BABYLON.Color3.Lerp(g1, n > 0 ? g3 : g2, Math.min(1, Math.abs(n) * 1.6));
     const mix = (to, k) => { c.r = lerp(c.r, to.r, k); c.g = lerp(c.g, to.g, k); c.b = lerp(c.b, to.b, k); };
@@ -3854,7 +3857,7 @@ function landGround(L) {
     col.push(c.r, c.g, c.b, 1);
     GK.push(clamp((c.g - Math.max(c.r, c.b)) * 6, 0, 1) * (1 - Z.hollow)); SK.push((h > wy + .4 ? 1 : 0) * (1 - sstep(.7, 1.1, slope)) * (1 - Z.hollow * .8));
   }
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + 1, c2 = a + N + 1, d2 = c2 + 1; idx.push(a, b, c2, b, d2, c2); }
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const a = j * (NX + 1) + i, b = a + 1, c2 = a + NX + 1, d2 = c2 + 1; idx.push(a, b, c2, b, d2, c2); }
   const nor = []; BABYLON.VertexData.ComputeNormals(pos, idx, nor);
   const m = new BABYLON.Mesh('ground', scene), vd = new BABYLON.VertexData(); vd.positions = pos; vd.indices = idx; vd.normals = nor; vd.colors = col; vd.applyToMesh(m, true);
   const gm = new BABYLON.PBRMaterial('groundM', scene); gm.albedoColor = C3.White(); gm.roughness = .96; gm.metallic = 0; gm.environmentIntensity = .7; m.material = gm; LV.disposables.push(gm);
@@ -3865,16 +3868,16 @@ function landGround(L) {
   // the ground is one height-field collider; below wading depth it drops away so he floats and swims
   LV.hf = L.H;
   // the height of the ground mesh as drawn (its triangles), so things laid on the snow sit right on it
-  LV.meshH = (x, z) => { const fi = clamp((x / S + .5) * N, 0, N - 1.001), fj = clamp(((z - CZ) / S + .5) * N, 0, N - 1.001), i = Math.floor(fi), j = Math.floor(fj), u = fi - i, v = fj - j;
+  LV.meshH = (x, z) => { const fi = clamp(((x - CX) / SX + .5) * NX, 0, NX - 1.001), fj = clamp(((z - CZ) / SZ + .5) * NZ, 0, NZ - 1.001), i = Math.floor(fi), j = Math.floor(fj), u = fi - i, v = fj - j;
     return u + v <= 1 ? hAt(i, j) + u * (hAt(i + 1, j) - hAt(i, j)) + v * (hAt(i, j + 1) - hAt(i, j)) : hAt(i + 1, j + 1) + (1 - u) * (hAt(i, j + 1) - hAt(i + 1, j + 1)) + (1 - v) * (hAt(i + 1, j) - hAt(i + 1, j + 1)); };
   { let sx = 0, sz = 0;   // swimming meets the land: wade out up a low bank, but a cliff or cave wall stops him
     LV.onSwim = LV.landSwim = () => { const h = L.H(P.x, P.z); if (h <= LV.waterY - .55) { sx = P.x; sz = P.z; return; }
       if (Math.max(h, L.H(P.x + 1.3, P.z), L.H(P.x - 1.3, P.z), L.H(P.x, P.z + 1.3), L.H(P.x, P.z - 1.3)) < LV.waterY + 1.9) { P.swimming = false; P.diving = false; P.y = h + .02; P.vy = 0; } else { P.x = sx; P.z = sz; P.vx = P.vz = 0; } }; }
-  { let lo = 0; for (let x = -216; x <= 216; x += 3) for (let z = -210; z <= 222; z += 3) lo = Math.min(lo, L.H(x, z)); LV.bedY = Math.max(lo, LV.waterY - 18) - .05; }   // the deepest bed, so he can dive wherever there is water
-  addBox(0, CZ, S / 2, S / 2, 90, L.bottom ?? -14, { noClimb:true, hf:(x, z) => { const h = L.H(x, z); return h < wy - .55 ? h - 3 : h; } });
+  { let lo = 0; for (let x = CX - SX * .49; x <= CX + SX * .49; x += 3) for (let z = CZ - SZ * .49; z <= CZ + SZ * .49; z += 3) lo = Math.min(lo, L.H(x, z)); LV.bedY = Math.max(lo, LV.waterY - 18) - .05; }   // the deepest bed, so he can dive wherever there is water
+  addBox(CX, CZ, SX / 2, SZ / 2, 90, L.bottom ?? -14, { noClimb:true, hf:(x, z) => { const h = L.H(x, z); return h < WY(x, z) - .55 ? h - 3 : h; } });
   if (!L.noRing) for (let i = 0, rr = L.ringR || 200; i < 44; i++) { const a = i / 44 * 6.283; addCyl(Math.cos(a) * rr, 4 + Math.sin(a) * rr, 17, 140, -14, { block:true, noClimb:true }); }
   // grass grows in a ring round Squatchy and is re-sown as he travels, so the whole valley is grassy
-  const hg = (x, z) => { const fi = clamp((x / S + .5) * N, 0, N - 1.001), fj = clamp(((z - CZ) / S + .5) * N, 0, N - 1.001), i = Math.floor(fi), j = Math.floor(fj), u = fi - i, v = fj - j; return lerp(lerp(hAt(i, j), hAt(i + 1, j), u), lerp(hAt(i, j + 1), hAt(i + 1, j + 1), u), v); };
+  const hg = (x, z) => { const fi = clamp(((x - CX) / SX + .5) * NX, 0, NX - 1.001), fj = clamp(((z - CZ) / SZ + .5) * NZ, 0, NZ - 1.001), i = Math.floor(fi), j = Math.floor(fj), u = fi - i, v = fj - j; return lerp(lerp(hAt(i, j), hAt(i + 1, j), u), lerp(hAt(i, j + 1), hAt(i + 1, j + 1), u), v); };
   const src = makeClump('#4a9a34', '#b4e070'); src.material = bladeMat; own(src); src.receiveShadows = true; src.alwaysSelectAsActiveMesh = true;
   const GR = 60, gc = matchMedia('(pointer: coarse)').matches ? 1.6 : 1.05, hash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
   let gx0 = 1e9, gz0 = 1e9;
@@ -3884,7 +3887,7 @@ function landGround(L) {
     for (let j = cj - n; j <= cj + n; j++) for (let i = ci - n; i <= ci + n; i++) {
       const h1 = hash(i, j); if (h1 < .22) continue;
       const x = (i + hash(j, i + 7) - .5) * gc, z = (j + hash(i + 3, j) - .5) * gc, d = Math.hypot(x - P.x, z - P.z); if (d > GR) continue;
-      const h = hg(x, z); if (h < wy + .35 || h > 30) continue;
+      const h = hg(x, z); if (h < WY(x, z) + .35 || h > 30) continue;
       if (Math.abs(hg(x + 1, z) - h) + Math.abs(hg(x, z + 1) - h) > 1.3 || L.pathD(x, z) < 2.3) continue;
       const Zh = L.bare && L.bare(x, z); if (Zh && h1 < .8) continue;
       const sc = (.75 + h1 * .6) * sstep(GR, GR - 12, d), a = h1 * 40, c = Math.cos(a) * sc, sn = Math.sin(a) * sc;
@@ -5032,6 +5035,7 @@ const JUNGLE = { id:'jungle', name:'Banana Jungle', where:'Far across Hidden Lak
   blurb:'Cousin Bob lives here! Swing on the vines, find his bananas and climb the Great Tree.',
   chal:{ text:'Never fall in the river', ok:() => LV.falls === 0, hud:() => 'No splashes' }, build:buildJungle };
 const LOOK = { id:'look', name:'New Squatch Valley', where:'Open-world test', item:'flowers', itemName:'nothing', theme:'look', node:[0, 0], blurb:'A test of modelled art and new lighting.', chal:{ text:'Just explore', ok:() => true, hud:() => 'Look test' }, build:buildLook };
+const SNAKE = { id:'canyon', name:'Snake River Canyon', where:'Twin Falls, Idaho', item:'medal', itemName:'nothing yet', theme:'lookDesert', node:[0, 0], blurb:'The real canyon: Perrine Bridge, Pillar Falls, the Knievel jump site and Shoshone Falls.', chal:{ text:'Just explore', ok:() => true, hud:() => '🏞 Snake River Canyon' }, build:buildCanyon };   // the replica canyon (test: index.html?canyon); it will take over chapters 5 and 6
 const SPACE = { id:'space', name:'Squatch Moon', where:'Way up past the clouds', item:'star', itemName:'the Great Star', theme:'space', node:[285, 118], hint:'Not found yet. Finish Secret Island, then look for a rocket on its beach.',
   blurb:'Blast off from Secret Island! Float in low gravity, find the star pieces and hop the asteroids.',
   chal:{ text:'Finish in under 4:00', ok:() => LV.time < 240, hud:() => '⏱ under 4:00' }, build:buildSpace };
@@ -5059,16 +5063,16 @@ const PLACES = [
   { id:'cave', name:'Glowcap Cave', where:'Under the Sawtooth hills', item:'crystal', itemName:'a glowing crystal nightlight', theme:'cave', node:[420, 330],
     blurb:'Penny found the family hideaway! Light the crystals, clear out her cameras and reach the hidden grotto.',
     chal:{ text:'Never get snapped by a camera', ok:() => LV.caught === 0, hud:() => 'Never snapped' }, build:buildCave },
-  { id:'knievel', name:'Knievel Hill', where:'Snake River Canyon · Twin Falls', item:'medal', itemName:'a gold stunt medal', theme:'desert', node:[640, 250],
+  { id:'knievel', name:'Knievel Hill', where:'Snake River Canyon · Twin Falls', item:'medal', itemName:'a gold stunt medal', theme:'desert', node:[966, 408],
     blurb:'Find rocket fuel, then launch off Evel Knievel\'s real 1974 ramp! Dodge Penny\'s drones, fight the wind and land across the Snake River Canyon.',
     chal:{ text:'Land in the bullseye', ok:() => LV.bull, hud:() => '🎯 Bullseye' }, build:buildKnievel },
-  { id:'perrine', name:'Perrine Bridge', where:'Snake River Canyon · Twin Falls', item:'film', itemName:'Penny\'s lost roll of film', theme:'desert', node:[880, 360],
+  { id:'perrine', name:'Perrine Bridge', where:'Snake River Canyon · Twin Falls', item:'film', itemName:'Penny\'s lost roll of film', theme:'desert', node:[785, 316],
     blurb:'Penny dropped her film off the Perrine Bridge, 486 feet above the Snake River! BASE jump down, steer through the rings and land on the sandbar.',
     chal:{ text:'Fly through all 6 rings', ok:() => LV.rings.every(r => r.got), hud:() => `⭕ ${LV.rings.filter(r => r.got).length} / 6` }, build:buildPerrine },
   { id:'yeti', name:'Yeti Mountain', where:'The high country', item:'snowglobe', itemName:'a snow globe from the friendly yeti', theme:'snow', node:[1010, 200],
     blurb:'Warn Yuki the yeti! Slide across the ice, dodge grumpy Grumbo\'s snowballs and ride the lift to the top.',
     chal:{ text:'Never get hit by a snowball', ok:() => LV.hits === 0, hud:() => 'No snowball hits' }, build:buildYetiMtn },
-  { id:'frosty', name:'Frosty Peak', where:'The high country', item:'scarf', itemName:'a cozy knitted scarf', theme:'snow', node:[1150, 330],
+  { id:'frosty', name:'Frosty Peak', where:'The high country', item:'scarf', itemName:'a cozy knitted scarf', theme:'snow', node:[1095, 282],
     blurb:'The grand finale: snowboard race with Yuki and lead Penny on a wild goose chase!',
     chal:{ text:'Beat the Yeti to the bottom', ok:() => LV.beatYeti, hud:() => '🏂 Beat the Yeti' }, build:buildFrosty },
 ];
@@ -5832,6 +5836,355 @@ function perrineH(x, z) {
   h += Math.max(sstep(160, 204, Math.abs(x)), sstep(168, 204, Math.abs(z))) * 27 * (1 + n * .3) * sstep(9, 22, Math.abs(x));   // golden hills close the plateau in; the highway runs on between them
   return lerp(-60, h, sstep(47.6, 49.6, Math.abs(z)));
 }
+/* ---- The Snake River Canyon at Twin Falls, Idaho: a replica of the real canyon, built from USGS elevation data (assets/canyon.bin, made by
+   tools/make_canyon.py). West to east: Perrine Coulee Falls, Centennial Waterfront Park, the Perrine Bridge with the Visitor Center and Up-N-Over
+   Burger on the south rim, Pillar Falls, the Knievel jump site, and Shoshone Falls. Ground: 1 game metre = 6 real metres across, 3.5 up (so the
+   canyon stays deep), with the Visitor Center at the origin, +x east, +z north. The rim at the bridge is y 0; the river under it is y -42. ---- */
+let CANYON_DEM = null;   // Uint16 grid, CN.C x CN.R, row 0 = north; elevation m = v / 200 + 900
+const CN = { C:751, R:231, OC:170, OR:97, CELL:10.5556 / 6, REF:1100, VS:1 / 3.5 };
+const cnX = cc => (cc - CN.OC) * CN.CELL, cnZ = rr => (CN.OR - rr) * CN.CELL;
+const CN_X0 = cnX(0), CN_X1 = cnX(CN.C - 1), CN_Z0 = cnZ(CN.R - 1), CN_Z1 = cnZ(0);
+// the river steps up at Pillar Falls (about 7 m real) and Shoshone Falls (63 m real: 212 ft). The survey data shows water as perfectly flat
+// surfaces (952.8, 960.0 and 1023.3 m on the river; 985 m in the Blue Lakes ponds), so the water is read straight from them
+const CN_PILLAR = 333, CN_SHOSH = 749, CN_RAPIDS = 781, CN_PCF = [-181, -39.5], CN_KNIEVEL = [449.5, -14.7];   // the ramp's lip, at 42.597073 N 114.422867 W
+function canyonWater(x) { return x < CN_PILLAR ? -42.06 : x < CN_SHOSH ? -40.0 : -21.92; }   // the river level along the canyon, for a first guess
+let CN_G = null;   // the carved ground (game metres), its water and each spot's nearest water level, on the elevation grid
+function canyonGrid() {
+  if (CN_G) return CN_G;
+  const { C, R } = CN, N = C * R, V = CANYON_DEM, raw = new Float32Array(N), G = new Float32Array(N), wet = new Uint8Array(N), lvl = new Float32Array(N), dist = new Float32Array(N).fill(1e9);
+  for (let i = 0; i < N; i++) raw[i] = (V[i] / 200 + 900 - CN.REF) * CN.VS;
+  const nb = i => { const c = i % C; return [c > 0 ? i - 1 : -1, c < C - 1 ? i + 1 : -1, i >= C ? i - C : -1, i < N - C ? i + C : -1]; };
+  // water: a cell as flat as its four neighbours (within 1 cm), low in the canyon; then the cells along its edge
+  for (let i = 0; i < N; i++) { const el = V[i] / 200 + 900; if (el > 1050 && Math.abs(el - 1084.9) > .06) continue;   // the river, and Dierkes Lake (3,559 ft)
+    const n = nb(i); if (n.every(j => j >= 0 && Math.abs(V[j] - V[i]) <= 2)) { wet[i] = 2; lvl[i] = raw[i]; } }
+  for (let i = 0; i < N; i++) if (wet[i] === 2) for (const j of nb(i)) if (j >= 0 && !wet[j] && Math.abs(V[j] - V[i]) <= 4) { wet[j] = 1; lvl[j] = raw[i]; }
+  // the rapids above Shoshone Falls aren't flat: water there follows the riverbed, a little above it
+  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) { const i = r * C + c, x = cnX(c); if (x > CN_SHOSH - 1 && x < CN_RAPIDS + 2 && !wet[i] && raw[i] < -21.6 && raw[i] > -27) { wet[i] = 3; lvl[i] = raw[i] + .35; }
+    const z = cnZ(r); if (x > 308 && x < 352 && z > -9 && z < 31 && !wet[i] && raw[i] < (z > 12 && z < 26 ? -40.0 : -40.45) && raw[i] > -42.25) { wet[i] = 3; lvl[i] = Math.min(-40.57, raw[i] + .3); } }   // and Pillar Falls' rapids, pouring between the rock pillars (in the north chute, over the rock lip too)
+  // Shoshone Falls drops straight into its plunge pool: flood the rocky base right up to the foot of the falls
+  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) { const i = r * C + c, x = cnX(c), z = cnZ(r); if (x > CN_SHOSH - 26 && x < CN_SHOSH + 6 && z > -80 && z < -5 && raw[i] < -31 && !wet[i]) { wet[i] = 2; lvl[i] = -40.0; } }
+  // riffles: shallow stretches between two flat pools aren't flat either. Any dry cell lower than a water surface close by (up to 7 cells) is water too, sloping down from it
+  { const q = []; for (let i = 0; i < N; i++) if (wet[i] && wet[i] !== 3) q.push([i, lvl[i], 0]);
+    for (let h = 0; h < q.length; h++) { const [i, L, d] = q[h]; if (d >= 7) continue; for (const j of nb(i)) if (j >= 0 && !wet[j] && raw[j] < L - .02 && raw[j] > L - 2.5) { wet[j] = 3; lvl[j] = Math.min(L, raw[j] + .3); q.push([j, L, d + 1]); } } }
+  // drop tiny flat patches (a parking lot, a level lawn): real water comes in big pieces
+  { const seen = new Uint8Array(N); for (let s = 0; s < N; s++) { if (!wet[s] || seen[s]) continue; const q = [s]; seen[s] = 1; for (let h = 0; h < q.length; h++) for (const j of nb(q[h])) if (j >= 0 && wet[j] && !seen[j]) { seen[j] = 1; q.push(j); } if (q.length < 40) q.forEach(i => { wet[i] = 0; }); } }
+  // how far each water cell is from the shore (for the depth), and the nearest water's level for every dry cell (for falling or wading in)
+  const q = []; for (let i = 0; i < N; i++) if (wet[i] && nb(i).some(j => j < 0 || !wet[j])) { dist[i] = 1; q.push(i); }
+  for (let h = 0; h < q.length; h++) { const i = q[h], d = dist[i] + 1; for (const j of nb(i)) if (j >= 0 && wet[j] && dist[j] > d) { dist[j] = d; q.push(j); } }
+  const near = new Float32Array(N).fill(NaN), q2 = []; for (let i = 0; i < N; i++) if (wet[i]) { near[i] = lvl[i]; q2.push(i); }
+  for (let h = 0; h < q2.length; h++) { const i = q2[h]; for (const j of nb(i)) if (j >= 0 && isNaN(near[j])) { near[j] = near[i]; q2.push(j); } }
+  for (let i = 0; i < N; i++) G[i] = wet[i] ? lvl[i] - (wet[i] === 3 ? .9 : Math.min(3.4, .55 + dist[i] * .55)) : raw[i];
+  // Perrine Coulee Falls drops 198 ft sheer off the coulee's head into a round basalt amphitheatre (the survey grid smooths it into a slope)
+  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) { const x = cnX(c), z = cnZ(r), d = Math.hypot(x - CN_PCF[0], (z - CN_PCF[1]) * 1.15); if (d < 13) { const i = r * C + c, f = -15.6 + sstep(7, 12.5, d) * 15 + Math.max(0, d - 9) * .5; if (f < G[i]) G[i] = f; } }
+  CN_G = G; G.wet = wet; G.lvl = lvl; G.near = near; return G;
+}
+const cnCell = (x, z) => Math.round(clamp(CN.OR - z / CN.CELL, 0, CN.R - 1)) * CN.C + Math.round(clamp(x / CN.CELL + CN.OC, 0, CN.C - 1));
+const canyonWaterAt = (x, z) => { const v = canyonGrid().near[cnCell(x, z)]; return isNaN(v) ? canyonWater(x) : v; };
+function canyonH(x, z) {
+  const G = canyonGrid(), fc = clamp(x / CN.CELL + CN.OC, 0, CN.C - 1.001), fr = clamp(CN.OR - z / CN.CELL, 0, CN.R - 1.001), c = Math.floor(fc), r = Math.floor(fr), u = fc - c, v = fr - r, i = r * CN.C + c;
+  return lerp(lerp(G[i], G[i + 1], u), lerp(G[i + CN.C], G[i + CN.C + 1], u), v);
+}
+const canyonWet = (x, z) => { const G = canyonGrid(), i = cnCell(x, z); return !!G.wet[i] && Math.abs(G.lvl[i] - canyonWater(x)) < 1.5; };   // on the river itself (not a pond)
+// the river's course: for each x, the middle of the water (and its width)
+function canyonRiverAt(x) {
+  let lo = 1e9, hi = -1e9; for (let z = CN_Z0 + 2; z < CN_Z1 - 2; z += 1.5) if (canyonWet(x, z)) { lo = Math.min(lo, z); hi = Math.max(hi, z); }
+  return lo > hi ? null : { z:(lo + hi) / 2, lo, hi };
+}
+// the south rim's edge: walk south from the river until the ground levels off on top
+function canyonRimS(x) {
+  const rv = canyonRiverAt(x); if (!rv) return null;
+  for (let z = rv.lo - 2; z > CN_Z0 + 4; z -= 1) { const h = canyonH(x, z); if (h > canyonWater(x) + 16 && canyonH(x, z - 3) - h < .7 && canyonH(x, z - 8) - h < 1.4) return { z, y:h }; }
+  return null;
+}
+// a strip of something (road, trail, deck) laid over the ground along a line of points
+function canyonRibbon(pts, w, m, lift = .06) {
+  const pos = [], idx = [], uv = []; let run = 0;
+  pts.forEach(([x, z], i) => { const [ax, az] = pts[Math.max(0, i - 1)], [bx, bz] = pts[Math.min(pts.length - 1, i + 1)], dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz) || 1, nx = -dz / l * w / 2, nz = dx / l * w / 2;
+    if (i) run += Math.hypot(x - pts[i - 1][0], z - pts[i - 1][1]);
+    pos.push(x + nx, canyonH(x + nx, z + nz) + lift, z + nz, x - nx, canyonH(x - nx, z - nz) + lift, z - nz); uv.push(0, run / w, 1, run / w);
+    if (i) { const k = i * 2; idx.push(k - 2, k - 1, k, k - 1, k + 1, k); } });
+  const me = new BABYLON.Mesh('ribbon', scene), vd = new BABYLON.VertexData(), nor = []; BABYLON.VertexData.ComputeNormals(pos, idx, nor);
+  vd.positions = pos; vd.indices = idx; vd.normals = nor; vd.uvs = uv; vd.applyToMesh(me); me.material = m; me.receiveShadows = true; me.isPickable = false; own(me); markDyn(me);
+  return me;
+}
+// the Canyon Rim Trail: a paved path just back from the south rim's edge, from Centennial Park and Perrine Coulee Falls past the Visitor Center
+// and the bridge, along the rim past Pillar Falls and the Knievel site, to Shoshone Falls Park. Found by walking in from the south to the first sharp drop
+function canyonTrail() {
+  const raw = [];
+  for (let x = CN_X0 + 8; x <= 744; x += 3) for (let z = CN_Z0 + 8; z < CN_Z1 - 8; z += 1) if (canyonH(x, z + 4) < canyonH(x, z) - 2.2) { raw.push([x, z - 4]); break; }
+  const med = raw.map((p, i) => { const w = raw.slice(Math.max(0, i - 5), i + 6).map(q => q[1]).sort((a, b) => a - b); return [p[0], w[w.length >> 1]]; });
+  const sm = med.map((p, i) => { const w = med.slice(Math.max(0, i - 3), i + 4); return [p[0], w.reduce((a, q) => a + q[1], 0) / w.length]; });
+  return sm.map(([x, z]) => [x, lerp(z, Math.min(z, CN_KNIEVEL[1] - 34), sstep(24, 11, Math.abs(x - CN_KNIEVEL[0])))]);   // the jump site is private land: the trail swings south round the mound
+}
+const CN_GREEN = hex('#6aa444').toLinearSpace(), CN_LAWN = hex('#8aa05a').toLinearSpace(), CN_FIELD = hex('#9cb84e').toLinearSpace(), CN_FIELD2 = hex('#b89a64').toLinearSpace();
+function buildCanyon() {
+  if (!CANYON_DEM) { toast('The canyon map did not load. Back to the valley!', 3); LV.cp = { x:0, y:0, z:0, face:0 }; mesa(0, 0, 30, 0, { tess:40 }); return; }
+  LV.startSeason = 1; LV.noSeasonTurn = true; LV.startHour = 10.5; LV.grassTint = [1, .55, .2]; LV.grassEmit = '#5a4410';
+  LV.swim = true; LV.levelSwim = true; LV.climb = true; LV.glide = true; LV.swimBox = [CN_X0, CN_X1, CN_Z0, CN_Z1];
+  // the river steps down its falls, so "the water" is wherever Squatchy is
+  Object.defineProperty(LV, 'waterY', { get:() => canyonWaterAt(P.x, P.z), configurable:true });
+  LV.cp = { x:-2, y:0, z:-12, face:0 };
+  const H = canyonH, rnd = (a, b) => a + Math.random() * (b - a);
+  // the Canyon Rim Trail along the whole south rim, from Perrine Coulee Falls to Shoshone Falls
+  const trail = canyonTrail();
+  const dense = (pts, st = 3) => { const o = []; for (let i = 0; i < pts.length - 1; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / st)); for (let k = 0; k < n; k++) o.push([lerp(ax, bx, k / n), lerp(az, bz, k / n)]); } o.push(pts[pts.length - 1]); return o; };
+  // US-93 / Blue Lakes Blvd: off the bridge's south end it bends southwest to Pole Line Rd; north of the canyon it runs on across the desert
+  const ROAD = dense([[5.3, 4], [5.3, -40], [-2, -70], [-30, -100], [-70, -116], [-86, -128], [-86, CN_Z0 + 2]]), ROADN = dense([[5.3, 117], [8, CN_Z1 - 2]]);
+  const POLE = dense([[CN_X0 + 2, -120], [230, -120]]), GOLF = dense([[-110, CN_Z1 - 2], [-60, 140], [5, 120]]);   // Pole Line Rd, and Golf Course Rd heading off northwest
+  const trailZ = x => { const i = clamp(Math.round((x - trail[0][0]) / 3), 0, trail.length - 1); return trail[i][1]; };
+  const inTown = (x, z) => x < 235 && z < Math.min(-64, trailZ(x) - 26), inFarm = (x, z) => x >= 250 && x < 720 && z < trailZ(x) - 18 && z < -40;
+  const LOTS = [[-16, -24, 11, 6], [28, -48, 12, 7]], lotD = (x, z) => Math.min(...LOTS.map(([lx, lz, hw, hd]) => Math.max(Math.abs(x - lx) - hw, Math.abs(z - lz) - hd)));   // Visitor Center and Up-N-Over parking
+  const PT = [[316, -15.5], [323, -17], [331, -15], [338, -12.5], [345, -8], [350, -2], [353, 5], [355, 10.5]];   // the portage trail round Pillar Falls
+  const pathD = (x, z) => Math.min(polyD(trail, x, z), polyD(PT, x, z) - .6, polyD(ROAD, x, z) - 3, polyD(ROADN, x, z) - 3, polyD(POLE, x, z) - 2.5, polyD(GOLF, x, z) - 1.5, lotD(x, z) - 1);
+  const PARK = [-86, 1.8], green = (x, z, h) => h < canyonWaterAt(x, z) + 9 && h > canyonWaterAt(x, z) + .3;
+  landGround({ H, zone:() => KN_ZONE, pathD, wy:canyonWaterAt, noRing:true, noSnow:true, NX:Math.round((CN_X1 - CN_X0) / 2.5), NZ:162, SX:CN_X1 - CN_X0, SZ:CN_Z1 - CN_Z0, cx:(CN_X0 + CN_X1) / 2, cz:(CN_Z0 + CN_Z1) / 2, bottom:-70,
+    pal:{ g1:'#a8a066', g2:'#878a58', g3:'#c4b27a', dirt:'#c9a56e', rock:'#6a5e56', rock2:'#3a3432', high:'#c4b27a', bed:'#3d6f6a' },
+    tint:(x, z, h, mix) => { if (green(x, z, h)) mix(CN_GREEN, .55 * (1 - sstep(4, 9, h - canyonWaterAt(x, z))));
+      if (inTown(x, z)) mix(CN_LAWN, .45 + fbm(x * .08, 1, z * .08) * .3);
+      else if (inFarm(x, z)) { const pv = Math.hypot(x - 410, z + 104); if (pv < 56) mix(pv % 5 < 1 ? CN_FIELD2 : CN_GREEN, .8);   // the centre-pivot circle south of Pillar Falls
+        else { const fx = Math.floor(x / 44), fz = Math.floor(z / 36), k = Math.floor((Math.sin(fx * 127.1 + fz * 311.7) * 43758.5453 % 1 + 1) % 1 * 5); if (k < 3) mix(k ? CN_FIELD : CN_GREEN, .7); else if (k === 3) mix(CN_FIELD2, .6); } } } });   // green banks, lawns and golf greens down by the river; town lawns; a patchwork of fields
+  lookSky();
+  scene.fogStart = 160; scene.fogEnd = 620;   // the far canyon fades into haze before the camera's far clip (700 m), so the ground never just stops
+  // a real Idaho sky: no fantasy planet. The far mountains (the South Hills and the Sawtooth foothills) ride with the camera, out near the far clip,
+  // since the canyon is far longer than the ring they make round a small level
+  { const ridges = scene.meshes.filter(m => m.name === 'ridge'); scene.meshes.forEach(m => { if (m.name === 'planet' || (m.parent && m.parent.name === 'planet')) m.setEnabled(false); });
+    ridges.forEach((m, i) => { const k = i ? 1.52 : 1.88; m.scaling.set(k, .62, k); m.position.y = -6; });   // low and far, like the hills round Twin Falls
+    LV.anims.push(() => ridges.forEach((m, i) => { const k = i ? 1.52 : 1.88; m.position.x = camera.position.x; m.position.z = camera.position.z - 4 * k; })); }
+  // past the edge of the map the high desert carries on: the edge of the ground, stretched far out flat (and a touch lower, so it never pokes up)
+  { const pos = [], idx = [], col = [], c1 = hex('#a8a066').toLinearSpace(), c2 = hex('#9a9562').toLinearSpace(), F = 900, edge = [];
+    for (let x = CN_X0; x < CN_X1; x += 8) edge.push([x, CN_Z0, 0, -1]); for (let z = CN_Z0; z < CN_Z1; z += 8) edge.push([CN_X1, z, 1, 0]);
+    for (let x = CN_X1; x > CN_X0; x -= 8) edge.push([x, CN_Z1, 0, 1]); for (let z = CN_Z1; z > CN_Z0; z -= 8) edge.push([CN_X0, z, -1, 0]);
+    edge.forEach(([x, z, nx, nz], i) => { const y = canyonH(x, z) - .15, k = pos.length / 3, ox = nx || (x === CN_X0 ? -1 : x >= CN_X1 - .01 ? 1 : 0), oz = nz || (z === CN_Z0 ? -1 : z >= CN_Z1 - .01 ? 1 : 0);
+      pos.push(x, y, z, x + ox * F, Math.min(y, 6) - 2, z + oz * F); col.push(c1.r, c1.g, c1.b, 1, c2.r, c2.g, c2.b, 1);
+      if (i) idx.push(k - 2, k - 1, k, k - 1, k + 1, k); });
+    const k = pos.length / 3; idx.push(k - 2, k - 1, 0, k - 1, 1, 0);
+    const me = new BABYLON.Mesh('desert', scene), vd = new BABYLON.VertexData(), nor = []; BABYLON.VertexData.ComputeNormals(pos, idx, nor);
+    vd.positions = pos; vd.indices = idx; vd.normals = nor; vd.colors = col; vd.applyToMesh(me);
+    const dm = new BABYLON.StandardMaterial('desertM', scene); dm.diffuseColor = C3.White(); dm.specularColor = C3.Black(); dm.backFaceCulling = false; me.material = dm; LV.disposables.push(dm); me.receiveShadows = true; own(me); }
+  // keep Squatchy inside the map
+  LV.anims.push(() => { if (state !== 'play') return; P.x = clamp(P.x, CN_X0 + 3, CN_X1 - 3); P.z = clamp(P.z, CN_Z0 + 3, CN_Z1 - 3); });
+  // the river: one water surface over every wet cell, at its stretch's level (the big lake sheet is put away)
+  { water.isVisible = false; LV.disposables.push({ dispose:() => { water.isVisible = true; } });
+    const pos = [], idx = [], S = 2, { C, R } = CN, G = canyonGrid();
+    for (let r = 0; r < R - S; r += S) for (let c = 0; c < C - S; c += S) {
+      const cs = [r * C + c, r * C + c + S, (r + S) * C + c, (r + S) * C + c + S].filter(i => G.wet[i]); if (!cs.length) continue;
+      const y = Math.max(...cs.map(i => G.lvl[i])), x0 = cnX(c), x1 = cnX(c + S), z0 = cnZ(r), z1 = cnZ(r + S), k = pos.length / 3;
+      const yy = i => G.wet[i] === 3 ? G.lvl[i] : y;   // the rapids tilt with the riverbed
+      pos.push(x0, yy(r * C + c), z0, x1, yy(r * C + c + S), z0, x0, yy((r + S) * C + c), z1, x1, yy((r + S) * C + c + S), z1); idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3);
+    }
+    const wm = new BABYLON.Mesh('river', scene), vd = new BABYLON.VertexData(), nor = [], uv = []; for (let i = 0; i < pos.length; i += 3) { nor.push(0, 1, 0); uv.push(pos[i] / 6, pos[i + 2] / 6); }
+    vd.positions = pos; vd.indices = idx; vd.normals = nor; vd.uvs = uv; vd.applyToMesh(wm); wm.material = water.material; wm.isPickable = false; own(wm); }
+  // Shoshone Falls: a horseshoe of falling water 212 ft high (18 m here), across the whole river
+  { const top = -25.2, bot = -40.0, rv = canyonRiverAt(CN_SHOSH - 6) || { z:-44, lo:-66, hi:-22 }, w = Math.max(30, rv.hi - rv.lo + 6), n = 7;
+    for (let i = 0; i < n; i++) { const a = (i / (n - 1) - .5) * 2.2, z = rv.z + Math.sin(a) * w / 2.1, x = CN_SHOSH - 3 + (1 - Math.cos(a)) * 9; waterfall(x, z, w / n * 1.25, top, bot, Math.PI / 2 + a); }
+    LV.anims.push(dt => { if (Math.random() < dt * 6) splashAt(CN_SHOSH - 6 + rnd(-3, 3), rv.z + rnd(-w / 2.4, w / 2.4), { d:2.4, grow:3, drops:4 }); });
+    const ov = canyonRimS(CN_SHOSH - 12); if (ov) { slab(CN_SHOSH - 12, ov.z + 2, 7, 4, ov.y + .3, { bottom:ov.y - 2, cap:mat('#b8a888'), side:mat('#7a6a58') }); railX(CN_SHOSH - 15.5, CN_SHOSH - 8.5, ov.z + 4, ov.y + .3); signBoard(CN_SHOSH - 12, ov.y + 2.6, ov.z - 2, 6.4, 2.2, Math.PI, [['SHOSHONE FALLS', 46], ['"Niagara of the West" · 212 ft', 28]], '#2f5a7a'); } }
+  // Pillar Falls: basalt pillars standing in the river, with little falls pouring between them. Boats can't pass: kayakers carry round
+  { const rv = canyonRiverAt(CN_PILLAR) || { z:20, lo:5, hi:35 }, w = rv.hi - rv.lo + 4, basalt = mat('#4a4240', { tex:TX.rock, tint:'#5e5652' });
+    waterfall(CN_PILLAR, rv.z, w, -40.0, -42.06, Math.PI / 2);
+    // the pillars stand on the rocky island in the middle and along the channel edges; the north channel stays clear, a chute a kayak can ride down
+    for (const [x, z, r, up] of [[320, 1, 2.6, 4.5], [325, 5, 2.1, 3.2], [330, -4, 2, 5.5], [336, 3, 3, 6.5], [342, 0, 2.3, 4], [326, 27, 2.2, 3.6], [333, 29, 2.5, 5.8], [340, 27.5, 2, 3], [346, 26, 1.7, 4.4], [317, 6.5, 1.8, 2.8]]) { const t = canyonWater(x) + up;
+      const p = finish(at(cylT(r * 1.8, r * 2.1, t + 46, 7, basalt), x, (t - 46) / 2, z)); p.rotation.y = rnd(0, 1); addCyl(x, z, r, t, -50); }
+    const e = canyonRimS(CN_PILLAR); if (e) signBoard(CN_PILLAR, e.y + 2.4, e.z - 3, 5.6, 2, Math.PI, [['PILLAR FALLS', 44], ['Kayaks carry round!', 28]], '#2f5a7a'); }
+  // Perrine Coulee Falls: a 200 ft ribbon of water pouring off the south rim, west of the bridge
+  { const [x, cz] = CN_PCF, lipZ = cz - 8.4, top = H(x, cz - 12) + .2, bot = H(x, cz) + .1;
+    waterfall(x, lipZ, 3, top, bot, Math.PI);   // the water leaves the lip and falls clear of the wall: there's a gap behind it to walk through
+    { const pl = own(cylT(9, 9, .25, 24, mat('#5fa8c8', { alpha:.82, spec:.6 }))); at(pl, x, bot + .2, cz + 1); pl.isPickable = false; }
+    { const cr = []; for (let z = cz - 40; z <= cz - 12; z += 3) cr.push([x + Math.sin(z * .2) * 1.5, z]); canyonRibbon(cr, 1.6, mat('#4a98c0', { spec:.6 }), .1); }   // the little creek that feeds it
+    signBoard(x + 7, H(x + 7, cz - 15) + 2.2, cz - 15, 6, 2, Math.PI, [['PERRINE COULEE FALLS', 38], ['Walk behind the falls!', 24]], '#2f5a7a'); }
+  // Centennial Waterfront Park: lawn, a dock and the Paddle Shack, down at the river just west of the bridge
+  { const [px, pz] = PARK, y = H(px, pz), wood = mat('#a8794a'), shack = mat('#2f8a7a');
+    finish(at(box(6, 3.2, 4.4, shack), px - 6, y + 1.6, pz - 6)); finish(at(box(6.8, .4, 5.2, mat('#e8d8b0')), px - 6, y + 3.4, pz - 6)); addBox(px - 6, pz - 6, 3, 2.2, y + 3.6, y - 1, { block:true });
+    signBoard(px - 6, y + 4.6, pz - 3.6, 5.4, 1.5, 0, [['PADDLE SHACK', 40]], '#c8632a');
+    const rv = canyonRiverAt(px); if (rv) { const dz = rv.lo - 1; slab(px + 4, (pz + dz) / 2, 3, Math.abs(dz - pz) / 2 + 3, canyonWater(px) + .45, { bottom:canyonWater(px) - 3, cap:wood, side:wood }); }
+    ['#f2603a', '#f6b81c', '#3aa8e8', '#7ac24a'].forEach((c, i) => { const k = finish(at(sphere(1, 10), px - 1.5 + i * .9, y + .35, pz - 9)); k.scaling.set(.32, .22, 2.4); k.material = mat(c, { spec:.6 }); });   // kayaks on the grass
+    signBoard(px + 6, y + 2.2, pz - 8, 6.5, 1.8, Math.PI, [['CENTENNIAL WATERFRONT PARK', 32]], '#4a6a3a');
+    if (rv) { LV.kayak = canyonKayak(px + 7.4, rv.lo + 1.6, Math.PI / 2); LV.pontoon = canyonPontoon(px + 4, rv.lo + 5.2);
+      tip(px + 4, rv.lo - 3, 4.5, 'Hop in the kayak! Paddle upriver under the Perrine Bridge. At Pillar Falls, carry it round on the portage trail, then paddle on to Shoshone Falls.'); } }
+  // the Pillar Falls portage: a dirt path on the south bank, round the rapids and over the rocks, from the pool below to the water above
+  { const pts = []; for (let i = 0; i < PT.length - 1; i++) for (let k = 0; k < 4; k++) pts.push([lerp(PT[i][0], PT[i + 1][0], k / 4), lerp(PT[i][1], PT[i + 1][1], k / 4)]); pts.push(PT[PT.length - 1]);
+    canyonRibbon(pts, 1.8, mat('#b8946a'), .1);
+    [[PT[0], '◀ PORTAGE ▶', 'Carry your kayak round'], [PT[PT.length - 1], 'PUT IN HERE', 'Paddle on to Shoshone Falls']].forEach(([[x, z], a, b], i) => signBoard(x + (i ? 2 : -2.4), H(x, z) + 1.9, z - 2.2, 4.2, 1.6, Math.PI, [[a, 34], [b, 22]], '#6a4a2a')); }
+  // US-93 coming up Blue Lakes Blvd and onto the bridge
+  const asph = mat('#56585c'), conc = mat('#c4bfb4'), steel = mat('#a3aeb2', { spec:.3, emit:'#2c3438' }), steelDk = mat('#87929a', { spec:.2, emit:'#232b30' });   // a glow so the steel still reads grey against the sky
+  canyonRibbon(ROAD, 12, asph, .1); canyonRibbon(ROADN, 12, asph, .1); canyonRibbon(POLE, 9, asph, .1); canyonRibbon(GOLF, 5, mat('#8a7a62'), .08);
+  // Twin Falls: blocks of houses and shops south of the canyon (map-scale, seen from the rim), with streets between
+  { const parts = [], cols = ['#e8dcc4', '#d4c4a8', '#c8d0d4', '#b8a88c', '#e0d0b8'].map(c => mat(c)), roofs = ['#6a5446', '#5a5a60', '#7a4a3a', '#4a5058'].map(c => mat(c)), st = [];
+    for (let x = CN_X0 + 10; x < 232; x += 48) st.push(dense([[x, Math.min(-66, trailZ(x) - 28)], [x, CN_Z0 + 2]]));
+    for (let z = -160; z > CN_Z0 + 4; z -= 40) st.push(dense([[CN_X0 + 2, z], [232, z]]));
+    st.forEach(l => { const l2 = l.filter(([x, z]) => inTown(x, z)); if (l2.length > 2) canyonRibbon(l2, 3.4, asph, .08); });
+    for (let x = CN_X0 + 14; x < 228; x += 8) for (let z = -70; z > CN_Z0 + 6; z -= 8) {
+      if (!inTown(x, z) || Math.random() < .3) continue; const bx = x + rnd(-1.5, 1.5), bz = z + rnd(-1.5, 1.5);
+      if (polyD(ROAD, bx, bz) < 12 || polyD(POLE, bx, bz) < 8 || st.some(l => polyD(l, bx, bz) < 4.5)) continue;
+      const big = polyD(ROAD, bx, bz) < 40 || polyD(POLE, bx, bz) < 22, w = big ? rnd(7, 14) : rnd(3, 4.6), d = big ? rnd(6, 11) : rnd(3, 4.6), h = big ? rnd(2.4, 4) : rnd(1.6, 2.2);
+      const g = Math.min(H(bx - w / 2, bz - d / 2), H(bx + w / 2, bz + d / 2), H(bx, bz)) - .3;
+      parts.push(at(box(w, h + .3, d, cols[Math.floor(Math.random() * cols.length)]), bx, g + (h + .3) / 2, bz)); parts.push(at(box(w + .3, .35, d + .3, roofs[Math.floor(Math.random() * roofs.length)]), bx, g + h + .45, bz));
+      if (!big && Math.random() < .5) { const t = at(sphere(2.2, 6), bx + w / 2 + 1.2, H(bx + w / 2 + 1.2, bz) + 1.6, bz + 1); t.material = mat('#4a7a3a'); parts.push(t); } }   // a yard tree
+    for (let i = 0; i < parts.length; i += 120) finish(merge(parts.slice(i, i + 120)), { cast:false }); }
+  // the Perrine Bridge: 1,500 ft of four-lane deck 486 ft above the river, held up by a steel truss arch
+  { const z0 = 3, z1 = 118, x0 = 5.3, W = 12, dy = -1.9, L = z1 - z0, zc = (z0 + z1) / 2;
+    finish(at(box(W, .4, L, asph), x0, dy - .2, zc), { cam:true }); addBox(x0, zc, W / 2, L / 2, dy, dy - 1.6);
+    finish(at(box(2.4, .25, L, conc), x0 - W / 2 + 1.2, dy + .12, zc)); addBox(x0 - W / 2 + 1.2, zc, 1.2, L / 2, dy + .25, dy - 1.6);
+    [x0 - W / 2, x0 + W / 2].forEach(x => { finish(at(box(.3, 1.1, L, steel), x, dy + .55, zc)); addBox(x, zc, .15, L / 2, dy + 1.1, dy - 1); });
+    for (let z = z0 + 2; z < z1; z += 6) [x0 - 1.4, x0 + 1.4].forEach(x => own(at(box(.16, .03, 3, mat('#ffffff')), x, dy + .02, z)));
+    slab(x0 - W / 2 - 1.4, 49, 1.6, 2.2, dy + .25, { bottom:dy - .3, cap:mat('#ff7a2f'), side:steel, crisp:true });   // the BASE jump platform over the river
+    const SP = 25, zr = 49.3, ySpr = z => H(x0, z) - .5, yA = ySpr(zr - SP), yB0 = ySpr(zr + SP), crown = dy - 4.4;
+    const yB = z => { const u = (z - zr) / SP; return lerp(yA, yB0, (u + 1) / 2) + (crown - lerp(yA, yB0, (u + 1) / 2)) * (1 - u * u); }, yT = z => yB(z) + 2 + 1.2 * ((z - zr) / SP) ** 2, parts = [], PN = 18;
+    [x0 - 3.8, x0 + 3.8].forEach(x => { for (let i = 0; i < PN; i++) { const za = zr - SP + i * 2 * SP / PN, zb = za + 2 * SP / PN;
+      strut(parts, new V3(x, yB(za), za), new V3(x, yB(zb), zb), .7, steel); strut(parts, new V3(x, yT(za), za), new V3(x, yT(zb), zb), .5, steel);
+      strut(parts, new V3(x, yB(za), za), new V3(x, yT(za), za), .28, steelDk); strut(parts, i % 2 ? new V3(x, yB(za), za) : new V3(x, yT(za), za), i % 2 ? new V3(x, yT(zb), zb) : new V3(x, yB(zb), zb), .26, steelDk);
+      if (i % 2 === 0) { const ht = dy - 1.6 - yT(za); if (ht > .4) parts.push(at(box(.5, ht, .5, steel), x, yT(za) + ht / 2, za)); } }
+      for (let z = z0 + 3; z < z1 - 2; z += 7) { if (Math.abs(z - zr) < SP + 1) continue; const g = H(x, z), ht = dy - 1.6 - g; if (ht > .6) parts.push(at(box(.8, ht, .8, steel), x, g + ht / 2, z)); } });
+    for (let i = 0; i <= PN; i += 2) { const z = zr - SP + i * 2 * SP / PN; strut(parts, new V3(x0 - 3.8, yB(z), z), new V3(x0 + 3.8, yB(z), z), .3, steelDk); }
+    finish(merge(parts)); }
+  // the Twin Falls Visitor Center and its overlook, by the bridge's south end
+  { const wall = mat('#e2d4b8'), stone = mat('#8a7a68', { tex:TX.rock }), glass = mat('#3a5a78', { spec:.9 }), roof = mat('#6a4a36'), bx = -16, bz = -8, y = H(bx, bz);
+    finish(at(box(16, 4.4, 8, wall), bx, y + 2.2, bz)); finish(at(box(16.3, 1.1, 8.3, stone), bx, y + .55, bz));
+    const rf = finish(at(box(18, .45, 10.5, roof), bx, y + 4.75, bz)); rf.rotation.x = .08;
+    [bz + 4.1, bz - 4.1].forEach(z => { for (let i = 0; i < 5; i++) finish(at(box(2.2, 2.2, .1, glass), bx - 6.4 + i * 3.2, y + 2.5, z)); });
+    addBox(bx, bz, 8.2, 4.2, y + 5, y - 1, { block:true });
+    signBoard(bx, y + 2.4, bz - 9, 12, 1.6, Math.PI, [['TWIN FALLS VISITOR CENTER', 40]], '#4a6a3a');
+    { const [lx, lz, hw, hd] = LOTS[0], ly = Math.max(H(lx - hw, lz - hd), H(lx + hw, lz - hd), H(lx - hw, lz + hd), H(lx + hw, lz + hd), H(lx, lz)) + .08; slab(lx, lz, hw * 2, hd * 2, ly, { bottom:ly - 3, cap:asph, side:mat('#8a7a68'), crisp:true }); }
+    const ov = canyonRimS(-14); if (ov) { slab(-14, ov.z + 2.5, 6, 3, ov.y + .3, { bottom:ov.y - 2, cap:mat('#b8a888'), side:mat('#7a6a58') }); railX(-20, -8, ov.z + 5.3, ov.y + .3); } }
+  // Up-N-Over Burger, across Blue Lakes Blvd: a drive-thru with a parachute on its sign
+  { const bx = 26, bz = -36, y = H(bx, bz), white = mat('#fbf6ec'), teal = mat('#1f9a9a'), orange = mat('#ff7a2f'), glass = mat('#3a5a78', { spec:.9 });
+    finish(at(box(14, 4, 9, white), bx, y + 2, bz)); finish(at(box(14.4, .9, 9.4, teal), bx, y + 4.3, bz)); finish(at(box(14.6, .35, 9.6, orange), bx, y + 3.75, bz));
+    for (let i = 0; i < 4; i++) finish(at(box(2.4, 2, .1, glass), bx - 4.5 + i * 3, y + 2.1, bz - 4.55));
+    addBox(bx, bz, 7.2, 4.7, y + 4.8, y - 1, { block:true });
+    finish(at(cylT(.4, .4, 9, 8, mat('#b8bcc0')), bx - 9, y + 4.5, bz - 6));
+    signBoard(bx - 9, y + 9.6, bz - 6, 7, 2.4, Math.PI, [['UP-N-OVER', 54], ['BURGERS · FRIES · SHAKES', 24]], '#1f9a9a', '#fff4d0');
+    { const ch = own(BABYLON.MeshBuilder.CreateSphere('chute', { diameter:4, slice:.5, segments:12 }, scene)); at(ch, bx - 9, y + 12.6, bz - 6); ch.scaling.y = .55; ch.material = orange; markDyn(ch); }
+    { const [lx, lz, hw, hd] = LOTS[1], ly = Math.max(H(lx - hw, lz - hd), H(lx + hw, lz - hd), H(lx - hw, lz + hd), H(lx + hw, lz + hd), H(lx, lz)) + .08; slab(lx, lz, hw * 2, hd * 2, ly, { bottom:ly - 3, cap:asph, side:mat('#8a7a68'), crisp:true }); } }
+  // the Knievel jump site: the 1974 earth mound on the south rim with a tall steel launch ramp on top, aimed at the north rim
+  { const kx = CN_KNIEVEL[0], e = canyonRimS(kx) || { z:-2, y:8.6 }, z1 = e.z - 2, z0 = z1 - 17, y0 = H(kx, z0), RY = 6.5, top = y0 + RY;
+    addBox(kx, (z0 + z1) / 2, 4, (z1 - z0) / 2, top, y0 - 1, { ramp:{ z0, y0, k:RY / (z1 - z0), lo:y0, hi:top } });
+    { // the earth mound: a long dirt wedge rising toward the rim, its sides sloping away, carrying the ramp
+      const pos = [], idx = [], S = 10, zb = z0 - 9, MH = RY * .55;
+      for (let i = 0; i <= S; i++) { const z = lerp(zb, z1 + 1, i / S), u = clamp((z - zb) / (z1 + 1 - zb), 0, 1), top = H(kx, z) + MH * Math.pow(u, .8), wt = 2.6, wb = wt + (top - H(kx, z)) * 1.6 + .6;
+        [[-wb, H(kx - wb, z) - .3], [-wt, top], [wt, top], [wb, H(kx + wb, z) - .3]].forEach(([dx, y]) => pos.push(kx + dx, y, z)); if (i) { const k = i * 4; for (let j = 0; j < 3; j++) idx.push(k - 4 + j, k - 3 + j, k + j, k - 3 + j, k + 1 + j, k + j); } }
+      const k = S * 4; idx.push(k, k + 1, k + 3, k + 1, k + 2, k + 3);   // the steep front face toward the canyon
+      const m = new BABYLON.Mesh('mound', scene), vd = new BABYLON.VertexData(), nor = []; BABYLON.VertexData.ComputeNormals(pos, idx, nor); vd.positions = pos; vd.indices = idx; vd.normals = nor; vd.applyToMesh(m);
+      m.material = mat('#9a7a52'); own(m); markDyn(m); m.receiveShadows = true; m.isPickable = false; shadows.addShadowCaster(m); }
+    const railM = mat('#6b6f76', { spec:.4 }), parts = [];
+    [-1.5, 1.5].forEach(dx => strut(parts, new V3(kx + dx, y0 + .25, z0), new V3(kx + dx, top + .25, z1), .35, railM));
+    for (let i = 0; i <= 8; i++) { const u = i / 8, b = at(box(3.6, .14, .4, railM), kx, y0 + .1 + RY * u, lerp(z0, z1, u)); b.rotation.x = -Math.atan(RY / (z1 - z0)); parts.push(b); }
+    for (let i = 1; i <= 4; i++) { const u = i / 5, yy = y0 + RY * u; [-1.5, 1.5].forEach(dx => parts.push(at(box(.3, yy - y0, .3, railM), kx + dx, (yy + y0) / 2, lerp(z0, z1, u)))); }
+    finish(merge(parts));
+    signBoard(kx + 9, H(kx + 9, z0 - 4) + 2.6, z0 - 4, 7, 2.6, Math.PI - .4, [['SNAKE RIVER CANYON', 40], ['JUMP SITE', 40], ['September 8, 1974', 28]], '#8a2a2a');
+    windsock(kx - 7, z1 - 3, H(kx - 7, z1 - 3), 1); }
+  canyonRibbon(trail, 2.4, mat('#cfc7b4', { tex:TX.rock, tint:'#d8d0bc' }), .14);   // the paved trail itself
+  // trail signs and benches along the Canyon Rim Trail
+  [[-150, 'Perrine Coulee Falls ◀ · Bridge ▶'], [120, '◀ Perrine Bridge · Pillar Falls ▶'], [380, '◀ Pillar Falls · Knievel Site ▶'], [600, '◀ Knievel Site · Shoshone Falls ▶']].forEach(([x, t]) => {
+    const i = trail.findIndex(p => p[0] >= x); if (i < 0) return; const [tx, tz] = trail[i]; signBoard(tx, H(tx, tz - 2) + 2, tz - 2, 6.4, 1.3, Math.PI, [['CANYON RIM TRAIL', 30], [t, 22]], '#6a4a2a'); });
+  // a few trees round the park, the Visitor Center and the rims, and sage everywhere on top
+  for (let i = 0; i < 60; i++) { const x = rnd(CN_X0 + 10, 820), z = rnd(CN_Z0 + 10, CN_Z1 - 10), h = H(x, z); if (h > 3 || h < canyonWater(x) + .8 || Math.abs(x - 5.3) < 12 || pathD(x, z) < 4) continue;
+    const sl = Math.abs(H(x + 2, z) - H(x - 2, z)) + Math.abs(H(x, z + 2) - H(x, z - 2)); if (sl > 1.2) continue; kit(i % 3 ? 'tree_single_A' : 'tree_single_B', x, z, rnd(6, 9), { r:.5, sink:.3 }); }
+  tip(-2, -16, 5, 'Welcome to the Snake River Canyon! The Canyon Rim Trail runs all along the south rim: west to Perrine Coulee Falls, east past Pillar Falls and the Knievel jump site to Shoshone Falls.');
+  tip(5.3, 0, 4, 'The Perrine Bridge: 486 feet above the river. BASE jumpers leap from the orange platform. Glide down, or swim the river below!');
+}
+/* ---- the kayak trip: rent a kayak at the Paddle Shack, paddle upriver under the bridge, carry it round Pillar Falls (the portage), paddle on to
+   the foot of Shoshone Falls. It's a ride like the moose: hop out near a bank and Squatchy lifts it over his head; walk into the water and he hops back in ---- */
+function canyonKayak(x0, z0, f0) {
+  const W = { kind:'kayak', x:x0, z:z0, face:f0, state:'water', cool:0, ph:0, splT:0, toldT:-9 };
+  const root = new BABYLON.TransformNode('kayak', scene); root.parent = LV.root; markDyn(root);
+  const hullM = mat('#ff6a2a', { spec:.5 }), trim = mat('#2a2f36'), deck = mat('#ffd23f', { spec:.4 });
+  const hull = sphere(1, 16); hull.scaling.set(.8, .42, 3.7); hull.material = hullM; hull.parent = root; hull.position.y = .04;
+  const top = sphere(1, 14); top.scaling.set(.66, .2, 3.3); top.material = deck; top.parent = root; top.position.y = .16;
+  const ring = BABYLON.MeshBuilder.CreateTorus('cockpit', { diameter:.62, thickness:.08, tessellation:18 }, scene); ring.scaling.z = 1.35; ring.material = trim; ring.parent = root; ring.position.set(0, .27, -.15);
+  const hole = BABYLON.MeshBuilder.CreateDisc('seat', { radius:.3, tessellation:16 }, scene); hole.rotation.x = Math.PI / 2; hole.scaling.y = 1.35; hole.material = trim; hole.parent = root; hole.position.set(0, .25, -.15);
+  [hull, top, ring, hole].forEach(m => { own(m); m.isPickable = false; shadows.addShadowCaster(m); });
+  // the double-bladed paddle: it rests on the deck until Squatchy picks it up
+  const pad = new BABYLON.TransformNode('paddle', scene); pad.parent = LV.root; markDyn(pad);
+  const shaft = cylT(.07, .07, 2.3, 8, mat('#3a3a40')); shaft.rotation.z = Math.PI / 2; shaft.parent = pad;
+  [-1, 1].forEach(sd => { const b = box(.06, .42, .2, mat('#ffd23f', { spec:.4 })); b.parent = pad; b.position.x = sd * 1.18; b.rotation.x = sd * .5; own(b); b.isPickable = false; });
+  own(shaft); shaft.isPickable = false;
+  const surfAt = (x, z) => canyonWaterAt(x, z), G = canyonGrid();
+  const restPaddle = () => { pad.position.set(root.position.x, root.position.y + .34, root.position.z); pad.rotation.set(0, root.rotation.y + Math.PI / 2, 0); };
+  const say = (msg, sec = 2.6) => { if (LV.t - W.toldT > 3.5) { W.toldT = LV.t; toast(msg, sec); } };
+  W.board = () => {
+    W.state = 'ridden'; LV.mount = { kind:'kayak', seat:.3, hip:.83, back:0, top:8, trot:0, drag:2.2, ph:0, wander:W, pose:W.pose };
+    P.mode = 'deer'; P.x = W.x; P.z = W.z; P.head = P.face = W.face; P.spd = 0; P.vx = P.vz = P.vy = 0; P.grounded = true; P.y = surfAt(W.x, W.z) + .02; P.climbing = false;
+    sfx.jump && sfx.jump(); squatchy.cheer = .5;
+    if (!W.trial && Math.hypot(W.x - W.home[0], W.z - W.home[1]) < 14) { W.trial = { t0:LV.t, done:false }; toast(isTouch ? 'Kayak time trial: paddle upriver to Shoshone Falls! Stick to paddle · Dive to hop out' : 'Kayak time trial: paddle upriver to Shoshone Falls! ↑ paddle · ←→ steer · Shift hop out', 4); }
+    else toast(isTouch ? 'Back in the kayak! Stick to paddle' : 'Back in the kayak! ↑ paddle · Shift hop out', 2.2);
+  };
+  // hop out: onto a bank nearby, carrying the kayak over his head; or into the water, leaving it bobbing
+  W.leave = () => {
+    const surf = surfAt(P.x, P.z), tries = [2.4, 3.4, 4.6, 6].flatMap(r => [[0, 1], [1, 0], [-1, 0], [.7, .7], [-.7, .7]].map(([sd, fw]) => [sd, fw, r]));   // nearest first: ahead, then either side
+    let bank = null; for (const lo of [.15, -.3]) { for (const [sd, fw, r] of tries) { const x = P.x + (Math.cos(P.head) * sd + Math.sin(P.head) * fw) * r, z = P.z + (-Math.sin(P.head) * sd + Math.cos(P.head) * fw) * r, g = rideGround(x, z, surf + 1); if (g > surf + lo && g < surf + 2.6) { bank = { x, z, g:Math.max(g, surf - .3) }; break; } } if (bank) break; }   // dry ground if there is any, else shallows he can wade in
+    LV.mount = null; P.mode = 'walk'; P.spd = 0; W.cool = 1.2; squatchy.model.rotation.set(0, 0, 0); squatchy.model.position.y = 0;
+    if (bank) { W.state = 'carried'; P.x = bank.x; P.z = bank.z; P.y = bank.g + .1; P.vx = P.vz = 0; P.vy = 3; P.grounded = false; say(isTouch ? 'Portage! Carry the kayak round, then walk into the water to paddle again' : 'Portage! Carry the kayak round, then walk into the water to paddle again · Shift to set it down', 3.4); }
+    else { W.state = 'water'; P.x += Math.cos(P.head) * 1.4; P.z -= Math.sin(P.head) * 1.4; P.vy = 2; P.grounded = false; }
+  };
+  // paddling: the kayak stays on the water. It can't go up onto banks, up the rapids or up a falls, and it won't go over Shoshone Falls
+  W.step = (dt, m) => {
+    const surf = surfAt(P.x, P.z) + .02;
+    if (P.y <= surf + .03) { P.y = surf + Math.sin(LV.t * 2.4) * .02; P.vy = Math.max(P.vy, 0); P.grounded = true; }
+    const fx = Math.sin(P.head), fz = Math.cos(P.head), ax = P.x + fx * 2.2, az = P.z + fz * 2.2, sA = surfAt(ax, az), gA = rideGround(ax, az, surf), wA = G.wet[cnCell(ax, az)];
+    let block = gA > Math.min(surf, sA) - .28 ? 'bank' : sA > surf + .6 ? 'falls' : sA < surf - 5 ? 'over' : wA === 3 && ax < 360 && Math.sin(P.head) > .2 && sA > surf + .05 ? 'rapids' : null;   // the river runs west here: only heading upstream is blocked
+    if (block && P.spd > .3) { P.spd = 0; P.vx *= .2; P.vz *= .2;
+      if (block === 'rapids' || (block === 'falls' && P.x < 400)) say('Pillar Falls! Kayaks can\'t get up the rapids. Paddle to the south bank, hop out and carry it round the portage trail.', 4);
+      else if (block === 'falls' || block === 'over') say(P.x > 600 ? 'Shoshone Falls: 212 feet of falling water! This is as far as kayaks go.' : 'Too steep for a kayak!', 3);
+      else if (!W.bankT || LV.t - W.bankT > 6) { W.bankT = LV.t; say(isTouch ? 'Bump! Steer back out, or dive to hop out onto the bank' : 'Bump! Steer back out, or Shift to hop out onto the bank', 2.2); } }
+    if (G.wet[cnCell(P.x, P.z)] === 3 && !block) { P.vx -= dt * 6; P.spd = Math.min(P.spd + dt * 4, 11); }   // whitewater pushes you along downriver
+    W.splT -= dt; if (P.spd > 1.2 && W.splT <= 0) { W.splT = .42; const sd = Math.sin(W.ph) > 0 ? 1 : -1; splashAt(P.x + Math.cos(P.head) * sd * 1.1, P.z - Math.sin(P.head) * sd * 1.1, { d:.7, grow:1.2, drops:4 }); }
+    // the time trial ends at the foot of Shoshone Falls
+    if (W.trial && !W.trial.done && P.x > CN_SHOSH - 34 && P.x < CN_SHOSH && surf < -38) { W.trial.done = true; const tm = LV.t - W.trial.t0, best = SAVE.kayakBest || 0;
+      if (!best || tm < best) { SAVE.kayakBest = tm; persist(); } sfx.present && sfx.present(); squatchy.cheer = 2;
+      toast(`Made it to Shoshone Falls in ${fmt(tm)}!${best && tm >= best ? ' Best: ' + fmt(best) : ' A new best time!'} Ride the current back down, or hop the pontoon boat below Pillar Falls.`, 6); }
+  };
+  // riding pose: sitting low in the cockpit, legs hidden inside, paddling side to side
+  W.pose = (dt, t) => {
+    const S = squatchy, yw = S.root.rotation.y, mt = LV.mount, turn = mt.lastYaw == null ? 0 : angDiff(mt.lastYaw, yw) / Math.max(dt, 1e-3); mt.lastYaw = yw; mt.turn = lerp(mt.turn || 0, turn, Math.min(1, dt * 6));
+    W.x = P.x; W.z = P.z; W.face = yw; W.ph += dt * (P.spd > .4 ? 2.2 + P.spd * .45 : .6);
+    root.position.set(P.x, P.y - .1, P.z); root.rotation.set(Math.sin(t * 2.1) * .02, yw, -mt.turn * .07 + Math.sin(W.ph) * .03 * clamp(P.spd / 4, 0, 1));
+    S.root.position.set(P.x, P.y + .2 - .83, P.z);
+    riderPose(S, t, 0, { spread:.12 }); S.legs.forEach(l => { l.rotation.x = -1.5; if (l.knee) l.knee.rotation.x = .25; });
+    S.model.position.y = 0; S.model.rotation.x = -.05 + Math.sin(W.ph * 2) * .03; S.model.rotation.z = Math.sin(W.ph) * .12;
+    const sw = Math.sin(W.ph), up = .95 + .2;   // the stroke: one blade dips, then the other
+    S.arms.forEach((a, i) => { const sd = i ? 1 : -1; a.rotation.x = -1.15 - sd * sw * .35; a.rotation.z = sd * -.15; if (a.elbow) a.elbow.rotation.x = -.6 + sd * sw * .25; });
+    if (S.head) S.head.rotation.y = -mt.turn * .25;
+    const cx = P.x + Math.sin(yw) * .38, cz = P.z + Math.cos(yw) * .38; pad.position.set(cx, P.y + up, cz); pad.rotation.set(0, yw + Math.cos(W.ph) * .35, sw * .55);
+  };
+  LV.anims.push(dt => {
+    W.cool = Math.max(0, W.cool - dt); if (W.state === 'ridden') { if (P.mode !== 'deer' || LV.mount?.wander !== W) W.state = 'water'; return; }
+    const d = Math.hypot(P.x - W.x, P.z - W.z), free = state === 'play' && W.cool <= 0 && P.mode === 'walk' && !P.climbing;
+    if (W.state === 'water') { const y = surfAt(W.x, W.z) - .08 + Math.sin(LV.t * 2) * .04; root.position.set(W.x, y, W.z); root.rotation.set(Math.sin(LV.t * 1.6) * .03, W.face, Math.sin(LV.t * 1.3) * .04); restPaddle();
+      if (free && d < 2.3 && P.y < y + 2.2) W.board(); }
+    else if (W.state === 'land') { root.position.set(W.x, H(W.x, W.z) + .26, W.z); root.rotation.set(0, W.face, 0); restPaddle();
+      if (free && d < 1.7 && P.grounded) { W.state = 'carried'; say('Kayak up! Walk into the water to paddle again', 2.4); } }
+    else if (W.state === 'carried') {   // over his head with both arms up
+      const S = squatchy, yw = S.root.rotation.y, bob = P.grounded ? Math.abs(Math.sin(LV.t * 7)) * .05 : 0;
+      W.x = P.x; W.z = P.z; W.face = yw; root.position.set(P.x, S.root.position.y + 2.55 + bob, P.z); root.rotation.set(0, yw, 0); restPaddle();
+      S.arms.forEach((a, i) => { a.rotation.x = -2.95; a.rotation.z = (i ? 1 : -1) * -.28; if (a.elbow) a.elbow.rotation.x = -.35; });
+      const surf = surfAt(P.x, P.z), deep = rideGround(P.x, P.z, P.y) < surf - .9;   // wading is fine: it takes proper deep water to hop back in
+      if (P.mode === 'walk' && !P.climbing && (P.swimming || (deep && P.y < surf + .6))) { W.x = P.x; W.z = P.z; W.board(); }
+      else if (P.mode !== 'walk') { W.state = 'land'; W.x = P.x; W.z = P.z; }
+      else if ((keys.dive || input.diveHeld || input.gpDive) && P.grounded && W.cool <= 0) { const nx = P.x + Math.sin(yw) * 1.6, nz = P.z + Math.cos(yw) * 1.6; W.state = 'land'; W.cool = 1; W.x = nx; W.z = nz; } }
+  });
+  W.home = [x0, z0]; return W;
+}
+// the pontoon boat: a slow tour up and down the river between the waterfront park and the foot of Pillar Falls. Hop aboard and ride along
+function canyonPontoon(x0, z0) {
+  const path = [[x0, z0]]; for (let x = x0 + 10; x <= 300; x += 5) { const r = canyonRiverAt(x); if (r) path.push([x, r.z]); }
+  const sm = path.map((p, i) => i === 0 || i === path.length - 1 ? p : [p[0], path.slice(Math.max(1, i - 3), i + 4).reduce((a, q) => a + q[1], 0) / path.slice(Math.max(1, i - 3), i + 4).length]);
+  const cum = [0]; for (let i = 1; i < sm.length; i++) cum.push(cum[i - 1] + Math.hypot(sm[i][0] - sm[i - 1][0], sm[i][1] - sm[i - 1][1]));
+  const L = cum[cum.length - 1], V = 4.2, DW = 7, T = 2 * (L / V + DW), top = -42.06 + .72;
+  const at_ = s => { let i = 1; while (i < cum.length - 1 && cum[i] < s) i++; const u = (s - cum[i - 1]) / (cum[i] - cum[i - 1] || 1); return [lerp(sm[i - 1][0], sm[i][0], u), lerp(sm[i - 1][1], sm[i][1], u), Math.atan2(sm[i][0] - sm[i - 1][0], sm[i][1] - sm[i - 1][1])]; };
+  const posAt = t => { const k = ((t % T) + T) % T, run = L / V; const s = k < DW ? 0 : k < DW + run ? (k - DW) * V : k < 2 * DW + run ? L : L - (k - 2 * DW - run) * V; return at_(clamp(s, 0, L)); };
+  // the boat: a deck on two pontoons, a rail round the sides and a striped canopy on four posts
+  const parts = [], white = mat('#f2f0ea'), steelM = mat('#b8bec4', { spec:.5 }), blue = mat('#2f7ab8'), stripe = mat('#ffd23f');
+  parts.push(at(box(4.6, .25, 4.6, mat('#c8a878')), 0, 0, 0));
+  [-1.6, 1.6].forEach(x => { const p = cylT(.8, .8, 5, 12, steelM); p.rotation.x = Math.PI / 2; parts.push(at(p, x, -.5, 0)); });
+  [-2.2, 2.2].forEach(x => parts.push(at(box(.08, .7, 4.4, white), x, .45, 0))); parts.push(at(box(4.4, .7, .08, white), 0, .45, 2.2));
+  [[-2, -2], [2, -2], [-2, 2], [2, 2]].forEach(([x, z]) => parts.push(at(cylT(.1, .1, 2.4, 6, steelM), x, 1.3, z)));
+  for (let i = 0; i < 6; i++) parts.push(at(box(4.4, .12, .75, i % 2 ? stripe : blue), 0, 2.55, -1.85 + i * .74));
+  const mesh = merge(parts);
+  const mv = moving(4.6, 4.6, .25, t => { const [x, z] = posAt(t); return [x, top, z]; }, null, { mesh });
+  LV.anims.push(() => { const [, , hd] = posAt(LV.t); const k = ((LV.t % T) + T) % T; mesh.rotation.y = hd + (k > DW + L / V && k < 2 * DW + 2 * L / V ? Math.PI : 0); });
+  return mv;
+}
+function railX(x0, x1, z, y) { const m = mat('#5a4a3a'); finish(at(box(x1 - x0, .12, .12, m), (x0 + x1) / 2, y + 1, z)); for (let x = x0; x <= x1 + .01; x += 2) finish(at(box(.12, 1, .12, m), x, y + .5, z)); addBox((x0 + x1) / 2, z, (x1 - x0) / 2, .1, y + 1.1, y, { block:true }); }
 function buildPerrineNew() {
   LV.startSeason = 1; LV.noSeasonTurn = true; LV.startHour = 9.5; LV.grassTint = [1, .55, .2]; LV.grassEmit = '#5a4410';
   const H = perrineH, rnd = (a, b) => a + Math.random() * (b - a);
@@ -7212,7 +7565,7 @@ function stepDeer(dt, m) {
   P.head += m.sx * (P.spd > 3 ? 1.75 : 2.4) * dt * (P.grounded ? 1 : .55) * (ice ? .75 : 1);
   if (P.grounded) {
     let a = P.spd < trot ? 10 : -3;
-    if (mt.trot === 0) a = P.spd > 0 ? -9 : 0;
+    if (mt.trot === 0) a = P.spd > 0 ? -(mt.drag || 9) : 0;
     if (m.sy > .2) a = 12; else if (m.sy < -.2) a = -24;
     if (done) a = -10;
     const cap = (off ? 12.5 : top) + (P.boosted > 0 ? 10 : 0);
@@ -7708,7 +8061,8 @@ function step(dt, gp) {
     const W = LV.mount && LV.mount.wander;
     if (W) {   // a valley ride: hop off with Shift / X / the trick button, or by pulling back while stopped; animals won't wade into deep water
       LV.backT = P.spd < .5 && m.sy < -.5 ? (LV.backT || 0) + dt : 0;
-      if (keys.dive || input.diveHeld || input.gpDive || input.trickPressed || LV.backT > .45) { input.trickPressed = false; LV.backT = 0; dismountRide(); }
+      if (keys.dive || input.diveHeld || input.gpDive || input.trickPressed || LV.backT > .45) { input.trickPressed = false; LV.backT = 0; if (W.leave) W.leave(); else dismountRide(); }
+      else if (W.step) W.step(dt, m);   // a ride that looks after itself (the kayak)
       else { const mt = LV.mount, g = rideGround(P.x, P.z), ahead = rideGround(P.x + Math.sin(P.head) * 2.2, P.z + Math.cos(P.head) * 2.2);
         if (W.kind === 'moose') {   // moose love water: wade in, and swim where it's deep, head and Squatchy held up above the surface
           if (g > LV.waterY + .6) mt.dry = { x:P.x, z:P.z, y:g };
@@ -8283,6 +8637,7 @@ const ENV = {
   perrine:{ floor:-60, waterY:-46, killY:-45.7, chuteY:-13 },
   frosty:{ floor:-100, waterY:-120, killY:-98 },
   space:{ floor:-40, waterY:-80, killY:-16 },
+  canyon:{ floor:-70, waterY:-42.06, killY:-68 },
 };
 const THEME_MATS = {
   get lookDesert() { return this.desert; },
@@ -8628,7 +8983,8 @@ function render(dt) {
       S.legs.forEach((l, i) => { l.rotation.x = .35 + (top ? 0 : kick * (i ? .15 : -.15)); l.rotation.z = (i ? 1 : -1) * .55; knee(l, .7); });   // legs hugging its sides
       if (S.head) { S.head.rotation.x = -.55; S.head.rotation.y = turn * .5; } }
   }
-  if (P.mode === 'deer' && LV.mount && LV.mount.kind === 'rover') {   // driving Zib's moon buggy: it rolls along under him and he sits in the seat, hands on the wheel
+  if (P.mode === 'deer' && LV.mount && LV.mount.pose) LV.mount.pose(dt, t);   // a ride that poses Squatchy itself (the kayak)
+  else if (P.mode === 'deer' && LV.mount && LV.mount.kind === 'rover') {   // driving Zib's moon buggy: it rolls along under him and he sits in the seat, hands on the wheel
     const mt = LV.mount, W = mt.wander, S = squatchy, yw = squatchy.root.rotation.y;
     const turn = mt.lastYaw == null ? 0 : angDiff(mt.lastYaw, yw) / Math.max(dt, 1e-3); mt.lastYaw = yw; mt.steer = lerp(mt.steer || 0, clamp(turn * .5, -1, 1), Math.min(1, dt * 8));
     const air = !P.grounded, sd = W.settle(P.x, air ? Math.max(LV.hf(P.x, P.z), P.y - .0) : P.y, P.z, yw, dt, P.spd, air);
@@ -9107,8 +9463,10 @@ const TRAIL = (() => {
   out.push(pts[pts.length - 1]); return out;
 })();
 const trailAt = s => { const i = clamp(Math.floor(s), 0, TRAIL.length - 1), j = Math.min(TRAIL.length - 1, i + 1), f = s - i; return [lerp(TRAIL[i][0], TRAIL[j][0], f), lerp(TRAIL[i][1], TRAIL[j][1], f)]; };
-const CANYON = [[600, 0], [650, 120], [700, 250], [790, 300], [870, 335], [970, 430], [1090, 520], [1290, 560]];
-const CREEK = [[300, 730], [380, 660], [450, 600], [520, 520], [560, 420], [600, 330], [650, 250]];
+// the Snake River Canyon on the map: the real river's course (from the elevation data), west to east, with the bridge at x 782
+const CANYON = [[560, 236], [600, 262], [632, 284], [661, 306], [678, 314], [694, 327], [710, 348], [727, 358], [743, 356], [760, 351], [776, 347], [792, 347], [809, 347], [825, 354], [842, 366], [858, 381], [874, 380], [891, 370], [907, 362], [924, 357], [940, 351], [956, 351], [973, 352], [989, 356], [1006, 357], [1022, 365], [1038, 374], [1055, 378], [1071, 381], [1088, 378], [1104, 367], [1120, 351], [1137, 346], [1153, 345], [1170, 347], [1186, 347], [1230, 344], [1290, 340]];
+const CN_MAP = { bridge:[782, 347], pillar:[917, 360], jump:[964, 371], shoshone:[1088, 378], dierkes:[1162, 392], town:[742, 418] };   // landmarks, placed from their real positions
+const CREEK = [[300, 730], [380, 660], [450, 600], [520, 520], [560, 420], [590, 340], [618, 276]];
 const tokenImg = new Image();
 tokenImg.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(faceSvg({ tan:'#e6c49b', tanDk:'#cfa679', muzzle:'#e9cfaa', line:'#9a7650' }, false));
 // the painted background is drawn once
@@ -9136,12 +9494,12 @@ function paintMapBg() {
   stroke(CREEK, 14, '#7cc3e8'); stroke(CREEK, 6, '#a6dcf4');
   c.fillStyle = '#7cc3e8'; c.beginPath(); c.ellipse(285, 560, 40, 18, 0, 0, 7); c.fill();
   // the Perrine Bridge
-  c.strokeStyle = '#6e737a'; c.lineWidth = 6; c.beginPath(); c.moveTo(845, 300); c.lineTo(895, 370); c.stroke();
-  c.lineWidth = 2; c.beginPath(); c.moveTo(850, 307); c.quadraticCurveTo(880, 320, 890, 363); c.stroke();
+  c.strokeStyle = '#6e737a'; c.lineWidth = 6; c.beginPath(); c.moveTo(782, 317); c.lineTo(782, 377); c.stroke();
+  c.lineWidth = 2; c.beginPath(); c.moveTo(777, 327); c.quadraticCurveTo(768, 347, 777, 367); c.stroke();
   // little Twin Falls town
-  [[760, 400], [780, 410], [770, 425], [795, 395]].forEach(([x, y]) => { c.fillStyle = '#d98a5a'; c.fillRect(x - 7, y - 6, 14, 10); c.fillStyle = '#8a4a2a'; c.beginPath(); c.moveTo(x - 9, y - 6); c.lineTo(x, y - 13); c.lineTo(x + 9, y - 6); c.fill(); });
-  c.fillStyle = '#5a3d22'; c.font = '600 15px Fredoka, sans-serif'; c.textAlign = 'center'; c.fillText('Twin Falls', 778, 446);
-  c.save(); c.translate(1000, 470); c.rotate(.65); c.fillStyle = 'rgba(90,61,34,.75)'; c.font = '600 16px Fredoka, sans-serif'; c.fillText('Snake River Canyon', 0, 0); c.restore();
+  [[730, 412], [750, 420], [740, 432], [760, 408]].forEach(([x, y]) => { c.fillStyle = '#d98a5a'; c.fillRect(x - 7, y - 6, 14, 10); c.fillStyle = '#8a4a2a'; c.beginPath(); c.moveTo(x - 9, y - 6); c.lineTo(x, y - 13); c.lineTo(x + 9, y - 6); c.fill(); });
+  c.fillStyle = '#5a3d22'; c.font = '600 15px Fredoka, sans-serif'; c.textAlign = 'center'; c.fillText('Twin Falls', 742, 458);
+  c.save(); c.translate(694, 300); c.rotate(.72); c.fillStyle = 'rgba(90,61,34,.75)'; c.font = '600 16px Fredoka, sans-serif'; c.fillText('Snake River Canyon', 0, 0); c.restore();
   // the far-off worlds: Hidden Lake and its island, the jungle across the water, and the Moon
   { const [ix, iy] = ISLAND.node, [jx, jy] = JUNGLE.node, [sx, sy] = SPACE.node, [hx, hy] = HOME.node;
     c.fillStyle = '#7cc3e8'; c.beginPath(); c.ellipse(ix + 4, iy + 6, 96, 62, .15, 0, 7); c.fill();
@@ -9189,10 +9547,10 @@ function paintMapBgNew() {
   { const g = c.createLinearGradient(0, 0, MW, MH); g.addColorStop(0, '#74c25a'); g.addColorStop(.5, '#63b74c'); g.addColorStop(1, '#4f9f44'); c.fillStyle = g; c.fillRect(0, 0, MW, MH); }
   for (let i = 0; i < 90; i++) { const x = r() * MW, y = 90 + r() * (MH - 90), rad = 50 + r() * 150; if (r() < .55) tint(x, y, rad, '168,224,96', .3); else tint(x, y, rad, '34,110,62', .24); }
   // the canyon country: dry golden sagebrush plains
-  tint(830, 330, 330, '228,192,122', .98); tint(1010, 480, 240, '228,192,122', .95); tint(660, 200, 200, '228,192,122', .9);
+  tint(860, 380, 330, '228,192,122', .98); tint(1060, 440, 240, '228,192,122', .95); tint(660, 230, 200, '228,192,122', .9);
   for (let i = 0; i < 40; i++) { const x = 560 + r() * 600, y = 150 + r() * 420; tint(x, y, 30 + r() * 60, r() < .5 ? '246,214,150' : '190,150,92', .28); }
   // the high country: snowfields
-  tint(1090, 190, 300, '240,246,252', 1); tint(1170, 330, 200, '240,246,252', .98); tint(960, 150, 170, '240,246,252', .9);
+  tint(1090, 180, 290, '240,246,252', 1); tint(1185, 285, 150, '240,246,252', .98); tint(960, 150, 170, '240,246,252', .9);
   for (let i = 0; i < 26; i++) tint(900 + r() * 380, 70 + r() * 330, 30 + r() * 60, '190,210,232', .3);
   // Glowcap Cave country: a violet hollow
   tint(420, 320, 120, '92,72,170', .6); glow(420, 330, 60, 'rgba(160,255,230,.5)');
@@ -9221,13 +9579,21 @@ function paintMapBgNew() {
   stroke(CREEK, 17, '#3f8f6a'); stroke(CREEK, 12, '#2f9fc4'); stroke(CREEK, 4, 'rgba(190,236,250,.8)', [10, 18]);
   c.fillStyle = '#3f8f6a'; c.beginPath(); c.ellipse(285, 561, 46, 22, 0, 0, 7); c.fill(); c.fillStyle = '#2f9fc4'; c.beginPath(); c.ellipse(285, 560, 41, 18, 0, 0, 7); c.fill();
   [[268, 556], [296, 564], [282, 568]].forEach(([x, y]) => { c.fillStyle = '#6fcf5a'; c.beginPath(); c.arc(x, y, 4, .3, 6); c.lineTo(x, y); c.fill(); });
-  // the Perrine Bridge and little Twin Falls
-  c.strokeStyle = '#59606a'; c.lineWidth = 7; c.lineCap = 'butt'; c.beginPath(); c.moveTo(843, 298); c.lineTo(897, 372); c.stroke();
-  c.strokeStyle = '#d8dde2'; c.lineWidth = 2; c.beginPath(); c.moveTo(843, 298); c.lineTo(897, 372); c.stroke();
-  c.strokeStyle = '#59606a'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(850, 307); c.quadraticCurveTo(884, 318, 890, 363); c.stroke();
-  [[760, 400], [780, 410], [770, 425], [795, 395]].forEach(([x, y]) => { c.fillStyle = 'rgba(60,40,20,.2)'; c.fillRect(x - 5, y + 2, 16, 4); c.fillStyle = '#f0e2c6'; c.fillRect(x - 7, y - 6, 14, 10); c.fillStyle = '#b8563a'; c.beginPath(); c.moveTo(x - 9, y - 6); c.lineTo(x, y - 13); c.lineTo(x + 9, y - 6); c.fill(); });
-  c.fillStyle = '#5a3d22'; c.font = '600 15px Fredoka, sans-serif'; c.textAlign = 'center'; c.fillText('Twin Falls', 778, 446);
-  c.save(); c.translate(1000, 470); c.rotate(.65); c.fillStyle = 'rgba(90,61,34,.8)'; c.font = '600 16px Fredoka, sans-serif'; c.fillText('Snake River Canyon', 0, 0); c.restore();
+  // the canyon's landmarks, west to east, where they really are: the Perrine Bridge (running north-south), Twin Falls on the south rim,
+  // Pillar Falls, the 1974 jump ramp, Shoshone Falls, and Dierkes Lake
+  { const M = CN_MAP, [bx, by] = M.bridge, lab = (t, x, y, sz = 12) => { c.font = `600 ${sz}px Fredoka, sans-serif`; c.textAlign = 'center'; c.lineWidth = 3.5; c.strokeStyle = 'rgba(255,248,230,.85)'; c.lineJoin = 'round'; c.strokeText(t, x, y); c.fillStyle = '#5a3d22'; c.fillText(t, x, y); };
+    c.strokeStyle = '#59606a'; c.lineWidth = 7; c.lineCap = 'butt'; c.beginPath(); c.moveTo(bx, by - 30); c.lineTo(bx, by + 30); c.stroke();
+    c.strokeStyle = '#d8dde2'; c.lineWidth = 2; c.beginPath(); c.moveTo(bx, by - 30); c.lineTo(bx, by + 30); c.stroke();
+    c.strokeStyle = '#59606a'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(bx - 5, by - 20); c.quadraticCurveTo(bx - 14, by, bx - 5, by + 20); c.stroke();
+    [[-26, -6], [-6, 4], [-18, 16], [8, -10], [20, 8], [-36, 12]].forEach(([dx, dy]) => { const x = M.town[0] + dx, y = M.town[1] + dy; c.fillStyle = 'rgba(60,40,20,.2)'; c.fillRect(x - 5, y + 2, 16, 4); c.fillStyle = '#f0e2c6'; c.fillRect(x - 7, y - 6, 14, 10); c.fillStyle = '#b8563a'; c.beginPath(); c.moveTo(x - 9, y - 6); c.lineTo(x, y - 13); c.lineTo(x + 9, y - 6); c.fill(); });
+    lab('Twin Falls', M.town[0] - 8, M.town[1] + 38, 15);
+    c.font = '13px "Apple Color Emoji","Segoe UI Emoji",sans-serif'; c.textAlign = 'center'; c.fillText('🍔', bx + 22, by + 40);   // Up-N-Over Burger, by the Visitor Center
+    const fallsMark = ([x, y], w) => { c.strokeStyle = '#ffffff'; c.lineWidth = 3; c.lineCap = 'round'; for (let k = -1; k <= 1; k++) { c.beginPath(); c.moveTo(x - 2 + k * w, y - 6); c.lineTo(x + 2 + k * w, y + 6); c.stroke(); } };
+    fallsMark(M.pillar, 3); lab('Pillar Falls', M.pillar[0] - 4, M.pillar[1] - 26, 11);
+    { const [x, y] = M.shoshone; c.strokeStyle = '#ffffff'; c.lineWidth = 5; c.beginPath(); c.arc(x + 6, y, 9, Math.PI * .6, Math.PI * 1.4); c.stroke(); lab('Shoshone Falls', x - 22, y + 30, 12); }
+    { const [x, y] = M.jump; c.fillStyle = '#a87a48'; c.beginPath(); c.moveTo(x - 7, y + 9); c.lineTo(x + 7, y + 9); c.lineTo(x + 2, y); c.closePath(); c.fill(); c.strokeStyle = '#555a60'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y + 9); c.lineTo(x + 3, y - 2); c.stroke(); }
+    { const [x, y] = M.dierkes; c.fillStyle = '#3f8f6a'; c.beginPath(); c.ellipse(x, y, 21, 9, -.15, 0, 7); c.fill(); c.fillStyle = '#2f9fc4'; c.beginPath(); c.ellipse(x, y, 18, 7, -.15, 0, 7); c.fill(); lab('Dierkes Lake', x + 4, y + 24, 11); }
+    lab('Snake River', 1004, 330, 12); }
   // the far-off worlds: Hidden Lake and its island, the jungle across the water, and the Moon
   { const [ix, iy] = ISLAND.node, [jx, jy] = JUNGLE.node, [sx, sy] = SPACE.node, [hx, hy] = HOME.node, [gx, gy] = GROTTO.node;
     c.fillStyle = '#3f8f6a'; c.beginPath(); c.ellipse(ix + 4, iy + 6, 101, 67, .15, 0, 7); c.fill();
@@ -9275,8 +9641,8 @@ function paintMapBgNew() {
   const inE = (x, y, cx, cy, rx, ry) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 < 1;
   const offLimits = (x, y) => { const [ix, iy] = ISLAND.node, [jx, jy] = JUNGLE.node, [sx, sy] = SPACE.node, [gx, gy] = GROTTO.node;   // keep the woods off the water, the far-off worlds and their labels
     return inE(x, y, ix + 4, iy + 22, 122, 104) || inE(x, y, jx - 50, jy - 30, 205, 200) || inE(x, y, sx, sy + 8, 96, 104) || inE(x, y, gx, gy + 14, 92, 72) || inE(x, y, 285, 568, 62, 40) || inE(x, y, REEF.node[0], REEF.node[1] + 14, 78, 74) || (WORLDS.includes(XMAS) && inE(x, y, 1155, 180, 150, 90)) || y > MH - 14; };
-  for (let i = 0; i < 760; i++) { const x = r() * MW, y = 128 + r() * (MH - 128); if (offLimits(x, y) || nearTrail(x, y, 40) || nearLine(CANYON, x, y, 52) || nearLine(CREEK, x, y, 20) || Math.hypot(x - 285, y - 560) < 50 || (Math.abs(x - 778) < 52 && Math.abs(y - 425) < 42)) continue;
-    const dry = Math.min(Math.hypot(x - 830, y - 330) / 300, Math.hypot(x - 1010, y - 480) / 210, Math.hypot(x - 660, y - 200) / 170) < 1, cold = x > 880 && y < 380 && Math.min(Math.hypot(x - 1090, y - 190) / 270, Math.hypot(x - 1170, y - 330) / 175) < 1;
+  for (let i = 0; i < 760; i++) { const x = r() * MW, y = 128 + r() * (MH - 128); if (offLimits(x, y) || nearTrail(x, y, 40) || nearLine(CANYON, x, y, 52) || nearLine(CREEK, x, y, 20) || Math.hypot(x - 285, y - 560) < 50 || (Math.abs(x - CN_MAP.town[0]) < 52 && Math.abs(y - CN_MAP.town[1] - 10) < 42) || Math.hypot(x - CN_MAP.dierkes[0], y - CN_MAP.dierkes[1]) < 30) continue;
+    const dry = Math.min(Math.hypot(x - 860, y - 380) / 300, Math.hypot(x - 1060, y - 440) / 210, Math.hypot(x - 660, y - 230) / 170) < 1, cold = x > 880 && y < 330 && Math.min(Math.hypot(x - 1090, y - 180) / 260, Math.hypot(x - 1185, y - 285) / 140) < 1;
     if (cold && y < 280 && r() < .6) continue; if (dry && !cold && r() < .8) { if (r() < .5) trees.push([x, y, 3 + r() * 3, -1]); continue; }
     trees.push([x, y, 9 + r() * 7, cold ? 2 : r()]); }
   trees.sort((a, b) => a[1] - b[1]).forEach(([x, y, s, k]) => {
@@ -9297,7 +9663,7 @@ function paintMapBgNew() {
     c.fillStyle = a.dk; [-1, 1].forEach(sd => { c.beginPath(); c.moveTo(sd * w / 2, -9); c.lineTo(sd * (w / 2 + 16), -9); c.lineTo(sd * (w / 2 + 8), 3); c.lineTo(sd * (w / 2 + 16), 15); c.lineTo(sd * w / 2, 15); c.fill(); });
     c.fillStyle = a.col; rrect(c, -w / 2, -14, w, 28, 6); c.fill(); c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(-w / 2 + 4, -12, w - 8, 3);
     c.fillStyle = '#fff'; c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowOffsetY = 2; c.fillText(t, 0, 1); c.restore(); };
-  actRibbon(ACTS[0], 470, 676); actRibbon(ACTS[1], 690, 168); actRibbon(ACTS[2], 1080, 440);
+  actRibbon(ACTS[0], 470, 676); actRibbon(ACTS[1], 690, 168); actRibbon(ACTS[2], 944, 298);
   region('Far Shores', 92, 128, 0, '#e8f6ff'); region('North Pole', 1212, 124, 0, '#ffffff');
   // the sleigh's route from Frosty Peak up to the North Pole
   if (WORLDS.includes(XMAS)) { const [fx, fy] = PLACES[7].node, [ax, ay] = XMAS.node; c.strokeStyle = '#e01e2e'; c.lineWidth = 4; c.setLineDash([2, 10]); c.lineCap = 'round'; c.beginPath(); c.moveTo(fx + 10, fy - 36); c.quadraticCurveTo(fx + 70, ay + 80, ax + 30, ay + 30); c.stroke(); c.setLineDash([]); }
