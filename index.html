@@ -6054,6 +6054,14 @@ function buildCanyon() {
     finish(at(cylT(.4, .4, 9, 8, mat('#b8bcc0')), bx - 9, y + 4.5, bz - 6));
     signBoard(bx - 9, y + 9.6, bz - 6, 7, 2.4, Math.PI, [['UP-N-OVER', 54], ['BURGERS · FRIES · SHAKES', 24]], '#1f9a9a', '#fff4d0');
     { const ch = own(BABYLON.MeshBuilder.CreateSphere('chute', { diameter:4, slice:.5, segments:12 }, scene)); at(ch, bx - 9, y + 12.6, bz - 6); ch.scaling.y = .55; ch.material = orange; markDyn(ch); }
+    LV.burger = canyonBurger(bx + 4.5, bz - 4.75, y, white, teal, orange);
+    // picnic tables out front with orange umbrellas
+    for (const [px, pz] of [[bx - 3.5, bz - 9.5], [bx + 3.5, bz - 9.5]]) { const py = H(px, pz), wood = mat('#c98a4a', { tex:TX.wood });
+      const parts = [at(box(2.6, .12, 1.1, wood), px, py + .78, pz), at(box(2.6, .1, .35, wood), px, py + .45, pz - .85), at(box(2.6, .1, .35, wood), px, py + .45, pz + .85)];
+      [-1, 1].forEach(sd => parts.push(at(box(.12, .78, 1.9, wood), px + sd * 1.05, py + .39, pz)));
+      finish(merge(parts)); finish(at(cylT(.06, .06, 2.6, 8, mat('#b8bcc0')), px, py + 1.3, pz));
+      const um = own(BABYLON.MeshBuilder.CreateSphere('umb', { diameter:3.2, slice:.5, segments:10 }, scene)); at(um, px, py + 2.45, pz); um.scaling.y = .35; um.material = orange; markDyn(um); shadows.addShadowCaster(um);
+      addBox(px, pz, 1.3, .6, py + .84, py - 1); }
     { const [lx, lz, hw, hd] = LOTS[1], ly = Math.max(H(lx - hw, lz - hd), H(lx + hw, lz - hd), H(lx - hw, lz + hd), H(lx + hw, lz + hd), H(lx, lz)) + .08; slab(lx, lz, hw * 2, hd * 2, ly, { bottom:ly - 3, cap:asph, side:mat('#8a7a68'), crisp:true }); } }
   // the Knievel jump site: the 1974 earth mound on the south rim with a tall steel launch ramp on top, aimed at the north rim
   { const kx = CN_KNIEVEL[0], e = canyonRimS(kx) || { z:-2, y:8.6 }, z1 = e.z - 2, z0 = z1 - 17, y0 = H(kx, z0), RY = 6.5, top = y0 + RY;
@@ -6071,7 +6079,8 @@ function buildCanyon() {
     for (let i = 1; i <= 4; i++) { const u = i / 5, yy = y0 + RY * u; [-1.5, 1.5].forEach(dx => parts.push(at(box(.3, yy - y0, .3, railM), kx + dx, (yy + y0) / 2, lerp(z0, z1, u)))); }
     finish(merge(parts));
     signBoard(kx + 9, H(kx + 9, z0 - 4) + 2.6, z0 - 4, 7, 2.6, Math.PI - .4, [['SNAKE RIVER CANYON', 40], ['JUMP SITE', 40], ['September 8, 1974', 28]], '#8a2a2a');
-    windsock(kx - 7, z1 - 3, H(kx - 7, z1 - 3), 1); }
+    windsock(kx - 7, z1 - 3, H(kx - 7, z1 - 3), 1);
+    LV.rocket = canyonRocket(kx, z0, y0, z1, top); }
   canyonRibbon(trail, 2.4, mat('#cfc7b4', { tex:TX.rock, tint:'#d8d0bc' }), .14);   // the paved trail itself
   // trail signs and benches along the Canyon Rim Trail
   [[-150, 'Perrine Coulee Falls ◀ · Bridge ▶'], [120, '◀ Perrine Bridge · Pillar Falls ▶'], [380, '◀ Pillar Falls · Knievel Site ▶'], [600, '◀ Knievel Site · Shoshone Falls ▶']].forEach(([x, t]) => {
@@ -6163,6 +6172,145 @@ function canyonKayak(x0, z0, f0) {
       else if ((keys.dive || input.diveHeld || input.gpDive) && P.grounded && W.cool <= 0) { const nx = P.x + Math.sin(yw) * 1.6, nz = P.z + Math.cos(yw) * 1.6; W.state = 'land'; W.cool = 1; W.x = nx; W.z = nz; } }
   });
   W.home = [x0, z0]; return W;
+}
+// Up-N-Over Burger's walk-up window: step up to it and Squatchy gets a burger and munches it down in a few bites. The menu is a pun on BASE jumping
+function canyonBurger(x, z, y, white, teal, orange) {
+  const W = { x, z, cool:0, eat:0, n:0 };
+  finish(at(box(3.2, .14, 1.1, mat('#d8d8d8', { spec:.6 })), x, y + 1.15, z - .3));   // the counter
+  finish(at(box(3.6, .22, 1.6, orange), x, y + 3.05, z - .55)); finish(at(box(3.6, .12, .1, teal), x, y + 2.9, z - 1.35));   // the awning
+  finish(at(box(2.6, 1.6, .06, mat('#2a3440', { spec:.8 })), x, y + 2.05, z + .05));   // the open window
+  signBoard(x, y + 3.75, z - .5, 3.4, .8, Math.PI, [['ORDER HERE', 40]], '#ff7a2f', '#ffffff');
+  signBoard(x - 3.2, y + 1.7, z - .7, 2.2, 2.4, Math.PI, [['MENU', 30], ['Up-N-Over', 20], ['Double Drop', 20], ['Base Jump Fries', 20], ['Huckleberry', 20], ['Shake', 20]], '#1f9a9a', '#fff4d0');
+  // the burger in Squatchy's paws: bun, patty, cheese, lettuce, bun
+  const bg = new BABYLON.TransformNode('burgerHeld', scene); bg.parent = squatchy.root; bg.position.set(0, 1.45, .55); bg.setEnabled(false); LV.disposables.push(bg);   // it hangs on Squatchy, not the level, so it has to be cleared when the level goes
+  const lay = (h, r, col, yy) => { const m = cylT(r, r, h, 14, mat(col)); m.parent = bg; m.position.y = yy; m.isPickable = false; own(m); return m; };
+  lay(.1, .3, '#e0a050', -.13); lay(.07, .31, '#6a3a22', -.05); lay(.03, .33, '#ffc928', .0); lay(.03, .32, '#5ec04a', .03);
+  const topBun = sphere(.62, 12); topBun.parent = bg; topBun.scaling.y = .5; topBun.position.y = .1; topBun.material = mat('#e8a448'); own(topBun); topBun.isPickable = false;
+  const ORDERS = ['One Up-N-Over, Squatch Style: extra pickles, hold the onions!', 'A Double Drop with cheese and a huckleberry shake!', 'Base Jump Fries, well done, and an Up-N-Over to go!', 'The secret menu: a Bigfoot Burger. It\'s just a really big burger.'];
+  LV.anims.push(dt => {
+    W.cool = Math.max(0, W.cool - dt);
+    const d = Math.hypot(P.x - x, P.z - (z - 1.6));
+    if (W.eat > 0) { W.eat -= dt; const bites = Math.floor((3.2 - W.eat) / .8); bg.scaling.setAll(1.25 * Math.max(.15, 1 - bites * .25)); bg.position.y = 1.45 + Math.sin(LV.t * 9) * .02;
+      if (W.lastBite !== bites) { W.lastBite = bites; sfx.berry && sfx.berry(); }
+      squatchy.arms.forEach(a => { a.rotation.x = -1.3 - Math.max(0, Math.sin(LV.t * 4.5)) * .25; a.rotation.z = 0; if (a.elbow) a.elbow.rotation.x = -.9; });   // both paws up to the mouth, a bite every so often
+      if (W.eat <= 0 || P.mode !== 'walk') { W.eat = 0; bg.setEnabled(false); squatchy.cheer = 1; } return; }
+    if (state === 'play' && P.mode === 'walk' && P.grounded && d < 1.9 && W.cool <= 0) {
+      W.cool = 12; W.n++; SAVE.burgers = (SAVE.burgers || 0) + 1; persist();
+      bg.setEnabled(true); bg.scaling.setAll(1.25); W.eat = 3.2; W.lastBite = -1; sfx.present && sfx.present();
+      toast(`Up-N-Over Burger! "${ORDERS[(SAVE.burgers - 1) % ORDERS.length]}"  🍔 ×${SAVE.burgers}`, 4);
+    }
+  });
+  return W;
+}
+// the rocket-cycle at the Knievel ramp: a stubby steam rocket in Max Megawatt's yellow and purple (a cartoon cousin of the 1974 Skycycle, not a copy).
+// Climb in, press Jump when the steam gauge is full, roar up the ramp and fly. Jump again pops the parachute. How far can it go? Clear the canyon to land on the north rim
+function canyonRocket(kx, z0, y0, z1, top) {
+  const rnd = (lo, hi) => lo + Math.random() * (hi - lo), k = (top - y0) / (z1 - z0), ang = Math.atan(k), FT = 6 * 3.281;   // one unit across the ground is about 6 m of real canyon
+  let nRim = z1 + 60; for (let z = canyonRiverAt(kx)?.hi ?? z1 + 40; z < z1 + 200; z += 1) if (canyonH(kx, z) > top - 10) { nRim = z; break; }
+  const W = { kind:'rocket', state:'parked', t:0, g:0, toldT:-9, nRim, home:[kx, z0 + 2.2] };
+  const root = new BABYLON.TransformNode('rocketcycle', scene); root.parent = LV.root; markDyn(root);
+  const yel = mat('#ffd23f', { spec:.5 }), pur = mat('#7a4fd0', { spec:.4 }), grey = mat('#9aa2aa', { spec:.6 }), dark = mat('#2a2f36');
+  const add = (m, x, y, z, mt) => { m.parent = root; m.position.set(x, y, z); m.material = mt; own(m); m.isPickable = false; shadows.addShadowCaster(m); return m; };
+  const body = add(cylT(1.3, 1.3, 3.6, 18, yel), 0, 0, 0, yel); body.rotation.x = Math.PI / 2;
+  const band = add(cylT(1.34, 1.34, .55, 18, pur), 0, 0, .55, pur); band.rotation.x = Math.PI / 2;
+  const nose = add(sphere(1.3, 16), 0, 0, 1.8, pur); nose.scaling.set(1, 1, 1.25);
+  const noz = add(cylT(1.1, .8, .7, 16, grey), 0, 0, -2.1, grey); noz.rotation.x = -Math.PI / 2;
+  [0, 1, 2, 3].forEach(i => { const a = i * Math.PI / 2 + Math.PI / 4, f = add(box(.12, 1, 1.1, pur), Math.cos(a) * 1, Math.sin(a) * 1, -1.4, pur); f.rotation.z = a - Math.PI / 2; });
+  const seat = add(BABYLON.MeshBuilder.CreateTorus('rcSeat', { diameter:.9, thickness:.14, tessellation:18 }, scene), 0, .62, -.15, dark); seat.scaling.z = 1.3;
+  const bar = add(cylT(.06, .06, 1, 8, dark), 0, .85, .55, dark); bar.rotation.z = Math.PI / 2;
+  const flame = add(cylT(.75, 0, 2.2, 12, flameA), 0, 0, -3.4, flameA); flame.rotation.x = -Math.PI / 2; flame.setEnabled(false);
+  // puffs of steam
+  const puffM = mat('#ffffff', { emit:'#d8d8d8' }); puffM.alpha = .55;
+  const puffs = []; for (let i = 0; i < 14; i++) { const m = sphere(1, 8); m.material = puffM; m.parent = LV.root; own(m); markDyn(m); m.isPickable = false; m.setEnabled(false); puffs.push({ m, t:9 }); }
+  const puff = (x, y, z, sz = 1) => { const p = puffs.find(q => q.t >= 1.2) || puffs[0]; p.t = 0; p.sz = sz; p.m.position.set(x, y, z); p.m.setEnabled(true); };
+  const say = (msg, sec = 2.6, force) => { if (force || LV.t - W.toldT > 3) { W.toldT = LV.t; toast(msg, sec); } };
+  const jump = () => { const j = W.jp; W.jp = false; return j; };
+  const park = () => { W.state = 'parked'; W.x = kx; W.z = z0 + 2.2; W.y = y0 + k * 2.2; W.pitch = ang; W.yaw = 0; };
+  park();
+  W.board = () => {
+    W.state = 'ready'; W.t = 0; LV.mount = { kind:'rocket', seat:.3, hip:.83, back:0, top:0, trot:0, ph:0, wander:W, pose:W.pose, own:true };
+    P.mode = 'deer'; P.x = W.x; P.z = W.z; P.y = W.y; P.head = P.face = 0; P.spd = 0; P.vx = P.vz = P.vy = 0; P.grounded = true; P.climbing = false; P.jumpBuf = 0;
+    sfx.jump && sfx.jump(); squatchy.cheer = .6;
+    say(`Rocket-cycle! Press ${isTouch ? 'Jump' : 'Space'} when the steam gauge is full · ${isTouch ? 'Dive' : 'Shift'} to climb out`, 3.5, true);
+  };
+  W.leave = (beside = true) => {
+    if (W.state !== 'ready' && W.state !== 'landed') return;
+    LV.mount = null; P.mode = 'walk'; setGear('walk'); P.spd = 0; P.vx = P.vz = 0; W.cool = 1.5; squatchy.model.rotation.set(0, 0, 0); squatchy.model.position.y = 0;
+    if (beside) { P.x = W.x + 2.6; P.y = rideGround(P.x, P.z, P.y + 3) + .1; P.vy = 2; P.grounded = false; }
+    if (W.state === 'ready') park(); else { W.state = 'down'; W.t = 0; }
+  };
+  const land = (wet) => {
+    const d = Math.hypot(P.x - kx, P.z - z1), feet = Math.round(d * FT / 10) * 10, cleared = !wet && P.z > W.nRim - 3 && P.y > top - 14, best = SAVE.rocketBest || 0;
+    if (feet > best) { SAVE.rocketBest = feet; persist(); }
+    if (cleared && !SAVE.rocketCleared) { SAVE.rocketCleared = true; persist(); }
+    setGear('walk'); flame.setEnabled(false); squatchy.cheer = cleared ? 2.5 : 1; sfx.present && sfx.present();
+    say((cleared ? `YOU CLEARED THE SNAKE RIVER CANYON! ${feet} feet!` : wet ? `Splash! ${feet} feet, right into the Snake River.` : `${feet} feet!`) + (feet > best ? ' A new record!' : best ? ` Record: ${best} ft` : '') + (cleared ? '' : ' The north rim is about 1,700 ft away.'), 5, true);
+    for (let i = 0; i < 6; i++) puff(P.x + rnd(-1.5, 1.5), P.y + .5, P.z + rnd(-1.5, 1.5), 1.4);
+    if (wet) { splashAt(P.x, P.z, { d:3, grow:4, drops:16 }); W.state = 'landed'; W.leave(false); P.y = canyonWaterAt(P.x, P.z) - .2; P.vy = -1; P.grounded = false; W.state = 'down'; W.wet = true; }
+    else { W.state = 'landed'; W.t = 0; W.wet = false; P.vx = P.vz = P.vy = 0; }
+  };
+  // this ride flies itself: it sets Squatchy's position each step, and the usual walking, gravity and jumping are switched off while he's in it
+  W.step = (dt, m) => {
+    W.t += dt; W.jp = P.jumpBuf > 0; P.jumpBuf = 0; P.coyote = 0; P.vx = P.vz = 0; P.vy = 0; P.grounded = true; P.spd = 0;   // Jump belongs to the rocket while he's in it
+    if (W.state === 'ready') {
+      W.g = 1 - Math.abs(((W.t * .62) % 1) * 2 - 1);   // up and down, about 1.6 s a cycle
+      P.x = W.x; P.z = W.z; P.y = W.y;
+      if (((W.t * 10) | 0) !== W.lastBar) { W.lastBar = (W.t * 10) | 0; const n = Math.round(W.g * 10); toast('STEAM ' + '🟨'.repeat(n) + '⬜'.repeat(10 - n) + (n >= 9 ? ' NOW!' : ''), .4); }
+      if (((W.t * 6) | 0) % 2 === 0 && Math.random() < .3) puff(W.x + rnd(-.5, .5), W.y + .8, W.z - 3, .5 + W.g * .6);
+      if (jump()) { W.power = W.g; W.V = 16 + 24 * W.power; W.v = 4; W.state = 'ramp'; sfx.boost && sfx.boost(); flame.setEnabled(true); toast(W.power > .85 ? 'FULL STEAM!' : W.power > .55 ? 'Blast off!' : 'Not much steam...', 1.5); }
+      return;
+    }
+    if (W.state === 'ramp') {
+      W.v = Math.min(W.V, W.v + W.V * 1.1 * dt); const dz = W.v * Math.cos(ang) * dt;
+      P.z += dz; P.x = kx; P.y = y0 + (P.z - z0) * k; if (Math.random() < .5) puff(P.x, P.y + .6, P.z - 3.2, 1);
+      if (P.z >= z1) { const la = .6; W.vh = W.V * Math.cos(la); W.vy = W.V * Math.sin(la); W.yaw = 0; W.state = 'fly'; W.t = 0; }
+      return;
+    }
+    if (W.state === 'fly' || W.state === 'chute') {
+      const chute = W.state === 'chute';
+      if (!chute && jump()) { W.state = 'chute'; setGear('chute'); sfx.chute && sfx.chute(); flame.setEnabled(false); say('Parachute!', 1.2, true); }
+      W.yaw += m.sx * (chute ? .9 : .45) * dt;
+      if (chute) { W.vh = lerp(W.vh, 2.5, Math.min(1, dt * 1.6)); W.vy = lerp(W.vy, -3.4, Math.min(1, dt * 2.2)); }
+      else { W.vy -= 16 * dt; if (W.t < .9 && Math.random() < .6) puff(P.x - Math.sin(W.yaw) * 3, P.y + .6, P.z - Math.cos(W.yaw) * 3, 1.2); if (W.t > .9) flame.setEnabled(false); }
+      const ox = P.x, oz = P.z, oy = P.y;
+      P.x += Math.sin(W.yaw) * W.vh * dt; P.z += Math.cos(W.yaw) * W.vh * dt; P.y += W.vy * dt;
+      P.x = clamp(P.x, CN_X0 + 6, CN_X1 - 6); P.z = clamp(P.z, CN_Z0 + 6, CN_Z1 - 6);
+      P.head = P.face = W.yaw;
+      const gr = rideGround(P.x, P.z, oy + 1), wet = canyonGrid().wet[cnCell(P.x, P.z)] > 0, surf = wet ? canyonWaterAt(P.x, P.z) : -1e9;
+      const steep = Math.abs(canyonH(P.x, P.z + 1) - canyonH(P.x, P.z - 1)) > 4 && !wet;   // the canyon wall is far too steep to land on
+      if (gr > oy + 1.2 || (steep && P.y <= gr + .5)) {   // flew into the canyon wall: bonk, bounce back and the chute pops
+        P.x = ox; P.z = oz; P.y = Math.max(oy, gr + .6); W.yaw += Math.PI; W.vh = Math.abs(W.vh) * .3 + 2; if (!chute) { W.state = 'chute'; setGear('chute'); sfx.chute && sfx.chute(); flame.setEnabled(false); say('Bonk! The parachute pops open!', 2, true); sfx.bonk && sfx.bonk(); } return; }
+      if (P.y <= Math.max(gr, surf)) { P.y = Math.max(gr, surf); land(surf > gr + .3); }
+      return;
+    }
+    if (W.state === 'landed') { if (W.t > 1.4) W.leave(); }
+  };
+  W.pose = (dt, t) => {
+    const S = squatchy, yw = W.yaw || 0, pi = W.state === 'fly' ? Math.atan2(W.vy, Math.max(1, W.vh)) * .8 : W.state === 'chute' || W.state === 'landed' ? 0 : ang;
+    W.pitch = lerp(W.pitch ?? ang, pi, Math.min(1, dt * 6)); const p = W.pitch, shake = W.state === 'ramp' || (W.state === 'fly' && W.t < .9) ? .04 : W.state === 'ready' ? .01 * W.g : 0;
+    W.x = P.x; W.z = P.z; W.y = P.y;
+    const cy = P.y + 1.35, up = [Math.sin(yw) * -Math.sin(p), Math.cos(p), Math.cos(yw) * -Math.sin(p)], fw = [Math.sin(yw) * Math.cos(p), Math.sin(p), Math.cos(yw) * Math.cos(p)];
+    root.position.set(P.x + rnd(-shake, shake), cy + rnd(-shake, shake), P.z); root.rotation.set(-p, yw, 0);
+    const sx = P.x + up[0] * .55 - fw[0] * .2, sy = cy + up[1] * .55 - fw[1] * .2, sz = P.z + up[2] * .55 - fw[2] * .2;
+    S.root.position.set(sx, sy - .55, sz);
+    riderPose(S, t, 0, { spread:.35 }); S.legs.forEach(l => { l.rotation.x = -1.35; if (l.knee) l.knee.rotation.x = .5; });
+    S.model.position.y = 0; S.model.rotation.x = -p * .9; S.model.rotation.z = 0;
+    const cheer = W.state === 'landed' || (W.state === 'fly' && W.vy > 6);
+    S.arms.forEach((a, i) => { const sd = i ? 1 : -1; a.rotation.x = cheer ? -2.8 : -1.35; a.rotation.z = sd * (cheer ? -.35 : -.25); if (a.elbow) a.elbow.rotation.x = cheer ? -.2 : -.45; });
+    if (W.state === 'ramp' || W.state === 'fly') flame.scaling.set(1, 1 + Math.sin(t * 40) * .25, 1);
+  };
+  LV.anims.push(dt => {
+    for (const q of puffs) if (q.t < 1.2) { q.t += dt; const u = q.t / 1.2; q.m.scaling.setAll(q.sz * (.6 + u * 2.2)); q.m.position.y += dt * 1.2; q.m.visibility = .7 * (1 - u); if (u >= 1) q.m.setEnabled(false); }
+    W.cool = Math.max(0, (W.cool || 0) - dt);
+    if (W.state === 'ready' || W.state === 'ramp' || W.state === 'fly' || W.state === 'chute' || W.state === 'landed') { if (P.mode !== 'deer' || LV.mount?.wander !== W) { flame.setEnabled(false); setGear('walk'); park(); } return; }
+    if (W.state === 'down') { W.t += dt; const y = W.wet ? canyonWaterAt(W.x, W.z) - .5 + Math.sin(LV.t * 2) * .08 : rideGround(W.x, W.z, W.y + 2); root.position.set(W.x, y + 1.1, W.z); root.rotation.set(0, W.yaw || 0, W.wet ? Math.sin(LV.t * 1.4) * .1 : .15);
+      if (W.t > 5) { park(); if (Math.hypot(P.x - kx, P.z - z0) > 20) say('The ramp crew hauls the rocket-cycle back up to the ramp.', 2.6); } return; }
+    // parked at the foot of the ramp, nose up the rails
+    root.position.set(W.x, W.y + 1.35, W.z); root.rotation.set(-ang, 0, 0);
+    const d = Math.hypot(P.x - W.x, P.z - W.z);
+    if (state === 'play' && W.cool <= 0 && P.mode === 'walk' && !P.climbing && P.grounded && d < 2.8) W.board();
+  });
+  return W;
 }
 // the pontoon boat: a slow tour up and down the river between the waterfront park and the foot of Pillar Falls. Hop aboard and ride along
 function canyonPontoon(x0, z0) {
@@ -8074,7 +8222,7 @@ function step(dt, gp) {
         } else if (g > LV.waterY + .6) mt.dry = { x:P.x, z:P.z, y:g }; else if (g < LV.waterY + .2 && mt.dry && P.grounded) { P.x = mt.dry.x; P.z = mt.dry.z; P.y = mt.dry.y ?? LV.hf(P.x, P.z); P.spd = 0; }
         if (W.kind !== 'moose' && ahead < LV.waterY + .4 && P.spd > 0) { P.spd = 0; P.vx = P.vz = 0; if (!LV.wetTold || LV.t - LV.wetTold > 4) { LV.wetTold = LV.t; toast(`The ${W.kind} doesn't want to get its feet wet!`, 1.8); } } }
     }
-    if (P.mode === 'deer') stepDeer(dt, m);
+    if (P.mode === 'deer' && !(LV.mount && LV.mount.own)) stepDeer(dt, m);   // a ride that flies itself (the rocket-cycle) moves Squatchy on its own
   }
   else if (P.mode === 'chute') stepChute(dt, m);
   else if (P.sliding) stepSlide(dt, m);

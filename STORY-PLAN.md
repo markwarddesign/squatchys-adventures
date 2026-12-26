@@ -160,6 +160,22 @@ The real stretch, from Perrine Coulee Falls to Shoshone Falls, is about 5 to 6 k
 
 It gets its own look (no copying the real logo or colours), so it reads as a fond nod rather than the real brand.
 
+## Walkable hub worlds (idea from December 26, 2026)
+
+Each area gets a walkable world, and paths inside it lead to that area's levels. You walk to a level instead of picking it on the map.
+
+| Area | Hub world | Paths lead to |
+|---|---|---|
+| Act I · The Valley | **Squatch Valley** (already walkable: Mama's den is home) | Wildflower Meadow, Salmon Falls, Ranger Camp, Glowcap Cave, Glowmoss Grotto |
+| Act II · The Canyon | **The Snake River Canyon** (already one big walkable world) | Its places are inside it: the bridge, the Knievel ramp, the kayak trip, Shoshone Falls, Dierkes Lake |
+| Act III · The High Country (winter) | **New: a snowy high-country world** with trails and signposts | Yeti Mountain, Frosty Peak, Jingle Village, the Great Reindeer Race |
+| The Far Shores | **New: a beach-and-docks island world** | Coral Cove, Banana Jungle, Secret Island, Hidden Lake |
+| Squatch Moon | Its launch pad sits in the Far Shores hub | The Moon |
+
+- A level's entrance is a gate, trailhead or dock with a sign, its stars and its best time.
+- Locked levels show a closed gate until the story opens them.
+- Open questions: does the map screen stay, for jumping between hubs? Do hubs join up on foot or by travel (train, boat, plane)?
+
 ## Decisions (December 26, 2026)
 
 1. **Villain:** Max Megawatt is in. Penny changes sides in Season 2.
@@ -172,9 +188,10 @@ It gets its own look (no copying the real logo or colours), so it reads as a fon
 
 1. The Snake River Canyon replica: ground, river, bridge, falls, rim trail and landmarks.
 2. Kayak, portage, pontoon boat, the Knievel ramp replica and rocket-cycle, Up-N-Over Burger.
-3. The 12-chapter story data and Max Megawatt (character, drones, blimp).
-4. Squatchy's growth per season (3D model plus matching 2D sprites).
-5. Fun Mode.
+3. Walkable hub worlds for each area (see above), starting with the winter high country.
+4. The 12-chapter story data and Max Megawatt (character, drones, blimp).
+5. Squatchy's growth per season (3D model plus matching 2D sprites).
+6. Fun Mode.
 
 ## Sources (real-world facts)
 
