@@ -125,6 +125,7 @@
   .pStats i { display:block; font-style:normal; font-size:22px; } .pStats b { display:block; font-size:26px; color:#2b1d12; line-height:1.15; } .pStats small { display:block; font-size:12px; font-weight:700; letter-spacing:1px; text-transform:uppercase; color:#7a5424; }
   #pause .goals .ok { color:#1f7a32; } #pause .goals .no { color:#5a4630; }
   @media (max-width:700px) { #pause .card { grid-template-columns:1fr; } #pause .side { border-right:none; border-bottom:1px solid rgba(246,184,28,.22); } #pause .logo { width:220px; margin:0 auto 4px; } #pause .info { padding:20px; } }
+  @media (max-height:460px) { #title .logo { width:min(300px, 56vw); } #title h2 { font-size:13px; margin-bottom:6px; } #title .story { padding:6px 14px; } }
   @media (max-height:600px) { #title .logo { width:min(420px, 80vw); } #title .story p { font-size:14px; margin:3px 0; } }
   /* HUD: chunky dark glass with gold rims */
   .chip, .round { background:linear-gradient(180deg, rgba(48,32,20,.82), rgba(28,18,10,.86)); color:#fff6e0; border:2px solid rgba(246,184,28,.75); box-shadow:0 4px 0 rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.15); text-shadow:0 2px 0 rgba(0,0,0,.4); }
@@ -252,6 +253,30 @@
     .chip { font-size:15px; padding:3px 10px 3px 6px; } .chip svg { width:20px; height:20px; } .round { width:36px; height:36px; font-size:15px; }
     #wayPt, #wayTrip { font-size:12px; padding:3px 9px 3px 4px; } #wayPt i, #wayTrip i { width:18px; height:18px; font-size:10px; }
     #banner b { font-size:40px; } #banner span { font-size:16px; } .card { padding:70px 20px 16px; }
+  }
+  /* menus scroll with a finger (everything else blocks touch panning so the game gets every swipe) */
+  .card, .card * { touch-action:pan-y; }
+  .card { -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }
+  /* phones: keep the middle of the screen clear */
+  body.touch #quest { pointer-events:auto; cursor:pointer; }
+  body.touch #quest:not(.open) li:not(:first-child) { display:none; }
+  body.touch #quest:not(.open) b::after { content:' ▾'; color:#b09070; font-size:.85em; }
+  body.touch #quest.open b::after { content:' ▴'; color:#b09070; font-size:.85em; }
+  @media (max-height:520px) {
+    body.touch #toast { top:auto; bottom:calc(10px + env(safe-area-inset-bottom)); max-width:max(280px, calc(100vw - 520px)); font-size:15px; padding:7px 14px; border-radius:14px; }
+    #banner { top:30%; } #banner b { font-size:34px; } #banner span { font-size:14px; }
+    #talk { padding:8px 16px 8px 8px; gap:10px; border-radius:18px; } #talkPic { width:58px; height:58px; } #talkPic span { font-size:34px; }
+    #talkText { font-size:16px; min-height:0; } #talkName { font-size:13px; }
+    body.touch #jumpBtn { width:88px; height:88px; right:calc(34px + env(safe-area-inset-right)); bottom:calc(26px + env(safe-area-inset-bottom)); }
+    body.touch #diveBtn, body.touch #trickBtn { width:66px; height:66px; right:calc(134px + env(safe-area-inset-right)); bottom:calc(18px + env(safe-area-inset-bottom)); font-size:15px; }
+    body.touch #stickHint { left:calc(40px + env(safe-area-inset-left)); bottom:calc(30px + env(safe-area-inset-bottom)); }
+  }
+  @media (max-width:700px) and (min-height:521px) {   /* phones held upright */
+    body.touch #quest:not(.open) li { display:none; } body.touch #quest:not(.open) { width:auto; max-width:62vw; } body.touch #quest:not(.open) b { margin:0; }
+    body.touch #quest { z-index:4; top:calc(62px + env(safe-area-inset-top)); bottom:auto; right:calc(10px + env(safe-area-inset-right)); width:min(250px, 62vw); padding:6px 10px; font-size:12px; border-radius:12px; }
+    body.touch #quest b { font-size:13px; }
+    body.touch #toast { top:auto; bottom:calc(240px + env(safe-area-inset-bottom)); font-size:15px; padding:8px 14px; max-width:92vw; }
+    #banner b { font-size:40px; }
   }
 </style>
 </head>
@@ -425,6 +450,9 @@ scene.fogMode = BABYLON.Scene.FOGMODE_LINEAR;
 scene.skipPointerMovePicking = true;
 const camera = new BABYLON.FreeCamera('cam', new V3(0, 5, -30), scene);
 camera.inputs.clear(); camera.minZ = .2; camera.maxZ = 700; camera.fov = .9;
+// a phone held upright would see only a thin slice: widen the view until it's at least ~46° across
+const fitFov = () => { const asp = engine.getRenderWidth() / Math.max(1, engine.getRenderHeight()); camera.fov = asp >= 1 ? .9 : Math.min(1.35, Math.max(.9, 2 * Math.atan(Math.tan(.4) / asp))); };
+fitFov(); addEventListener('resize', () => setTimeout(fitFov, 0));
 
 const hemi = new BABYLON.HemisphericLight('hemi', new V3(0, 1, 0), scene);
 hemi.specular = C3.Black();
@@ -3790,7 +3818,7 @@ function wayChip(id, X, Z, nm) {
     const d = Math.hypot(P.x - X, P.z - Z); if (state !== 'play' || d < 9) { el.style.display = 'none'; return; }
     const cv = engine.getRenderingCanvas(), W = cv.clientWidth, Hh = cv.clientHeight, pr = BABYLON.Vector3.Project(tgt, BABYLON.Matrix.Identity(), scene.getTransformMatrix(), new BABYLON.Viewport(0, 0, W, Hh));
     let x = pr.x, y = pr.y; const behind = pr.z > 1 || pr.z < 0; if (behind) { x = W - x; y = Hh - 40; }
-    const m = el.offsetWidth / 2 + 14, cx = clamp(x, m, W - m), cy = id === 'wayTrip' ? clamp(y + 38, 134, Hh - 32) : clamp(y, 96, Hh - 70), off = behind || cx !== x || cy !== y;
+    const m = el.offsetWidth / 2 + 14, cx = clamp(x, m, W - m), lift = isTouch ? 120 : 0, cy = id === 'wayTrip' ? clamp(y + 38, 134, Hh - 32 - lift) : clamp(y, 96, Hh - 70 - lift), off = behind || cx !== x || cy !== y;
     el.style.display = 'flex'; el.style.left = cx + 'px'; el.style.top = cy + 'px';
     ic.style.transform = `rotate(${off ? Math.atan2(y - Hh / 2, x - W / 2) * 180 / Math.PI + 90 : 180}deg)`;
     const label = `${nm} · ${Math.round(d)}m`; if (tx.textContent !== label) tx.textContent = label;
@@ -8243,7 +8271,7 @@ canvas.addEventListener('pointerdown', e => {
   initAudio();
   if (state === 'talk') { advanceTalk(); return; }
   if (e.pointerType === 'touch') enableTouch();
-  canvas.setPointerCapture(e.pointerId);
+  try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
   if (e.pointerType === 'touch' && e.clientX < innerWidth * .45 && !input.stick) {
     input.stick = { id:e.pointerId, ox:e.clientX, oy:e.clientY, x:0, y:0 };
     const st = $('stick'); st.style.left = e.clientX + 'px'; st.style.top = e.clientY + 'px'; st.style.display = 'block';
@@ -8252,9 +8280,13 @@ canvas.addEventListener('pointerdown', e => {
 });
 canvas.addEventListener('pointermove', e => {
   if (input.stick && e.pointerId === input.stick.id) {
-    let dx = e.clientX - input.stick.ox, dy = e.clientY - input.stick.oy; const L = Math.hypot(dx, dy), MAX = 55;
-    if (L > MAX) { dx *= MAX / L; dy *= MAX / L; }
-    input.stick.x = dx / MAX; input.stick.y = -dy / MAX;
+    let dx = e.clientX - input.stick.ox, dy = e.clientY - input.stick.oy; const L = Math.hypot(dx, dy), MAX = 52, DZ = 7;
+    if (L > MAX) {   // past the rim the base slides after the thumb, so turning round never needs a long reach back
+      const st = input.stick; st.ox += dx * (1 - MAX / L); st.oy += dy * (1 - MAX / L); dx *= MAX / L; dy *= MAX / L;
+      const el = $('stick'); el.style.left = st.ox + 'px'; el.style.top = st.oy + 'px';
+    }
+    const k = L < DZ ? 0 : (Math.min(L, MAX) - DZ) / (MAX - DZ) / (Math.min(L, MAX) || 1);   // a small dead spot, then the full range
+    input.stick.x = dx * k; input.stick.y = -dy * k;
     $('knob').style.transform = `translate(${dx}px, ${dy}px)`;
     return;
   }
@@ -8263,7 +8295,7 @@ canvas.addEventListener('pointermove', e => {
     const [a, b] = [...drags.values()], before = Math.hypot(a.x - b.x, a.y - b.y); d.x = e.clientX; d.y = e.clientY;
     zoomCam((before - Math.hypot(a.x - b.x, a.y - b.y)) * .05); return;
   }
-  const k = e.pointerType === 'touch' ? 1.4 : 1;
+  const k = e.pointerType === 'touch' ? clamp(1100 / innerWidth, .9, 1.4) : 1;   // a swipe across half a phone turns about half way round
   input.camDX += (e.clientX - d.x) * k; input.camDY += (e.clientY - d.y) * k; d.x = e.clientX; d.y = e.clientY;
 });
 const endPtr = e => {
@@ -8274,14 +8306,16 @@ canvas.addEventListener('pointerup', endPtr); canvas.addEventListener('pointerca
 const CAM_MIN = 5, CAM_MAX = 28, zoomCam = d => { camDistWant = clamp(camDistWant + d, CAM_MIN, CAM_MAX); };
 canvas.addEventListener('wheel', e => { zoomCam(e.deltaY * .012); e.preventDefault(); }, { passive:false });
 const jb = $('jumpBtn');
-jb.addEventListener('pointerdown', e => { e.preventDefault(); initAudio(); if (state === 'talk') { advanceTalk(); return; } input.jumpPressed = true; input.jumpHeld = true; jb.classList.add('on'); });
-['pointerup', 'pointercancel', 'pointerleave'].forEach(t => jb.addEventListener(t, () => { input.jumpHeld = false; jb.classList.remove('on'); }));
+jb.addEventListener('pointerdown', e => { e.preventDefault(); initAudio(); if (state === 'talk') { advanceTalk(); return; } input.jumpPressed = true; input.jumpHeld = true; jb.classList.add('on'); try { jb.setPointerCapture(e.pointerId); } catch (_) {} });
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => jb.addEventListener(t, () => { input.jumpHeld = false; jb.classList.remove('on'); }));
 const db = $('diveBtn');
-db.addEventListener('pointerdown', e => { e.preventDefault(); initAudio(); input.diveHeld = true; db.classList.add('on'); });
-['pointerup', 'pointercancel', 'pointerleave'].forEach(t => db.addEventListener(t, () => { input.diveHeld = false; db.classList.remove('on'); }));
+db.addEventListener('pointerdown', e => { e.preventDefault(); initAudio(); input.diveHeld = true; db.classList.add('on'); try { db.setPointerCapture(e.pointerId); } catch (_) {} });
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => db.addEventListener(t, () => { input.diveHeld = false; db.classList.remove('on'); }));
 const tb = $('trickBtn');
-tb.addEventListener('pointerdown', e => { e.preventDefault(); initAudio(); input.trickPressed = true; input.trickHeld = true; tb.classList.add('on'); });
-['pointerup', 'pointercancel', 'pointerleave'].forEach(t => tb.addEventListener(t, () => { input.trickHeld = false; tb.classList.remove('on'); }));
+tb.addEventListener('pointerdown', e => { e.preventDefault(); initAudio(); input.trickPressed = true; input.trickHeld = true; tb.classList.add('on'); try { tb.setPointerCapture(e.pointerId); } catch (_) {} });
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => tb.addEventListener(t, () => { input.trickHeld = false; tb.classList.remove('on'); }));
+let questShut = 0;
+$('quest').addEventListener('pointerdown', e => { if (!isTouch) return; e.stopPropagation(); const q = $('quest'); q.classList.toggle('open'); clearTimeout(questShut); if (q.classList.contains('open')) questShut = setTimeout(() => q.classList.remove('open'), 6000); });   // a peek at the whole list, then it folds away again
 ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive:false }));
 function readGamepad() {
   const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g) : null;
@@ -9116,6 +9150,7 @@ function updateCamera(dt, gp) {
   else if (state === 'play' && now - input.lastCam > (flying ? .7 : 1.2)) {
     if (flying) { yaw += angDiff(yaw, P.head + Math.PI) * Math.min(1, dt * 3.5); if (P.mode === 'fall') pitch = lerp(pitch, .75, dt * 2); else if (P.mode === 'chute') pitch = lerp(pitch, .42, dt * 2); }
     else if (P.kbTurn || ((keys.f || keys.b) && P.mode === 'walk')) yaw += angDiff(yaw, P.face + Math.PI) * Math.min(1, dt * 2.6);
+    else if (input.stick && spd > .8 && input.stick.y > -.35) { const d = angDiff(yaw, Math.atan2(-P.vx, -P.vz)); if (Math.abs(d) < 2.4) yaw += d * Math.min(1, dt * .9) * Math.min(1, Math.abs(input.stick.x) * 1.2 + .2); }
     else if (spd > 2) { const want = Math.atan2(-P.vx, -P.vz), d = angDiff(yaw, want); if (Math.abs(d) < 2) yaw += d * Math.min(1, dt * .9) * (spd / MAXV); }
   }
   if (state === 'win') { yaw += dt * .4; pitch = lerp(pitch, .25, dt); }
