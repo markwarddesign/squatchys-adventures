@@ -3793,6 +3793,8 @@ async function lookStart(jump) {   // jump: skip the title and go straight to th
   if (!BABYLON.GLTF2) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/babylonjs-loaders@9.38.1/babylonjs.loaders.min.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
   scene.environmentTexture = BABYLON.CubeTexture.CreateFromPrefilteredData('https://assets.babylonjs.com/environments/environmentSpecular.env', scene); scene.environmentIntensity = .85;
   const dem = fetch('assets/canyon.bin').then(r => r.ok ? r.arrayBuffer() : null).then(b => { if (b) CANYON_DEM = new Uint16Array(b); }).catch(() => {});   // the real Snake River Canyon ground
+  const land = Promise.all([new Promise(ok => { const im = new Image(); im.onload = () => { const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; const cx = cv.getContext('2d'); cx.drawImage(im, 0, 0); CANYON_LAND = cx.getImageData(0, 0, im.width, im.height); ok(); }; im.onerror = () => ok(); im.src = 'assets/canyon_land.png'; }),
+    fetch('assets/canyon_golf.json').then(r => r.ok ? r.json() : null).then(j => { CANYON_GOLF = j; }).catch(() => {})]);   // what covers that ground, from aerial photos, and the real golf holes
   await Promise.all(KIT_LIST.map(async n => { const i = n.lastIndexOf('/'); KIT_CACHE[n.slice(i + 1)] = await BABYLON.SceneLoader.LoadAssetContainerAsync(KIT + n.slice(0, i + 1), n.slice(i + 1) + '.gltf', scene); }));
   LOOK_TRAILS.forEach(([x, z], i) => { TRAILS[i].x = x; TRAILS[i].z = z; });
   [6, 7].forEach(i => { TRAILS[i].x = HIGH_GATE[0]; TRAILS[i].z = HIGH_GATE[1]; });   // Act III's trails start in the High Country, up the Frost Trail
@@ -3816,7 +3818,7 @@ async function lookStart(jump) {   // jump: skip the title and go straight to th
   Object.assign(PLACES[6], { theme:'look', build:buildYetiNew }); ENV.yeti = { floor:-14, waterY:-.6, killY:-13 };
   Object.assign(PLACES[4], { build:buildKnievelNew }); STORY.knievel.extra = () => trailCam(9, 188, 0, Math.PI, { scale:2.4, task:'bigcam', fov:.36 });   // the Snake River Canyon keeps its real shape, in golden-hour light with the new water
   $('loading').style.display = 'none';
-  await dem;
+  await dem; await land;
   if (new URLSearchParams(location.search).has('canyon')) startPlace(SNAKE);
   else if (jump) startPlace(VALLEY); else { state = 'title'; $('title').classList.add('on'); refreshTitle(); }
 }
@@ -5895,6 +5897,7 @@ function perrineH(x, z) {
    canyon stays deep: about 210 wide and 126 deep at the bridge), with the Visitor Center at the origin, +x east, +z north. The rim at the bridge is y 0;
    the river under it is y -126. Numbers written as n * CK follow the ground; plain numbers are things at Squatchy's size. ---- */
 let CANYON_DEM = null;   // Uint16 grid, CN.C x CN.R, row 0 = north; elevation m = v / 200 + 900
+let CANYON_LAND = null, CANYON_GOLF = null;   // the ground cover (ImageData, one pixel per elevation cell: assets/canyon_land.png, made by tools/make_canyon_land.py from USDA NAIP aerial photos) and the real golf holes (OpenStreetMap)
 const CK = 3;   // the canyon's scale: everything that follows the ground is 3x what it was at first, so the canyon is near its real size next to Squatchy
 const CN = { C:751, R:231, OC:170, OR:97, CELL:10.5556 / 6 * CK, REF:1100, VS:CK / 3.5 };
 const cnX = cc => (cc - CN.OC) * CN.CELL, cnZ = rr => (CN.OR - rr) * CN.CELL;
@@ -5903,6 +5906,9 @@ const CN_X0 = cnX(0), CN_X1 = cnX(CN.C - 1), CN_Z0 = cnZ(CN.R - 1), CN_Z1 = cnZ(
 // surfaces (952.8, 960.0 and 1023.3 m on the river; 985 m in the Blue Lakes ponds), so the water is read straight from them
 const CN_PILLAR = 333 * CK, CN_SHOSH = 749 * CK, CN_RAPIDS = 781 * CK, CN_PCF = [-181 * CK, -39.5 * CK], CN_KNIEVEL = [449.5 * CK, -14.7 * CK];   // the ramp's lip, at 42.597073 N 114.422867 W
 function canyonWater(x) { return (x < CN_PILLAR ? -42.06 : x < CN_SHOSH ? -40.0 : -21.92) * CK; }   // the river level along the canyon, for a first guess
+// how deep the river gets: deep enough to scuba dive, and deepest in the sturgeon holes (the long pool by the bridge, the pool below Pillar Falls, Shoshone's plunge pool)
+const CN_HOLES = [[0, 90 * CK], [CN_PILLAR - 30 * CK, 26 * CK], [CN_SHOSH - 15 * CK, 16 * CK]];
+const canyonDeep = x => 6.5 + 9.5 * Math.max(...CN_HOLES.map(([hx, r]) => sstep(r, r * .35, Math.abs(x - hx))));
 let CN_G = null;   // the carved ground (game metres), its water and each spot's nearest water level, on the elevation grid
 function canyonGrid() {
   if (CN_G) return CN_G;
@@ -5928,7 +5934,7 @@ function canyonGrid() {
   for (let h = 0; h < q.length; h++) { const i = q[h], d = dist[i] + 1; for (const j of nb(i)) if (j >= 0 && wet[j] && dist[j] > d) { dist[j] = d; q.push(j); } }
   const near = new Float32Array(N).fill(NaN), q2 = []; for (let i = 0; i < N; i++) if (wet[i]) { near[i] = lvl[i]; q2.push(i); }
   for (let h = 0; h < q2.length; h++) { const i = q2[h]; for (const j of nb(i)) if (j >= 0 && isNaN(near[j])) { near[j] = near[i]; q2.push(j); } }
-  for (let i = 0; i < N; i++) G[i] = wet[i] ? lvl[i] - (wet[i] === 3 ? .9 : Math.min(3.4, .55 + dist[i] * .55)) : raw[i];
+  for (let i = 0; i < N; i++) G[i] = wet[i] ? lvl[i] - (wet[i] === 3 ? .9 : (D => Math.min(D, .55 + dist[i] * (.75 + (D - 6.5) * .13)))(canyonDeep(cnX(i % C)))) : raw[i];
   // Perrine Coulee Falls drops 198 ft sheer off the coulee's head into a round basalt amphitheatre (the survey grid smooths it into a slope)
   for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) { const x = cnX(c), z = cnZ(r), d = Math.hypot(x - CN_PCF[0], (z - CN_PCF[1]) * 1.15) / CK; if (d < 13) { const i = r * C + c, f = (-15.6 + sstep(7, 12.5, d) * 15 + Math.max(0, d - 9) * .5) * CK; if (f < G[i]) G[i] = f; } }
   CN_G = G; G.wet = wet; G.lvl = lvl; G.near = near; return G;
@@ -5938,6 +5944,13 @@ const canyonWaterAt = (x, z) => { const v = canyonGrid().near[cnCell(x, z)]; ret
 function canyonH(x, z) {
   const G = canyonGrid(), fc = clamp(x / CN.CELL + CN.OC, 0, CN.C - 1.001), fr = clamp(CN.OR - z / CN.CELL, 0, CN.R - 1.001), c = Math.floor(fc), r = Math.floor(fr), u = fc - c, v = fr - r, i = r * CN.C + c;
   return lerp(lerp(G[i], G[i + 1], u), lerp(G[i + CN.C], G[i + CN.C + 1], u), v);
+}
+// the ground cover at a spot, from the aerial-photo map (a cartoon colour, linear space), or null if it didn't load
+function canyonLand(x, z) {
+  const L = CANYON_LAND; if (!L) return null;
+  const fc = clamp(x / CN.CELL + CN.OC, 0, CN.C - 1.001), fr = clamp(CN.OR - z / CN.CELL, 0, CN.R - 1.001), c = Math.floor(fc), r = Math.floor(fr), u = fc - c, v = fr - r, d = L.data, W = L.width;
+  const ch = k => lerp(lerp(d[(r * W + c) * 4 + k], d[(r * W + c + 1) * 4 + k], u), lerp(d[((r + 1) * W + c) * 4 + k], d[((r + 1) * W + c + 1) * 4 + k], u), v) / 255;
+  return new BABYLON.Color3(ch(0), ch(1), ch(2)).toLinearSpace();
 }
 const canyonWet = (x, z) => { const G = canyonGrid(), i = cnCell(x, z); return !!G.wet[i] && Math.abs(G.lvl[i] - canyonWater(x)) < 1.5; };   // on the river itself (not a pond)
 // the river's course: for each x, the middle of the water (and its width)
@@ -5972,10 +5985,29 @@ function canyonTrail() {
   return sm.map(([x, z]) => [x, lerp(z, Math.min(z, CN_KNIEVEL[1] - 34 * CK), sstep(24 * CK, 11 * CK, Math.abs(x - CN_KNIEVEL[0])))]);   // the jump site is private land: the trail swings south round the mound
 }
 const CN_GREEN = hex('#6aa444').toLinearSpace(), CN_LAWN = hex('#8aa05a').toLinearSpace(), CN_FIELD = hex('#9cb84e').toLinearSpace(), CN_FIELD2 = hex('#b89a64').toLinearSpace();
+// a Pillar Falls tower: a big lump of pale volcanic rock, rounded on top, worn smooth and dark-streaked, pinched in at the waterline where the river undercuts it
+function canyonRockTower(x, z, r, top, bot, wl, seed) {
+  const SEG = 20, pos = [], col = [], idx = [], ys = [], rs = [], hgt = top - bot;
+  for (let k = 0; k <= 12; k++) { const y = lerp(bot, top - r * .5, k / 12), t = (y - wl) / Math.max(1, top - wl); ys.push(y); rs.push(t < 0 ? 1.08 : t < .12 ? .84 + t * .9 : 1 + Math.sin(t * 2.6) * .06); }   // undercut at the waterline, a bulge above
+  for (let k = 1; k <= 4; k++) { const ph = k / 4 * Math.PI / 2; ys.push(top - r * .5 + Math.sin(ph) * r * .5); rs.push(Math.cos(ph) * .92 + .08); }   // the rounded top
+  const N = (a, y) => Math.sin(a * 3 + seed) * .07 + Math.sin(a * 7 + seed * 2.1 + y * .05) * .04 + Math.sin(y * .09 + seed) * .05;
+  const pale = [.86, .84, .8], mid = [.72, .7, .67], dark = [.42, .41, .4], wet = [.32, .33, .33], lich = [.72, .72, .55];
+  ys.forEach((y, k) => { for (let s = 0; s <= SEG; s++) { const a = s / SEG * 6.283, rr = r * rs[k] * (1 + (k < ys.length - 1 ? N(a, y) : 0)); pos.push(x + Math.cos(a) * rr, y, z + Math.sin(a) * rr);
+    const streak = Math.max(0, Math.sin(a * 5 + seed * 3 + Math.sin(y * .04) * .6)) ** 6, t = (y - wl) / Math.max(1, top - wl);
+    let c = pale.map((v, i) => lerp(v, mid[i], .5 + .5 * Math.sin(y * .7 + a * 2 + seed)) * (.92 + .08 * Math.sin(a * 11 + y)));
+    c = c.map((v, i) => lerp(v, dark[i], streak * .75)); if (t < .1) c = c.map((v, i) => lerp(v, wet[i], sstep(.1, -.05, t))); if (k >= ys.length - 3) c = c.map((v, i) => lerp(v, lich[i], .35));
+    col.push(c[0], c[1], c[2], 1); } });
+  for (let k = 0; k < ys.length - 1; k++) for (let s = 0; s < SEG; s++) { const a = k * (SEG + 1) + s, b = a + SEG + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+  const c0 = pos.length / 3; pos.push(x, top, z); col.push(lich[0], lich[1], lich[2], 1); const last = (ys.length - 1) * (SEG + 1); for (let s = 0; s < SEG; s++) idx.push(last + s, last + s + 1, c0);
+  const me = new BABYLON.Mesh('tower', scene), vd = new BABYLON.VertexData(), nor = []; BABYLON.VertexData.ComputeNormals(pos, idx, nor); vd.positions = pos; vd.indices = idx; vd.normals = nor; vd.colors = col; vd.applyToMesh(me);
+  me.material = CN_TOWER_M(); finish(me); me.rotation.y = 0; return me;
+}
+let CN_TM = null; const CN_TOWER_M = () => { if (CN_TM && !CN_TM.isDisposed?.()) return CN_TM; CN_TM = new BABYLON.StandardMaterial('towerM', scene); CN_TM.diffuseColor = C3.White(); CN_TM.specularColor = new C3(.08, .08, .08); CN_TM.emissiveColor = new C3(.16, .16, .15); CN_TM.backFaceCulling = false; LV.disposables.push(CN_TM); const m = CN_TM; LV.disposables.push({ dispose:() => { if (CN_TM === m) CN_TM = null; } }); return CN_TM; };
 function buildCanyon() {
   if (!CANYON_DEM) { toast('The canyon map did not load. Back to the valley!', 3); LV.cp = { x:0, y:0, z:0, face:0 }; mesa(0, 0, 30, 0, { tess:40 }); return; }
   LV.startSeason = 1; LV.noSeasonTurn = true; LV.startHour = 10.5; LV.grassTint = [1, .55, .2]; LV.grassEmit = '#5a4410';
   LV.swim = true; LV.levelSwim = true; LV.climb = true; LV.glide = true; LV.swimBox = [CN_X0, CN_X1, CN_Z0, CN_Z1];
+  LV.waterTint = '#2a8276'; lookWater().albedoColor = hex(LV.waterTint);   // the Snake runs a deep teal green between the cliffs
   // the river steps down its falls, so "the water" is wherever Squatchy is
   Object.defineProperty(LV, 'waterY', { get:() => canyonWaterAt(P.x, P.z), configurable:true });
   LV.cp = { x:-2 * CK, y:0, z:-12 * CK, face:0 };
@@ -5995,19 +6027,23 @@ function buildCanyon() {
   // the golf courses down on the canyon floor: Canyon Springs on the south bank, right under the bridge, and Blue Lakes Country Club across the river in the alcove upstream
   const floorZ = (x, side) => { const rv = canyonRiverAt(x); if (!rv) return null; const w = canyonWater(x); let a = null, b = null; for (let k = 2; k < 200; k += 2) { const z = side < 0 ? rv.lo - k : rv.hi + k, h = canyonH(x, z); if (h > w + 12) break; if (h > w + 1.2) { if (a == null) a = z; b = z; } } return a == null || Math.abs(b - a) < 14 ? null : (a + b) / 2; };
   const holes = (x0, x1, side, n) => { const o = []; for (let i = 0; i < n; i++) { const xa = lerp(x0, x1, i / n) + 6, xb = lerp(x0, x1, (i + 1) / n) - 6, za = floorZ(xa, side), zb = floorZ(xb, side); if (za != null && zb != null && [.25, .5, .75, 1].every(u => Math.abs(canyonH(lerp(xa, xb, u), lerp(za, zb, u)) - canyonH(xa, za)) < 5)) o.push(i % 2 ? { tee:[xb, zb], pin:[xa, za] } : { tee:[xa, za], pin:[xb, zb] }); } return o; };
-  const HOLES = [...holes(-215, 330, -1, 7), ...holes(395, 570, 1, 3)];
+  const HOLES = CANYON_GOLF && CANYON_GOLF.holes && CANYON_GOLF.holes.length ? CANYON_GOLF.holes : [...holes(-215, 330, -1, 7), ...holes(395, 570, 1, 3)];   // the real holes of Blue Lakes Country Club and Canyon Springs, from OpenStreetMap
   const segD = (x, z, [ax, az], [bx, bz]) => { const dx = bx - ax, dz = bz - az, u = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1); return Math.hypot(x - ax - dx * u, z - az - dz * u); };
   const golfAt = (x, z) => { let f = 1e9, g = 1e9, bk = 1e9; for (const o of HOLES) { f = Math.min(f, segD(x, z, o.tee, o.pin)); g = Math.min(g, Math.hypot(x - o.pin[0], z - o.pin[1])); bk = Math.min(bk, Math.hypot(x - o.pin[0] + 8, z - o.pin[1] - 3)); } return { f, g, bk }; };
-  const GC = ['#e8d6a0', '#8ad85a', '#62b842', '#55a838', '#4e9a3a', '#8a7666', '#2e2826', '#4a403a'].map(c => hex(c).toLinearSpace());
+  const GC = ['#e8d6a0', '#8ad85a', '#62b842', '#55a838', '#4e9a3a', '#7c766e', '#2c2a2a', '#46423f'].map(c => hex(c).toLinearSpace());
   landGround({ H, zone:() => KN_ZONE, pathD, wy:canyonWaterAt, noRing:true, noSnow:true, NX:CN.C - 1, NZ:CN.R - 1, SX:CN_X1 - CN_X0, SZ:CN_Z1 - CN_Z0, cx:(CN_X0 + CN_X1) / 2, cz:(CN_Z0 + CN_Z1) / 2, bottom:-70,
     pal:{ g1:'#a8a066', g2:'#878a58', g3:'#c4b27a', dirt:'#c9a56e', rock:'#6a5e56', rock2:'#3a3432', high:'#c4b27a', bed:'#3d6f6a' },
-    tint:(x, z, h, mix) => { const sl = Math.abs(H(x + 1.5, z) - H(x - 1.5, z)) + Math.abs(H(x, z + 1.5) - H(x, z - 1.5));
+    tint:(x, z, h, mix) => { const sl = Math.abs(H(x + 1.5, z) - H(x - 1.5, z)) + Math.abs(H(x, z + 1.5) - H(x, z - 1.5)), lc = canyonLand(x, z);
+      if (lc && h > canyonWaterAt(x, z) - .2) mix(lc, .9 * (1 - sstep(2.8, 4.6, sl)));   // the real lay of the land, read from aerial photos: sage and dry grass up top, pale scree fans, cottonwoods and lawns by the river, the town's roofs and fields
       if (sl > 2.4) { const b = Math.sin(h * .55 + fbm(x * .02, 2, z * .02) * 3), lay = Math.sin(h * .13 + x * .004); mix(b > .55 ? GC[5] : lay > .3 ? GC[6] : GC[7], sstep(2.4, 4.5, sl) * (b > .55 ? .55 : .45)); }   // the walls: layers of basalt, one lava flow on top of the next
+      if (lc) return;
       if (green(x, z, h) && sl < 2.4) mix(CN_GREEN, .55 * (1 - sstep(4, 9 * CK, h - canyonWaterAt(x, z))) * (1 - sstep(1.2, 2.4, sl)));
       if (sl < 2 && h < canyonWaterAt(x, z) + 12) { const o = golfAt(x, z); if (o.f < 24) mix(GC[4], .55); }   // the rough round the fairways (the fairways and greens themselves are laid on top)
       if (inTown(x, z)) mix(CN_LAWN, .45 + fbm(x * .08, 1, z * .08) * .3);
       else if (inFarm(x, z)) { const pv = Math.hypot(x - 410 * CK, z + 104 * CK); if (pv < 56 * CK) mix(pv % (5 * CK) < CK ? CN_FIELD2 : CN_GREEN, .8);   // the centre-pivot circle south of Pillar Falls
         else { const fx = Math.floor(x / (44 * CK)), fz = Math.floor(z / (36 * CK)), k = Math.floor((Math.sin(fx * 127.1 + fz * 311.7) * 43758.5453 % 1 + 1) % 1 * 5); if (k < 3) mix(k ? CN_FIELD : CN_GREEN, .7); else if (k === 3) mix(CN_FIELD2, .6); } } } });   // green banks, lawns and golf greens down by the river; town lawns; a patchwork of fields
+  { const G = canyonGrid(); let lo = 0; for (let i = 0; i < G.length; i++) if (G.wet[i] && G[i] < lo) lo = G[i]; LV.bedY = lo - .05; }   // the deepest riverbed: the sturgeon holes
+  LV.underFog = [2.5, 42, '#2b6a5c'];   // green river water, not a tropical sea
   lookSky();
   scene.fogStart = 420; scene.fogEnd = 1700; camera.maxZ = 1900; sky.scaling.setAll(3.6);   // the far canyon fades into haze before the camera's far clip, so the ground never just stops
   // a real Idaho sky: no fantasy planet. The far mountains (the South Hills and the Sawtooth foothills) ride with the camera, out near the far clip,
@@ -6044,12 +6080,41 @@ function buildCanyon() {
     for (let i = 0; i < n; i++) { const a = (i / (n - 1) - .5) * 2.2, z = rv.z + Math.sin(a) * w / 2.1, x = CN_SHOSH - 3 * CK + (1 - Math.cos(a)) * 9 * CK; waterfall(x, z, w / n * 1.25, top, bot, Math.PI / 2 + a); }
     LV.anims.push(dt => { if (Math.random() < dt * 10) splashAt(CN_SHOSH - 6 * CK + rnd(-3, 3) * CK, rv.z + rnd(-w / 2.4, w / 2.4), { d:2.4 * CK, grow:3 * CK, drops:6 }); });
     const ox = CN_SHOSH - 12 * CK, ov = canyonRimS(ox); if (ov) { slab(ox, ov.z + 2, 7, 4, ov.y + .3, { bottom:ov.y - 2, cap:mat('#b8a888'), side:mat('#7a6a58') }); railX(ox - 3.5, ox + 3.5, ov.z + 4, ov.y + .3); signBoard(ox, ov.y + 2.6, ov.z - 2, 6.4, 2.2, Math.PI, [['SHOSHONE FALLS', 46], ['"Niagara of the West" · 212 ft', 28]], '#2f5a7a'); } }
-  // Pillar Falls: basalt pillars standing in the river, with little falls pouring between them. Boats can't pass: kayakers carry round
-  { const rv = canyonRiverAt(CN_PILLAR) || { z:20 * CK, lo:5 * CK, hi:35 * CK }, w = rv.hi - rv.lo + 4 * CK, basalt = mat('#4a4240', { tex:TX.rock, tint:'#5e5652' });
-    waterfall(CN_PILLAR, rv.z, w, -40.0 * CK, -42.06 * CK, Math.PI / 2);
-    // the pillars stand on the rocky island in the middle and along the channel edges; the north channel stays clear, a chute a kayak can ride down
-    for (const [x, z, r, up] of [[320, 1, 2.6, 4.5], [325, 5, 2.1, 3.2], [330, -4, 2, 5.5], [336, 3, 3, 6.5], [342, 0, 2.3, 4], [326, 27, 2.2, 3.6], [333, 29, 2.5, 5.8], [340, 27.5, 2, 3], [346, 26, 1.7, 4.4], [317, 6.5, 1.8, 2.8]].map(([x, z, r, up]) => [x * CK, z * CK, r * CK, up * CK])) { const t = canyonWater(x) + up, bot = -50 * CK;
-      const p = finish(at(cylT(r * 1.8, r * 2.1, t - bot, 7, basalt), x, (t + bot) / 2, z)); p.rotation.y = rnd(0, 1); addCyl(x, z, r, t, bot); }
+  // Pillar Falls: big rounded towers of pale volcanic rock standing on a rock shelf across the river, worn smooth and undercut by the water,
+  // with the river pouring through the gaps between them and swirling potholes scoured into the shelf. Boats can't pass: kayakers carry round
+  { const rv = canyonRiverAt(CN_PILLAR) || canyonRiverAt(CN_PILLAR - 30 * CK) || { z:20 * CK, lo:5 * CK, hi:35 * CK }, top = -40.0 * CK, low = -42.06 * CK, G = canyonGrid();
+    const TOWERS = [[320, 1, 2.6, 4.5], [325, 5, 2.1, 3.2], [330, -4, 2, 5.5], [336, 3, 3, 6.5], [342, 0, 2.3, 4], [326, 27, 2.2, 3.6], [333, 29, 2.5, 5.8], [340, 27.5, 2, 3], [346, 26, 1.7, 4.4], [317, 6.5, 1.8, 2.8], [334, 15, 1.4, 2.4], [329, 19, 1.2, 1.6]].map(([x, z, r, up]) => [x * CK, z * CK, r * CK, up * CK]);
+    TOWERS.forEach(([x, z, r, up], i) => { const t = canyonWater(x) + up * 1.45, bot = -50 * CK; canyonRockTower(x, z, r * 1.08, t, bot, canyonWater(x), i * 7.3); addCyl(x, z, r, t, bot); });
+    // the water pours through the gaps between the towers in a row of cascades, each foaming at the foot
+    const inTower = z => TOWERS.some(([x, tz, r]) => Math.abs(x - CN_PILLAR) < r * 1.4 && Math.abs(tz - z) < r * 1.2);
+    for (let z = rv.lo - CK, run = null; z <= rv.hi + 2 * CK; z += CK) { const gap = z <= rv.hi + CK && !inTower(z);
+      if (gap && run == null) run = z; if ((!gap || z > rv.hi) && run != null) { const w = z - run; if (w > 2 * CK) { waterfall(CN_PILLAR, run + w / 2, w + CK, top + .4, low, Math.PI / 2);
+        const fm = own(cylT(w * .9, w * .9, .2, 18, mat('#f4fbff', { alpha:.75, emit:'#bfe6f2' }))); at(fm, CN_PILLAR - 3 * CK, low + .15, run + w / 2); fm.scaling.x = .5; fm.isPickable = false; markDyn(fm);
+        const ph = Math.random() * 6; LV.anims.push(() => { const k = 1 + Math.sin(LV.t * 3.1 + ph) * .06; fm.scaling.z = k; fm.scaling.x = .5 * k; });
+        LV.anims.push(dt => { if (Math.random() < dt * 3 && Math.hypot(P.x - CN_PILLAR, P.z - rv.z) < 260) splashAt(CN_PILLAR - rnd(1, 4) * CK, run + rnd(.1, .9) * w, { d:1.6 * CK, grow:2 * CK, drops:5 }); }); } run = null; } }
+    // swirling potholes: round pools the river drilled into the rock, spinning stones and sand round and round. Step in for a spin!
+    const swirlT = new BABYLON.DynamicTexture('swirl', { width:256, height:256 }, scene, true), sx = swirlT.getContext(); sx.clearRect(0, 0, 256, 256);
+    for (let arm = 0; arm < 4; arm++) for (let k = 0; k < 140; k++) { const u = k / 140, a = arm * Math.PI / 2 + u * 7.5, rr = 12 + u * 112; sx.globalAlpha = .25 + .6 * Math.sin(u * Math.PI); sx.fillStyle = k % 3 ? '#ffffff' : '#cdeef4'; sx.beginPath(); sx.arc(128 + Math.cos(a) * rr, 128 + Math.sin(a) * rr, 2 + u * 7, 0, 6.283); sx.fill(); }
+    swirlT.hasAlpha = true; swirlT.update(); LV.disposables.push(swirlT);
+    const swirlM = new BABYLON.StandardMaterial('swirlM', scene); swirlM.diffuseTexture = swirlT; swirlM.useAlphaFromDiffuseTexture = true; swirlM.emissiveColor = hex('#7fb8c0'); swirlM.specularColor = C3.Black(); swirlM.backFaceCulling = false; swirlM.zOffset = -4; LV.disposables.push(swirlM);
+    const poolM = mat('#1f5a5e', { spec:.8, alpha:.92 }); poolM.zOffset = -3; const rimM = mat('#b4aea4', { tex:TX.rock, tint:'#c4beb4' });
+    const POTS = [], pot = (x, z, r, y, big) => { const d = own(BABYLON.MeshBuilder.CreateDisc('pothole', { radius:r, tessellation:28 }, scene)); d.rotation.x = Math.PI / 2; at(d, x, y + .06, z); d.material = poolM; markDyn(d);
+      const sw = own(BABYLON.MeshBuilder.CreateDisc('swirl', { radius:r * .94, tessellation:28 }, scene)); sw.rotation.x = Math.PI / 2; at(sw, x, y + .1, z); sw.material = swirlM; markDyn(sw);
+      if (!big) { const rim = own(BABYLON.MeshBuilder.CreateTorus('rim', { diameter:r * 2 + .3, thickness:.55, tessellation:28 }, scene)); at(rim, x, y + .02, z); rim.scaling.y = .35; rim.material = rimM; markDyn(rim); }
+      const spin = (big ? .35 : 1.4) * (Math.random() < .5 ? 1 : -1); LV.anims.push(dt => { sw.rotation.y += dt * spin; }); POTS.push({ x, z, r, y, spin, big }); };
+    // on the shelf: low flat rock just above the upper pool, either side of the falls; a few up on the low towers' tops too
+    for (let k = 0, n = 0; k < 900 && n < 16; k++) { const x = rnd(300, 356) * CK, z = rnd(-14, 36) * CK, h = H(x, z), r = rnd(1.1, 2.6);
+      if (G.wet[cnCell(x, z)] || h < top - .3 || h > top + 3.5 * CK || Math.abs(H(x + r, z) - H(x - r, z)) + Math.abs(H(x, z + r) - H(x, z - r)) > .7 || TOWERS.some(([tx, tz, tr]) => Math.hypot(x - tx, z - tz) < tr + r + 1) || POTS.some(p => Math.hypot(x - p.x, z - p.z) < p.r + r + 2)) continue;
+      pot(x, z, r, h, false); n++; }
+    TOWERS.filter(([, , , up]) => up < 3.5 * CK).forEach(([x, z, r, up]) => pot(x + r * .15, z - r * .1, r * .42, canyonWater(x) + up * 1.45 + .25, false));
+    // and big lazy whirlpools on the pool below, where the cascades land
+    [[-9, -.35], [-15, .2], [-7, .3]].forEach(([dx, f]) => { const x = CN_PILLAR + dx * CK, rv2 = canyonRiverAt(x); if (rv2) pot(x, rv2.z + f * (rv2.hi - rv2.lo), rnd(5, 8), canyonWaterAt(x, rv2.z) + .02, true); });
+    let told = false, spinT = 0;
+    LV.anims.push(dt => { if (state !== 'play' || P.mode !== 'walk') return; spinT = Math.max(0, spinT - dt);
+      for (const p of POTS) { const dx = P.x - p.x, dz = P.z - p.z, d = Math.hypot(dx, dz); if (d > p.r || Math.abs(P.y - p.y) > 1.6) continue;
+        const w = (p.big ? .6 : 2.6) * Math.sign(p.spin), a = Math.atan2(dz, dx) + w * dt; P.x = p.x + Math.cos(a) * d * (1 - dt * .15); P.z = p.z + Math.sin(a) * d * (1 - dt * .15); P.face += w * dt * 1.6;
+        if (spinT <= 0) { spinT = .5; splashAt(P.x, P.z, { d:.8, grow:1.4, drops:4 }); }
+        if (!told) { told = true; toast('Wheee! A swirling pothole! The river spun stones round and round in this spot for thousands of years and drilled a pool in the rock.', 5); } break; } });
     const e = canyonRimS(CN_PILLAR); if (e) signBoard(CN_PILLAR, e.y + 2.4, e.z - 3, 5.6, 2, Math.PI, [['PILLAR FALLS', 44], ['Kayaks carry round!', 28]], '#2f5a7a'); }
   // Perrine Coulee Falls: a 200 ft ribbon of water pouring off the south rim, west of the bridge
   { const [x, cz] = CN_PCF, lipZ = cz - 8.4 * CK, top = H(x, cz - 12 * CK) + .2, bot = H(x, cz) + .1;
@@ -6185,8 +6250,18 @@ function canyonExtras({ H, PARK, trail, HOLES, floorZ }) {
     const drape = (cx, cz, rx, rz, m, lift) => { const pos = [], idx = [], N = 20; pos.push(cx, H(cx, cz) + lift, cz); for (let i = 0; i <= N; i++) { const a = i / N * 6.283, x = cx + Math.cos(a) * rx * (1 + Math.sin(a * 3) * .08), z = cz + Math.sin(a) * rz; pos.push(x, H(x, z) + lift, z); if (i) idx.push(0, i + 1, i); }
       const me = new BABYLON.Mesh('golfpatch', scene), vd = new BABYLON.VertexData(), nor = []; BABYLON.VertexData.ComputeNormals(pos, idx, nor); vd.positions = pos; vd.indices = idx; vd.normals = nor; vd.applyToMesh(me); me.material = m; me.receiveShadows = true; me.isPickable = false; own(me); markDyn(me); };
     const greenM = mat('#86d95a'); greenM.zOffset = -3; const sandM = mat('#ecd9a2'); sandM.zOffset = -3;
-    HOLES.forEach(h => { const [ax, az] = h.tee, [bx, bz] = h.pin, n = Math.ceil(Math.hypot(bx - ax, bz - az) / 3), pts = []; for (let i = 0; i <= n; i++) pts.push([lerp(ax, bx, i / n), lerp(az, bz, i / n)]);
-      canyonRibbon(pts, 15, fwM, .12).material.zOffset = -2; drape(bx, bz, 8, 7, greenM, .2); drape(bx - 8.5, bz + 3, 3.4, 2.4, sandM, .22); drape(ax, az, 3.2, 3.2, greenM, .2); });
+    // a real outline (a green, a tee, a bunker, a pond) draped over the ground: a fan from its middle
+    const drapePoly = (ring, m, lift) => { if (ring.length < 3) return; const cx = ring.reduce((a, p) => a + p[0], 0) / ring.length, cz = ring.reduce((a, p) => a + p[1], 0) / ring.length, pos = [cx, H(cx, cz) + lift, cz], idx = [];
+      const area = ring.reduce((a, p, i) => { const q = ring[(i + 1) % ring.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0), r2 = area > 0 ? ring.slice().reverse() : ring;
+      r2.forEach(([x, z], i) => { pos.push(x, H(x, z) + lift, z); idx.push(0, i + 1, (i + 1) % r2.length + 1); });
+      const me = new BABYLON.Mesh('golfpatch', scene), vd = new BABYLON.VertexData(), nor = []; BABYLON.VertexData.ComputeNormals(pos, idx, nor); vd.positions = pos; vd.indices = idx; vd.normals = nor; vd.applyToMesh(me); me.material = m; me.receiveShadows = true; me.isPickable = false; own(me); markDyn(me); };
+    const PG = CANYON_GOLF && CANYON_GOLF.polys;
+    HOLES.forEach(h => { const path = h.path || [h.tee, h.pin], pts = []; for (let i = 0; i < path.length - 1; i++) { const [ax, az] = path[i], [bx, bz] = path[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 3)); for (let k = 0; k < n; k++) pts.push([lerp(ax, bx, k / n), lerp(az, bz, k / n)]); } pts.push(path[path.length - 1]);
+      const [bx, bz] = h.pin, [ax, az] = h.tee, L = Math.hypot(bx - ax, bz - az);
+      if (L > 40) canyonRibbon(pts.slice(Math.round(pts.length * .22), Math.max(2, pts.length - 4)), 13, fwM, .12).material.zOffset = -2;   // the fairway: from out past the tees up to the green
+      if (!PG) { drape(bx, bz, 8, 7, greenM, .2); drape(bx - 8.5, bz + 3, 3.4, 2.4, sandM, .22); drape(ax, az, 3.2, 3.2, greenM, .2); } });
+    if (PG) { (PG.green || []).forEach(r => drapePoly(r, greenM, .2)); (PG.tee || []).forEach(r => drapePoly(r, greenM, .18)); (PG.bunker || []).forEach(r => drapePoly(r, sandM, .22));
+      const pondM = mat('#3f8f96', { spec:.6 }); pondM.zOffset = -3; (PG.water_hazard || []).forEach(r => drapePoly(r, pondM, .15)); }
     const club = (x, side, name, col, sub) => { const z = floorZ(x, side); if (z == null) return; const y = H(x, z) - .2, f = side < 0 ? 0 : Math.PI, fz = side < 0 ? 1 : -1;
       finish(at(box(12, 3.6, 7, mat(col)), x, y + 1.8, z)); finish(at(box(13.4, .5, 8.4, mat('#5a4a3e')), x, y + 3.8, z)); addBox(x, z, 6, 3.5, y + 4.05, y - 1, { block:true });
       finish(at(box(8, .14, 2.6, mat('#d8d0c0')), x, y + 2.9, z + fz * 4.6)); [-3.6, 3.6].forEach(dx => finish(at(box(.2, 2.9, .2, mat('#5a4a3e')), x + dx, y + 1.45, z + fz * 5.7)));   // the porch
@@ -6195,9 +6270,14 @@ function canyonExtras({ H, PARK, trail, HOLES, floorZ }) {
         cp.push(at(box(1.4, .7, 2.2, mat('#f4f4ee')), cx, cy + .75, cz), at(box(1.5, .1, 2.3, mat('#2f6a3a')), cx, cy + 2.05, cz), at(box(1.2, .6, .5, mat('#2a2f36')), cx, cy + 1.3, cz - .4));
         [[-.7, -.75], [.7, -.75], [-.7, .75], [.7, .75]].forEach(([dx, dz]) => cp.push(at(box(.12, 1.3, .12, mat('#9a9a9a')), cx + dx * .9, cy + 1.4, cz + dz)));
         finish(merge(cp)).rotation.y = .3 * s; }); };
-    club(-232, -1, 'CANYON SPRINGS GOLF COURSE', '#e8dcc4', '18 holes beneath the Perrine Bridge');
-    club(586, 1, 'BLUE LAKES COUNTRY CLUB', '#d8e4e8', 'Members only, please!');
-    tip(-205, floorZ(-205, -1) ?? PARK[1], 6, 'Canyon Springs Golf Course: 18 holes right down on the canyon floor, with the Perrine Bridge high overhead. Mind the flying golf balls!'); }
+    // each clubhouse stands beside its course's first tee (which course a hole is on: inside which outline)
+    const inPoly = (x, z, ring) => { let o = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [xi, zi] = ring[i], [xj, zj] = ring[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) o = !o; } return o; };
+    const firstTee = name => { const ring = CANYON_GOLF && CANYON_GOLF.courses && Object.entries(CANYON_GOLF.courses).find(([n]) => n.includes(name)); if (!ring) return null; const h = HOLES.find(h => h.ref === '1' && inPoly(h.tee[0], h.tee[1], ring[1])); return h ? h.tee : null; };
+    const clubAt = (name, fallX, side) => { const t = firstTee(name); if (!t) return [fallX, side]; const rv = canyonRiverAt(t[0]); return [t[0] - 16, rv && t[1] > rv.z ? 1 : -1]; };
+    const [csx, css] = clubAt('Canyon Springs', -232, -1), [blx, bls] = clubAt('Blue Lakes', 586, 1);
+    club(csx, css, 'CANYON SPRINGS GOLF COURSE', '#e8dcc4', '18 holes down on the canyon floor');
+    club(blx, bls, 'BLUE LAKES COUNTRY CLUB', '#d8e4e8', 'Members only, please!');
+    tip(csx + 6, floorZ(csx + 6, css) ?? PARK[1], 6, 'Canyon Springs Golf Course: 18 holes right down on the canyon floor, with basalt cliffs all round. Mind the flying golf balls!'); }
   // ---- the Canyon Rim Trail railing: a dark steel rail along the canyon side of the path. It stops a walk, but a good hop gets over it (careful!)
   { const pts = []; for (let i = 0; i < trail.length - 1; i++) for (let k = 0; k < 3; k++) pts.push([lerp(trail[i][0], trail[i + 1][0], k / 3), lerp(trail[i][1], trail[i + 1][1], k / 3)]);
     const skip = x => Math.abs(x - 5.3 * CK) < 15 || Math.abs(x - CN_KNIEVEL[0]) < 27 * CK || Math.abs(x + 14 * CK) < 9 || Math.abs(x - (CN_SHOSH - 12 * CK)) < 9 || Math.abs(x - CN_PCF[0]) < 6;
@@ -6330,6 +6410,54 @@ function canyonExtras({ H, PARK, trail, HOLES, floorZ }) {
         else if (J.st === 'land') { can.scaling.y = Math.max(.05, can.scaling.y - dt * .6); can.position.y = -(1 - can.scaling.y) * 3; c.root.position.y = J.t > 2.6 ? 0 : Math.abs(Math.sin(J.t * 7)) * .25;   // canopy flops down; a happy hop
           if (J.t <= 0) { J.st = 'wait'; J.t = rnd(12, 24); n.setEnabled(false); can.position.y = 0; can.scaling.setAll(1); } }
         n.position.set(J.x, J.y, J.z); n.rotation.set(0, J.yaw, J.st === 'fly' ? -angDiff(J.yaw, Math.atan2(lzx - J.x, lzz - J.z)) * .15 : 0); }); }); }
+  // ---- white sturgeon: giant, gentle, prehistoric fish with rows of bony plates, cruising the deep holes. Shoshone Falls stops them, so they
+  // live only below it. Now and then one leaps clean out of the water, as white sturgeon really do
+  { const skin = mat('#8c887a', { spec:.35, emit:'#262620' }), belly = mat('#e4dccb', { emit:'#302e28' }), scute = mat('#f2ecd8', { emit:'#302e28' }), eyeM = mat('#141414', { spec:.9 }), shine = mat('#ffffff', { emit:'#ffffff' }), finM = mat('#77736a', { emit:'#1e1e1a' });
+    const make = () => { const n = node('sturgeon'), parts = [];
+      const p = (m, x, y, z, sx, sy, sz, mt, rx = 0, ry = 0, rz = 0) => { m.position.set(x, y, z); m.scaling.set(sx, sy, sz); m.rotation.set(rx, ry, rz); m.material = mt; parts.push(m); };
+      p(sphere(1, 14), 0, 0, 0, 1.1, 1.05, 5, skin); p(sphere(1, 12), 0, -.2, .15, .95, .7, 4.5, belly);   // a long torpedo of a body
+      p(sphere(1, 12), 0, -.04, 2.25, .82, .72, 1.5, skin); p(sphere(1, 10), 0, -.1, 3.0, .44, .3, 1.1, skin, -.1);   // the head and its long shovel snout
+      [-.15, -.05, .05, .15].forEach(bx => p(cylT(.05, .04, .34, 5), bx, -.36, 2.78, 1, 1, 1, belly));   // four whiskery barbels under the snout
+      [-1, 1].forEach(s => { p(sphere(.24, 10), s * .37, .12, 2.42, 1, 1, 1, eyeM); p(sphere(.09, 6), s * .43, .18, 2.5, 1, 1, 1, shine);   // friendly eyes
+        p(box(.75, .05, .45), s * .62, -.32, 1.35, 1, 1, 1, finM, 0, s * .5, s * .35); p(box(.4, .05, .3), s * .4, -.42, -1.1, 1, 1, 1, finM, 0, s * .4, s * .3); });
+      for (let k = 0; k < 9; k++) { const z = -1.9 + k * .46, f = Math.sqrt(Math.max(0, 1 - (z / 2.5) ** 2));   // the bony plates: a row down the back and one down each side
+        p(box(.12, .1, .12), 0, .525 * f + .01, z, 1, 1, 1, scute, 0, .785, 0); [-1, 1].forEach(s => p(box(.04, .09, .09), s * .55 * f, .04, z, 1, 1, 1, scute, .785, 0, 0)); }
+      p(box(.05, .36, .55), 0, .5, -1.85, 1, 1, 1, finM, -.35);
+      const body = merge(parts); body.parent = n; own(body);
+      const tn = new BABYLON.TransformNode('tail', scene); tn.parent = n; tn.position.z = -2.4;
+      const up = box(.05, .4, 1.15, finM), dn = box(.05, .3, .55, finM); up.position.set(0, .28, -.42); up.rotation.x = -.55; dn.position.set(0, -.14, -.22); dn.rotation.x = .6;   // the shark-like tail, its top lobe long
+      const tail = merge([up, dn]); tail.parent = tn; own(tail); n.setEnabled(false); return { n, tn }; };
+    const fish = []; CN_HOLES.forEach(([hx, hr], hi) => { const rv = canyonRiverAt(hx); if (!rv) return;
+      for (let k = 0; k < (hi === 1 ? 3 : 2); k++) { const f = make(), sc = rnd(.85, 1.25); f.n.scaling.setAll(sc); fish.push({ ...f, cx:hx + rnd(-.2, .2) * hr, cz:rv.z, ax:Math.min(hr * .55, 46), az:(rv.hi - rv.lo) * rnd(.12, .25), ph:rnd(0, 6.28), w:rnd(.05, .09) * (k % 2 ? 1 : -1), wag:rnd(0, 6) }); } });
+    let toldDive = false;
+    LV.anims.push(dt => { for (const f of fish) { f.ph += f.w * dt; const x = f.cx + Math.cos(f.ph) * f.ax, z = f.cz + Math.sin(f.ph) * f.az, near = Math.hypot(x - camera.position.x, z - camera.position.z) < 150;
+        f.n.setEnabled(near); if (!near) continue; const wy = canyonWaterAt(x, z), y = Math.min(wy - 1.8, H(x, z) + 1.6);
+        f.n.position.set(x, y, z); f.n.rotation.y = Math.atan2(-Math.sin(f.ph) * f.ax * f.w, Math.cos(f.ph) * f.az * f.w); f.tn.rotation.y = Math.sin(LV.t * 2.4 + f.wag) * .35; f.n.rotation.z = Math.sin(LV.t * 2.4 + f.wag) * .04;
+        if (!toldDive && P.diving && Math.hypot(P.x - x, P.z - z) < 10 && Math.abs(P.y - y) < 6) { toldDive = true; squatchy.cheer = 1.5; toast('A white sturgeon! A living fossil: sturgeon swam with the dinosaurs, grow longer than a canoe and live over 100 years. They can\'t get past Shoshone Falls, so this is as far up the Snake as they go.', 7); } } });
+    // the leaper: one more sturgeon that bursts out of the water near Squatchy, then crashes back in
+    { const B = make(), J = { t:rnd(14, 26), u:-1 }; let toldJump = false;
+      LV.anims.push(dt => { if (state !== 'play') return;
+        if (J.u < 0) { J.t -= dt; if (J.t > 0 || P.diving) return; J.t = rnd(22, 40);
+          const hole = CN_HOLES.find(([hx, hr]) => Math.abs(P.x - hx) < hr + 60); if (!hole) return;
+          for (let k = 0; k < 8; k++) { const a = rnd(0, 6.28), d = rnd(12, 26), x = P.x + Math.cos(a) * d, z = P.z + Math.sin(a) * d; if (!canyonWet(x, z) || H(x, z) > canyonWaterAt(x, z) - 3) continue;
+            J.x = x; J.z = z; J.y0 = canyonWaterAt(x, z); J.dir = rnd(0, 6.28); J.u = 0; B.n.setEnabled(true); B.n.scaling.setAll(1.15); splashAt(x, z, { d:2.4, grow:3.5, drops:14 }); sfx.splash && sfx.splash(); break; } return; }
+        J.u += dt / 1.7; const u = Math.min(1, J.u), dx = Math.sin(J.dir), dz = Math.cos(J.dir);
+        B.n.position.set(J.x + dx * u * 5, J.y0 - 2.5 + 6 * 4 * u * (1 - u), J.z + dz * u * 5); B.n.rotation.set(-1.2 + u * 2.4, J.dir, Math.sin(u * 3.1) * .9); B.tn.rotation.y = Math.sin(LV.t * 9) * .4;
+        if (u >= 1) { J.u = -1; B.n.setEnabled(false); splashAt(J.x + dx * 5, J.z + dz * 5, { d:3, grow:4.5, drops:18 }); sfx.splash && sfx.splash();
+          if (!toldJump) { toldJump = true; toast('Whoa! A giant white sturgeon jumped! Grab the scuba tank at Centennial Waterfront Park and dive down to meet them.', 5.5); } } }); } }
+  // ---- a spare scuba tank from cousin Bob by the Paddle Shack, with a dive flag: pick it up to stay under as long as you like
+  { const [px, pz] = PARK, rv = canyonRiverAt(px), tx = px + 1.2, tz = (rv ? rv.lo : pz) - 5, ty = H(tx, tz);
+    const tank = node('tank'); tank.position.set(tx, ty, tz);
+    const tb = kid(cylT(.62, .62, 1.5, 14), tank, 0, .95, 0); tb.material = mat('#f4c21c', { spec:.6 }); const tv = kid(cylT(.24, .3, .3, 10), tank, 0, 1.85, 0); tv.material = mat('#8a8f96', { spec:.8 });
+    const rack = kid(box(1.2, .2, 1.2), tank, 0, .1, 0); rack.material = mat('#7a5a3a');
+    const mask = kid(sphere(.7, 10), tank, .55, .5, .3); mask.scaling.set(1, .55, .5); mask.material = mat('#3aa8e8', { spec:.7 });
+    const pole = kid(cylT(.08, .08, 3.6, 6), tank, -1.2, 1.8, 0); pole.material = mat('#e8e8e8');
+    const flag = kid(box(.05, .9, 1.3), tank, -1.2, 3.1, .66); flag.material = mat('#e8262a'); const sl = kid(box(.1, .18, 1.45), flag, 0, 0, 0); sl.rotation.x = -.6; sl.material = mat('#ffffff'); sl.scaling.set(1, 1, .98);
+    signBoard(tx + 2.6, ty + 1.9, tz, 3.6, 1.4, Math.PI / 2, [['DIVE IN!', 30], ['Scuba tank · sturgeon below', 18]], '#c8262a');
+    let got = false; LV.anims.push(dt => { tb.rotation.y += dt * .5; if (got || state !== 'play' || P.mode !== 'walk' || Math.hypot(P.x - tx, P.z - tz) > 2.2) return;
+      got = true; LV.scuba = true; tb.setEnabled(false); tv.setEnabled(false); mask.setEnabled(false); sfx.present && sfx.present(); squatchy.cheer = 1.5;
+      toast(`Cousin Bob's spare scuba tank! Now Squatchy can stay under as long as he likes. Swim out over the deep pools and ${isTouch ? 'hold Dive' : 'hold Shift'} to go down and meet the sturgeon.`, 6); }); }
+
 }
 /* ---- the kayak trip: rent a kayak at the Paddle Shack, paddle upriver under the bridge, carry it round Pillar Falls (the portage), paddle on to
    the foot of Shoshone Falls. It's a ride like the moose: hop out near a bank and Squatchy lifts it over his head; walk into the water and he hops back in ---- */
