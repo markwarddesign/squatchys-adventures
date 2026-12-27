@@ -346,7 +346,7 @@
 
 <div class="overlay" id="pause"><div class="card"><div class="side"><div class="logo" data-logo></div><div class="pLabel">Paused</div>
   <div class="btns"><button class="big" id="resumeBtn">▶&nbsp; Resume</button><button class="big alt" id="restartBtn">↻&nbsp; Start over</button><button class="big home" id="toMapBtn">⌂&nbsp; Squatch Valley</button><button class="big home" id="travelBtn">🗺&nbsp; Map</button><button class="big home" id="pauseClub">‹&nbsp; Game Clubhouse</button></div>
-  <p class="keys"><button class="howBtn" id="pauseHow">🎮 How to play</button></p></div>
+  <p class="keys"><button class="howBtn" id="pauseHow">🎮 How to play</button> <button class="howBtn" id="fpsBtn"></button></p></div>
   <div class="info"><div id="pauseCh"></div><h2 id="pauseSub"></h2><p id="pauseStory"></p><div class="goals" id="pauseGoals"></div><div class="pStats" id="pauseStats"></div></div>
 </div></div>
 
@@ -448,7 +448,7 @@ const sfx = {
 /* ---------------- engine + scene ---------------- */
 const canvas = $('c');
 const engine = new BABYLON.Engine(canvas, true, { stencil:true, preserveDrawingBuffer:false }, false);
-engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 1.75));
+engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, matchMedia('(pointer: coarse)').matches ? 1.5 : 1.75));   // phones draw a few less pixels: they run cooler, and their small screens hardly show it
 addEventListener('resize', () => { engine.resize(); if (state === 'map') drawMap(); });
 const scene = new BABYLON.Scene(engine);
 scene.clearColor = new BABYLON.Color4(.62, .84, .93, 1);
@@ -467,6 +467,22 @@ sun.autoUpdateExtends = false; sun.orthoLeft = -38; sun.orthoRight = 38; sun.ort
 const SUN_DIR = sun.direction.normalizeToNew();
 const shadows = new BABYLON.ShadowGenerator(matchMedia('(pointer: coarse)').matches ? 1024 : 2048, sun);
 shadows.useBlurExponentialShadowMap = true; shadows.blurKernel = 10; shadows.depthScale = 60; shadows.setDarkness(.35);
+// the shadow map only covers a 76 m square round Squatchy, so only draw the things that can cast into it. Every caster is remembered; a few times a
+// second the map's list is refilled with the ones near enough (measured across the sun's view). Big levels have hundreds of casters far away
+const CASTERS = new Set();
+{ const add = shadows.addShadowCaster.bind(shadows), rem = shadows.removeShadowCaster.bind(shadows);
+  shadows.addShadowCaster = (m, kids = true) => { CASTERS.add(m); if (kids) m.getChildMeshes(false).forEach(c => CASTERS.add(c)); add(m, kids); return shadows; };
+  shadows.removeShadowCaster = (m, kids = true) => { CASTERS.delete(m); if (kids) m.getChildMeshes(false).forEach(c => CASTERS.delete(c)); rem(m, kids); return shadows; }; }
+let castT = 0;
+function cullCasters(dt) {
+  if ((castT -= dt) > 0) return; castT = .2;
+  const list = shadows.getShadowMap().renderList, c = sun.position.add(SUN_DIR.scale(100)), out = [];
+  for (const m of CASTERS) { if (m.isDisposed()) { CASTERS.delete(m); continue; }
+    if (m.thinInstanceCount > 0 || (m.instances && m.instances.length)) { out.push(m); continue; }   // the sources of copied meshes (trees, grass, rocks) stand far off: their copies are everywhere
+    const bs = m.getBoundingInfo().boundingSphere, dx = bs.centerWorld.x - c.x, dy = bs.centerWorld.y - c.y, dz = bs.centerWorld.z - c.z, along = dx * SUN_DIR.x + dy * SUN_DIR.y + dz * SUN_DIR.z;
+    if (Math.hypot(dx - along * SUN_DIR.x, dy - along * SUN_DIR.y, dz - along * SUN_DIR.z) < 56 + bs.radiusWorld) out.push(m); }
+  list.length = 0; for (const m of out) list.push(m);
+}
 const glow = new BABYLON.GlowLayer('glow', scene, { mainTextureSamples:1, blurKernelSize:matchMedia('(pointer: coarse)').matches ? 16 : 32 }); glow.intensity = .6;
 /* ---- a round little world: on the Moon every material bends the scene round a ball centred under the camera's target, and the ground is a tile
    that repeats every P metres, so walk (or drive) far enough one way and you come back round to where you started. Physics stays flat. ---- */
@@ -507,7 +523,7 @@ pipe.samples = LOW_END ? 1 : 4; pipe.fxaaEnabled = LOW_END;
 pipe.imageProcessingEnabled = true;
 { const ip = pipe.imageProcessing; ip.toneMappingEnabled = true; ip.toneMappingType = BABYLON.ImageProcessingConfiguration.TONEMAPPING_ACES; ip.exposure = 1.25; ip.contrast = 1.12;
   ip.vignetteEnabled = true; ip.vignetteWeight = 1.4; ip.vignetteStretch = .3; ip.vignetteColor = new BABYLON.Color4(.15, .08, .02, 0); }
-pipe.bloomEnabled = true; pipe.bloomThreshold = .85; pipe.bloomWeight = .22; pipe.bloomKernel = 48; pipe.bloomScale = .5;
+pipe.bloomEnabled = !LOW_END; pipe.bloomThreshold = .85; pipe.bloomWeight = .22; pipe.bloomKernel = 48; pipe.bloomScale = .5;
 const lantern = new BABYLON.PointLight('lantern', new V3(0, 3, 0), scene);
 lantern.diffuse = hex('#ffd59a'); lantern.specular = C3.Black(); lantern.range = 18; lantern.intensity = .9; lantern.setEnabled(false);
 const fireLight = new BABYLON.PointLight('fire', new V3(0, 2, 0), scene);
@@ -9483,6 +9499,10 @@ function loadPlace(p) {
   // static scenery never moves: skip recomputing its matrices every frame
   const isDyn = n => { for (let q = n; q && q !== LV.root; q = q.parent) if (q.metadata && q.metadata.dyn) return true; return false; };
   LV.root.getChildMeshes(false).forEach(m => { if (!isDyn(m)) m.freezeWorldMatrix(); });
+  // phones: small things far off (a crystal, a critter's ear, a fence post across the valley) are a speck on a small screen but cost a full draw
+  // each, so they stop drawing past a distance: tiny things past 75 m, small things past 150 m. Big scenery and copied meshes (grass, trees) always draw
+  if (LOW_END) LV.root.getChildMeshes(false).forEach(m => { if (!(m instanceof BABYLON.Mesh) || m.thinInstanceCount > 0 || !m.getTotalVertices() || m.getLODLevels().length) return;
+    m.computeWorldMatrix(true); const r = m.getBoundingInfo().boundingSphere.radiusWorld; if (r < 1.2) m.addLODLevel(75, null); else if (r < 3.5) m.addLODLevel(150, null); });
   if (!LV.cp) LV.cp = { x:0, y:0, z:0, face:0 };
   placeAt(LV.cp, LV.cp.mode);
   if (LV.hub || LV.hub2) LV.cp = LV.home;
@@ -9619,8 +9639,14 @@ function flightEnd() { const F = FL; if (!F) return; FL = null; squatchy.root.se
 $('flight').addEventListener('pointerdown', e => { e.stopPropagation(); tripSkip(); });   // tap to skip
 addEventListener('pointerdown', () => { if (state === 'flight') tripSkip(); });
 addEventListener('keydown', e => { if (state === 'flight' && !e.repeat) tripSkip(); });
+// frame rate: never faster than 60 (some phones and laptops refresh at 120, which doubles the work for nothing), and on phones 30 to save
+// battery and heat unless the player picks Smooth in the pause menu. The game's physics runs on its own fixed step, so it plays the same
+let lastFrame = 0;
+const fpsCap = () => LOW_END && !(SAVE && SAVE.smooth) ? 30 : 60;
 engine.runRenderLoop(() => {
-  const dt = Math.min(engine.getDeltaTime() / 1000, .1);
+  const now = performance.now(); if (now - lastFrame < 1000 / fpsCap() - 3) return;
+  const dt = Math.min((now - lastFrame) / 1000, .1); lastFrame = now;
+  if (LV) { cullCasters(dt); const g = !CURVE.on && (!LOW_END || !!(LV.place && GLOW_ALL.has(LV.place.id))); if (glow.isEnabled !== g) glow.isEnabled = g; }   // phones only glow in the dark places (the cave, the camp at night, the grotto)
   if (state === 'loading') { scene.render(); return; }
   if (state === 'flight') { flightTick(dt); if (LV) scene.render(); return; }
   if (state === 'map' || !LV) { if (state === 'map') animMap(dt); return; }
@@ -10012,7 +10038,7 @@ function storyOnArrive(p) {
 }
 function togglePause() {
   if (state === 'play') {
-    state = 'paused'; const p = LV.place;
+    state = 'paused'; const p = LV.place; fpsLabel();
     $('pauseSub').textContent = p.name; { const ch = CHAPTERS[p.id]; const a = actOf(p.id); $('pauseCh').textContent = ch ? (a ? a.n + ' · ' : '') + ch.t : p.where || ''; $('pauseStory').textContent = ch ? ch.s : (p.blurb || ''); }
     { const tile = (ic, v, l) => `<div><i>${ic}</i><b>${v}</b><small>${l}</small></div>`, chDone = PLACES.filter(q => SAVE.done[q.id]).length, trips = WORLDS.filter(w => SAVE.done[w.id] || (SAVE.secrets && SAVE.secrets[w.id])).length;
       $('pauseStats').innerHTML = (LV.hub || LV.hub2 ? '' : tile('🌰', `${LV.conesGot}/3`, 'Pinecones here')) + tile('🫐', LV.berriesGot || 0, 'Berries') + tile('📖', `${chDone}/${PLACES.length}`, 'Chapters done') + tile('🧭', `${trips}/${WORLDS.length}`, 'Side trips found'); }
@@ -10044,6 +10070,8 @@ let howFrom = null;
 function openHow(from) { howFrom = from; $('howGrid').innerHTML = HOWTO[isTouch ? 'touch' : 'keys'].map(([ic, t, rows]) => `<div class="howCard"><h4><i>${ic}</i>${t}</h4>${rows.map(([a, b]) => `<div class="howRow"><span>${a}</span><span>${b}</span></div>`).join('')}</div>`).join(''); $(from).classList.remove('on'); $('howto').classList.add('on'); }
 $('titleHow').onclick = () => { sfx.click(); openHow('title'); };
 $('pauseHow').onclick = () => { sfx.click(); openHow('pause'); };
+let fpsLabel = () => {}; { const fb = $('fpsBtn'), lab = fpsLabel = () => { fb.textContent = SAVE && SAVE.smooth ? '✨ Smooth (uses more battery)' : '🔋 Battery saver on'; };
+  fb.style.display = LOW_END ? '' : 'none'; lab(); fb.onclick = () => { sfx.click(); SAVE.smooth = !SAVE.smooth; persist(); lab(); }; }
 $('howBack').onclick = () => { sfx.click(); $('howto').classList.remove('on'); if (howFrom) $(howFrom).classList.add('on'); };
 function setKeyText() { return;
   $('titleKeys').innerHTML = isTouch
