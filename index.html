@@ -6412,27 +6412,44 @@ function canyonExtras({ H, PARK, trail, HOLES, floorZ }) {
         n.position.set(J.x, J.y, J.z); n.rotation.set(0, J.yaw, J.st === 'fly' ? -angDiff(J.yaw, Math.atan2(lzx - J.x, lzz - J.z)) * .15 : 0); }); }); }
   // ---- white sturgeon: giant, gentle, prehistoric fish with rows of bony plates, cruising the deep holes. Shoshone Falls stops them, so they
   // live only below it. Now and then one leaps clean out of the water, as white sturgeon really do
-  { const skin = mat('#8c887a', { spec:.35, emit:'#262620' }), belly = mat('#e4dccb', { emit:'#302e28' }), scute = mat('#f2ecd8', { emit:'#302e28' }), eyeM = mat('#141414', { spec:.9 }), shine = mat('#ffffff', { emit:'#ffffff' }), finM = mat('#77736a', { emit:'#1e1e1a' });
+  { const scute = mat('#d8d4c4', { spec:.4, emit:'#2a2a26' }), eyeM = mat('#141414', { spec:.9 }), shine = mat('#ffffff', { emit:'#ffffff' }), mouthM = mat('#3a2e2e'), barbM = mat('#e8dcc8', { emit:'#302c26' });
+    const finM = mat('#6c736c', { spec:.2, emit:'#242824' }); finM.backFaceCulling = false; finM.twoSidedLighting = true;
+    const skinM = new BABYLON.StandardMaterial('sturgeonM', scene); skinM.diffuseColor = C3.White(); skinM.specularColor = new C3(.25, .25, .25); skinM.emissiveColor = new C3(.1, .1, .1); LV.disposables.push(skinM);
+    // the body, lofted through cross-sections from the tail stalk to the tip of the long shovel snout: thick in front, slim behind, flat-bellied
+    const SEC = [[-2.62, .05, .07, .34], [-2.35, .11, .15, .2], [-1.85, .22, .27, .07], [-1.1, .4, .43, .01], [-.2, .5, .52, 0], [.8, .53, .5, 0], [1.55, .49, .42, -.02], [2.05, .41, .31, -.06], [2.45, .3, .19, -.08], [2.8, .2, .1, -.05], [3.05, .09, .05, -.01]];
+    const back = [.5, .55, .5], side = [.72, .74, .68], belly = [.95, .92, .85];
+    const bodyMesh = () => { const RS = 18, pos = [], col = [], idx = [];
+      SEC.forEach(([z, w, h, yc]) => { for (let k = 0; k <= RS; k++) { const a = k / RS * 6.283, sn = Math.sin(a); pos.push(Math.cos(a) * w, yc + sn * h * (sn < 0 ? .8 : 1), z);
+        const t = sstep(-.55, .75, sn), c = t < .5 ? belly.map((v, i) => lerp(v, side[i], t * 2)) : side.map((v, i) => lerp(v, back[i], t * 2 - 1)); col.push(c[0], c[1], c[2], 1); } });
+      for (let j = 0; j < SEC.length - 1; j++) for (let k = 0; k < RS; k++) { const a = j * (RS + 1) + k, b = a + RS + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+      const cap = (j, z, y, c, flip) => { const ci = pos.length / 3; pos.push(0, y, z); col.push(c[0], c[1], c[2], 1); for (let k = 0; k < RS; k++) { const a = j * (RS + 1) + k; flip ? idx.push(a, ci, a + 1) : idx.push(a, a + 1, ci); } };
+      cap(0, -2.66, .36, side, true); cap(SEC.length - 1, 3.1, -.01, side, false);
+      const me = new BABYLON.Mesh('sturgeon', scene), vd = new BABYLON.VertexData(), nor = []; BABYLON.VertexData.ComputeNormals(pos, idx, nor); vd.positions = pos; vd.indices = idx; vd.normals = nor; vd.colors = col; vd.applyToMesh(me); me.material = skinM; return me; };
+    // a thin fin: a flat outline, seen from both sides
+    const fin = pts => { const pos = [], idx = []; pts.forEach(p => pos.push(...p)); for (let i = 1; i < pts.length - 1; i++) idx.push(0, i, i + 1); const me = new BABYLON.Mesh('fin', scene), vd = new BABYLON.VertexData(), nor = []; BABYLON.VertexData.ComputeNormals(pos, idx, nor); vd.positions = pos; vd.indices = idx; vd.normals = nor; vd.uvs = pts.flatMap(q => [q[0] + q[2], q[1]]); vd.applyToMesh(me); me.material = finM; return me; };
     const make = () => { const n = node('sturgeon'), parts = [];
-      const p = (m, x, y, z, sx, sy, sz, mt, rx = 0, ry = 0, rz = 0) => { m.position.set(x, y, z); m.scaling.set(sx, sy, sz); m.rotation.set(rx, ry, rz); m.material = mt; parts.push(m); };
-      p(sphere(1, 14), 0, 0, 0, 1.1, 1.05, 5, skin); p(sphere(1, 12), 0, -.2, .15, .95, .7, 4.5, belly);   // a long torpedo of a body
-      p(sphere(1, 12), 0, -.04, 2.25, .82, .72, 1.5, skin); p(sphere(1, 10), 0, -.1, 3.0, .44, .3, 1.1, skin, -.1);   // the head and its long shovel snout
-      [-.15, -.05, .05, .15].forEach(bx => p(cylT(.05, .04, .34, 5), bx, -.36, 2.78, 1, 1, 1, belly));   // four whiskery barbels under the snout
-      [-1, 1].forEach(s => { p(sphere(.24, 10), s * .37, .12, 2.42, 1, 1, 1, eyeM); p(sphere(.09, 6), s * .43, .18, 2.5, 1, 1, 1, shine);   // friendly eyes
-        p(box(.75, .05, .45), s * .62, -.32, 1.35, 1, 1, 1, finM, 0, s * .5, s * .35); p(box(.4, .05, .3), s * .4, -.42, -1.1, 1, 1, 1, finM, 0, s * .4, s * .3); });
-      for (let k = 0; k < 9; k++) { const z = -1.9 + k * .46, f = Math.sqrt(Math.max(0, 1 - (z / 2.5) ** 2));   // the bony plates: a row down the back and one down each side
-        p(box(.12, .1, .12), 0, .525 * f + .01, z, 1, 1, 1, scute, 0, .785, 0); [-1, 1].forEach(s => p(box(.04, .09, .09), s * .55 * f, .04, z, 1, 1, 1, scute, .785, 0, 0)); }
-      p(box(.05, .36, .55), 0, .5, -1.85, 1, 1, 1, finM, -.35);
-      const body = merge(parts); body.parent = n; own(body);
-      const tn = new BABYLON.TransformNode('tail', scene); tn.parent = n; tn.position.z = -2.4;
-      const up = box(.05, .4, 1.15, finM), dn = box(.05, .3, .55, finM); up.position.set(0, .28, -.42); up.rotation.x = -.55; dn.position.set(0, -.14, -.22); dn.rotation.x = .6;   // the shark-like tail, its top lobe long
-      const tail = merge([up, dn]); tail.parent = tn; own(tail); n.setEnabled(false); return { n, tn }; };
+      const p = (m, x, y, z, sx, sy, sz, mt, rx = 0, ry = 0, rz = 0) => { m.position.set(x, y, z); m.scaling.set(sx, sy, sz); m.rotation.set(rx, ry, rz); m.material = mt; parts.push(m); return m; };
+      // the bony plates (scutes): a ridge of pointed plates down the back, getting smaller toward the tail, and a neat row along each side
+      for (let k = 0; k < 12; k++) { const z = 1.35 - k * .27, f = Math.sqrt(Math.max(0, 1 - ((z - .3) / 2.95) ** 2)), sz = lerp(1, .55, k / 11); p(sphere(1, 3), 0, .51 * f + .015, z, .1 * sz, .12 * sz, .16 * sz, scute); }
+      for (let k = 0; k < 15; k++) { const z = 1.3 - k * .25, f = Math.sqrt(Math.max(0, 1 - ((z - .3) / 2.95) ** 2)); [-1, 1].forEach(s => p(sphere(1, 3), s * .52 * f, .06, z, .035, .07, .09, scute)); }
+      [-1, 1].forEach(s => { p(sphere(.2, 10), s * .37, .1, 1.95, 1, 1, 1, eyeM); p(sphere(.07, 6), s * .43, .15, 2.0, 1, 1, 1, shine);   // small friendly eyes, set high on the head
+        parts.push(fin([[s * .42, -.27, 1.4], [s * 1.0, -.34, .62], [s * .9, -.34, .42], [s * .42, -.29, .9]]));   // big low pectoral fins
+        parts.push(fin([[s * .28, -.33, -1.0], [s * .56, -.39, -1.45], [s * .46, -.39, -1.58], [s * .26, -.32, -1.3]])); });   // and the little pelvic fins
+      [-.12, -.04, .04, .12].forEach(bx => p(cylT(.035, .025, .26, 5), bx, -.2, 2.55, 1, 1, 1, barbM, .25));   // four whiskery barbels in a row under the snout
+      p(sphere(.22, 10), 0, -.31, 2.02, 1.1, .22, .7, mouthM);   // the soft mouth underneath, well behind the barbels
+      parts.push(fin([[0, .25, -1.65], [0, .52, -1.95], [0, .44, -2.15], [0, .22, -2.2]]), fin([[0, -.22, -1.75], [0, -.46, -2.0], [0, -.4, -2.15], [0, -.16, -2.25]]));   // the dorsal fin far back, and the anal fin under it
+      const body = bodyMesh(); body.parent = n; own(body);
+      const bits = merge(parts); bits.parent = n; own(bits);
+      // the tail: shark-like, the body's line sweeping on up into a long top lobe, with a short lower lobe
+      const tn = new BABYLON.TransformNode('tail', scene); tn.parent = n; tn.position.set(0, .3, -2.42);
+      const tail = merge([fin([[0, -.04, .14], [0, .12, .14], [0, .78, -.88], [0, .64, -.98], [0, .08, -.42], [0, -.06, -.2]]), fin([[0, -.04, .1], [0, .04, -.3], [0, -.4, -.56], [0, -.5, -.44], [0, -.14, .04]])]);
+      tail.parent = tn; own(tail); n.setEnabled(false); return { n, tn }; };
     const fish = []; CN_HOLES.forEach(([hx, hr], hi) => { const rv = canyonRiverAt(hx); if (!rv) return;
       for (let k = 0; k < (hi === 1 ? 3 : 2); k++) { const f = make(), sc = rnd(.85, 1.25); f.n.scaling.setAll(sc); fish.push({ ...f, cx:hx + rnd(-.2, .2) * hr, cz:rv.z, ax:Math.min(hr * .55, 46), az:(rv.hi - rv.lo) * rnd(.12, .25), ph:rnd(0, 6.28), w:rnd(.05, .09) * (k % 2 ? 1 : -1), wag:rnd(0, 6) }); } });
     let toldDive = false;
     LV.anims.push(dt => { for (const f of fish) { f.ph += f.w * dt; const x = f.cx + Math.cos(f.ph) * f.ax, z = f.cz + Math.sin(f.ph) * f.az, near = Math.hypot(x - camera.position.x, z - camera.position.z) < 150;
         f.n.setEnabled(near); if (!near) continue; const wy = canyonWaterAt(x, z), y = Math.min(wy - 1.8, H(x, z) + 1.6);
-        f.n.position.set(x, y, z); f.n.rotation.y = Math.atan2(-Math.sin(f.ph) * f.ax * f.w, Math.cos(f.ph) * f.az * f.w); f.tn.rotation.y = Math.sin(LV.t * 2.4 + f.wag) * .35; f.n.rotation.z = Math.sin(LV.t * 2.4 + f.wag) * .04;
+        const sw = Math.sin(LV.t * 2.2 + f.wag); f.n.position.set(x, y + Math.sin(LV.t * .45 + f.wag) * .35, z); f.n.rotation.y = Math.atan2(-Math.sin(f.ph) * f.ax * f.w, Math.cos(f.ph) * f.az * f.w) - sw * .06; f.tn.rotation.y = Math.sin(LV.t * 2.2 + f.wag - .9) * .4; f.n.rotation.z = sw * .03;   // a slow S-sway: the head swings one way as the tail sweeps the other
         if (!toldDive && P.diving && Math.hypot(P.x - x, P.z - z) < 10 && Math.abs(P.y - y) < 6) { toldDive = true; squatchy.cheer = 1.5; toast('A white sturgeon! A living fossil: sturgeon swam with the dinosaurs, grow longer than a canoe and live over 100 years. They can\'t get past Shoshone Falls, so this is as far up the Snake as they go.', 7); } } });
     // the leaper: one more sturgeon that bursts out of the water near Squatchy, then crashes back in
     { const B = make(), J = { t:rnd(14, 26), u:-1 }; let toldJump = false;
