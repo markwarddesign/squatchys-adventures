@@ -6023,7 +6023,7 @@ function buildCanyon() {
   if (!CANYON_DEM) { toast('The canyon map did not load. Back to the valley!', 3); LV.cp = { x:0, y:0, z:0, face:0 }; mesa(0, 0, 30, 0, { tess:40 }); return; }
   LV.startSeason = 1; LV.noSeasonTurn = true; LV.startHour = 10.5; LV.grassTint = [1, .55, .2]; LV.grassEmit = '#5a4410';
   LV.swim = true; LV.levelSwim = true; LV.climb = true; LV.glide = true; LV.swimBox = [CN_X0, CN_X1, CN_Z0, CN_Z1];
-  LV.waterTint = '#2a8276'; lookWater().albedoColor = hex(LV.waterTint);   // the Snake runs a deep teal green between the cliffs
+  LV.waterTint = '#2a8276'; lookWater().albedoColor = hex(LV.waterTint); lookWater().environmentIntensity = .42; lookWater().alpha = .92;   // the Snake runs a deep teal green between the cliffs
   // the river steps down its falls, so "the water" is wherever Squatchy is
   Object.defineProperty(LV, 'waterY', { get:() => canyonWaterAt(P.x, P.z), configurable:true });
   LV.cp = { x:-2 * CK, y:0, z:-12 * CK, face:0 };
@@ -9396,6 +9396,12 @@ function lookWater() {
   const m = lookWaterM = new BABYLON.PBRMaterial('lookWater', scene); m.albedoColor = hex('#1f8fb0'); m.metallic = 0; m.roughness = .06; m.alpha = .8; m.backFaceCulling = false; m.environmentIntensity = 1.1; m.diffuseColor = C3.White();
   const b = m.bumpTexture = new BABYLON.Texture('https://assets.babylonjs.com/textures/waterbump.png', scene); b.uScale = b.vScale = 90; b.level = .55;
   scene.onBeforeRenderObservable.add(() => { if (water.material === m) { b.uOffset += engine.getDeltaTime() * .000012; b.vOffset += engine.getDeltaTime() * .000007; } });
+  // the water mirrors this world's own sky and far hills, not the stock studio picture the rest of the scene is lit by (that showed up on the water
+  // as rooms and buildings). A small cube snapshot of just the sky and the ridges, retaken every few seconds from where the camera is
+  const probe = new BABYLON.ReflectionProbe('waterSky', 128, scene); probe.refreshRate = BABYLON.RenderTargetTexture.REFRESHRATE_RENDER_ONCE; m.reflectionTexture = probe.cubeTexture;
+  let k = 0, used = false; scene.onBeforeRenderObservable.add(() => { const u = m.getBindedMeshes().length > 0; if (!u) { used = false; return; } if (used && ++k < 180) return; used = true; k = 0;
+    probe.renderList.length = 0; probe.renderList.push(sky); scene.meshes.forEach(q => { if (q.name === 'ridge' && q.isEnabled()) probe.renderList.push(q); });
+    probe.position.copyFrom(camera.position); probe.cubeTexture.resetRefreshCounter(); });
   return m;
 }
 function applyTheme(th, env) {
