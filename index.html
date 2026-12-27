@@ -272,6 +272,12 @@
     body.touch #stickHint { left:calc(40px + env(safe-area-inset-left)); bottom:calc(30px + env(safe-area-inset-bottom)); }
   }
   @media (max-width:700px) and (min-height:521px) {   /* phones held upright */
+    body.touch #hudL { max-width:calc(100vw - 150px - env(safe-area-inset-left) - env(safe-area-inset-right)); gap:7px; left:calc(10px + env(safe-area-inset-left)); }
+    body.touch #hudR { right:calc(10px + env(safe-area-inset-right)); gap:8px; }
+    body.touch .chip { font-size:16px; padding:4px 10px 4px 6px; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } body.touch .chip svg { width:22px; height:22px; flex:none; }
+    body.touch .chip.small { font-size:14px; padding:6px 10px; }
+    body.touch .round { width:40px; height:40px; font-size:16px; } body.touch #camBtn { width:40px; padding:0; border-radius:50%; } body.touch #camBtn span { display:none; }
+    body.touch #quest:not(.open) { max-width:170px; } body.touch #quest:not(.open) b { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     body.touch #quest:not(.open) li { display:none; } body.touch #quest:not(.open) { width:auto; max-width:62vw; } body.touch #quest:not(.open) b { margin:0; }
     body.touch #quest { z-index:4; top:calc(62px + env(safe-area-inset-top)); bottom:auto; right:calc(10px + env(safe-area-inset-right)); width:min(250px, 62vw); padding:6px 10px; font-size:12px; border-radius:12px; }
     body.touch #quest b { font-size:13px; }
@@ -293,7 +299,7 @@
   <div class="chip small hide" id="hudHide">🌿 Hidden</div>
   <div class="chip small hide" id="hudTrick">🤸 0</div>
 </div>
-<div class="hud" id="hudR"><button class="round wide" id="camBtn" aria-label="Camera">🎥 Free</button><button class="round" id="pauseBtn" aria-label="Pause">II</button></div>
+<div class="hud" id="hudR"><button class="round wide" id="camBtn" aria-label="Camera">🎥<span> Free</span></button><button class="round" id="pauseBtn" aria-label="Pause">II</button></div>
 <div id="toast"></div>
 <div id="banner"><b id="bannerT"></b><span id="bannerS"></span></div>
 <div id="meter"><span id="meterL">Rocket</span><i></i><i></i><i></i></div>
@@ -8336,7 +8342,7 @@ function cycleCam() {
   if (state !== 'play' && state !== 'paused') return;
   camMode = CAM_MODES[(CAM_MODES.indexOf(camMode) + 1) % CAM_MODES.length];
   try { localStorage.setItem('sqAdvCam', camMode); } catch (e) {}
-  $('camBtn').textContent = '🎥 ' + CAM_NAMES[camMode]; sfx.click(); toast('Camera: ' + CAM_NAMES[camMode], 1.2);
+  $('camBtn').innerHTML = '🎥<span> ' + CAM_NAMES[camMode] + '</span>'; sfx.click(); toast('Camera: ' + CAM_NAMES[camMode], 1.2);
   pitch = camMode === 'eye' ? .12 : .36; input.lastCam = -10;
 }
 function toggleMute() { muted = !muted; try { localStorage.setItem('sqAdvMute', muted ? '1' : '0'); } catch (e) {} $('mapMute').textContent = muted ? '✕' : '♪'; toast(muted ? 'Sound off' : 'Sound on', 1); }
@@ -9337,7 +9343,7 @@ function loadPlace(p) {
   $('hudChal').classList.toggle('hide', !p.chal); $('hudTask').classList.toggle('hide', !LV.task);
   $('meter').classList.toggle('on', p.id === 'knievel');
   $('hudTrick').classList.toggle('hide', !(p.id === 'knievel' || p.id === 'frosty'));
-  $('camBtn').textContent = '🎥 ' + CAM_NAMES[camMode];
+  $('camBtn').innerHTML = '🎥<span> ' + CAM_NAMES[camMode] + '</span>';
 }
 
 /* =========================================================
