@@ -467,7 +467,7 @@ sun.autoUpdateExtends = false; sun.orthoLeft = -38; sun.orthoRight = 38; sun.ort
 const SUN_DIR = sun.direction.normalizeToNew();
 const shadows = new BABYLON.ShadowGenerator(matchMedia('(pointer: coarse)').matches ? 1024 : 2048, sun);
 shadows.useBlurExponentialShadowMap = true; shadows.blurKernel = 10; shadows.depthScale = 60; shadows.setDarkness(.35);
-const glow = new BABYLON.GlowLayer('glow', scene, { mainTextureSamples:1, blurKernelSize:32 }); glow.intensity = .6;
+const glow = new BABYLON.GlowLayer('glow', scene, { mainTextureSamples:1, blurKernelSize:matchMedia('(pointer: coarse)').matches ? 16 : 32 }); glow.intensity = .6;
 /* ---- a round little world: on the Moon every material bends the scene round a ball centred under the camera's target, and the ground is a tile
    that repeats every P metres, so walk (or drive) far enough one way and you come back round to where you started. Physics stays flat. ---- */
 const CURVE = { on:false, x:0, z:0, R:100, P:480 };   // R a bit above P / 2π: a gentler curve, and the tile's seam stays round the far side out of sight
@@ -1527,6 +1527,11 @@ function makeClump(base, tip) {
   return m;
 }
 const bladeMat = new BABYLON.StandardMaterial('blades', scene); bladeMat.backFaceCulling = false; bladeMat.specularColor = C3.Black(); bladeMat.diffuseColor = C3.White(); bladeMat.maxSimultaneousLights = 6;
+// the glow layer is for things that shine (crystals, lanterns, whitewater): grass, fur and the faint fill tints that brighten shadows stay out of it,
+// or every tuft and Squatchy himself get a fuzzy halo (worst on phones, where the glow blur covers twice as much of the screen)
+// (down in the dark places the glowing grass and Squatchy's warm halo are part of the mood, so they keep it there)
+const GLOW_ALL = new Set(['cave', 'camp', 'grotto']);
+glow.customEmissiveColorSelector = (mesh, sub, mat, res) => { const all = LV && LV.place && GLOW_ALL.has(LV.place.id), e = mat && (all || (mat !== bladeMat && mat.name !== 'sq' && mat.name !== 'fuzz')) && mat.emissiveColor; if (all && e) { res.set(e.r, e.g, e.b, 1); return; } if (e && Math.max(e.r, e.g, e.b) >= .3) res.set(e.r, e.g, e.b, 1); else res.set(0, 0, 0, 1); };
 function growGrass() {
   if (!LV.grassAreas.length) return;
   const dry = LV.th.cap === M.sage, src = dry ? makeClump('#8a8050', '#d8c890') : LV.th.night ? makeClump('#3f7038', '#9ac878') : makeClump('#4a9a34', '#b4e070');
