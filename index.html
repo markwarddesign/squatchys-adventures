@@ -339,14 +339,14 @@
   <h2>Keep the Secret!</h2>
   <div class="story glass"><p>A photographer called <b>Penny Flash</b> has come to Squatch Valley with a bag full of trail cameras. If she gets one clear photo, folks will come looking for squatches forever!</p>
   <p>Explore the valley, help your woodland friends, and knock Penny's cameras over <b>from behind</b>. From the salmon falls to the Snake River Canyon and the yetis' mountain, <b>keep the squatch secret safe</b>.</p></div>
-  <p class="keys"><button class="howBtn" id="titleHow">🎮 How to play</button></p>
+  <p class="keys"><button class="howBtn" id="titleHow">🎮 How to play</button> <button class="howBtn toonBtn" style="margin-top:6px"></button></p>
   <div class="prof" id="titleProf"></div>
   <div class="btns"><button class="big" id="titleGo">Start the adventure</button><button class="big home" id="titleClub">‹ Game Clubhouse</button></div>
 </div></div>
 
 <div class="overlay" id="pause"><div class="card"><div class="side"><div class="logo" data-logo></div><div class="pLabel">Paused</div>
   <div class="btns"><button class="big" id="resumeBtn">▶&nbsp; Resume</button><button class="big alt" id="restartBtn">↻&nbsp; Start over</button><button class="big home" id="toMapBtn">⌂&nbsp; Squatch Valley</button><button class="big home" id="travelBtn">🗺&nbsp; Map</button><button class="big home" id="pauseClub">‹&nbsp; Game Clubhouse</button></div>
-  <p class="keys"><button class="howBtn" id="pauseHow">🎮 How to play</button> <button class="howBtn" id="fpsBtn"></button></p></div>
+  <p class="keys"><button class="howBtn" id="pauseHow">🎮 How to play</button> <button class="howBtn toonBtn" style="margin-top:6px"></button> <button class="howBtn" id="fpsBtn"></button></p></div>
   <div class="info"><div id="pauseCh"></div><h2 id="pauseSub"></h2><p id="pauseStory"></p><div class="goals" id="pauseGoals"></div><div class="pStats" id="pauseStats"></div></div>
 </div></div>
 
@@ -510,12 +510,30 @@ class CurvePlugin extends BABYLON.MaterialPluginBase {
 ` }; }
 }
 BABYLON.RegisterMaterialPlugin('Curve', m => new CurvePlugin(m));
+// ---- the Cartoon look: two flat tones per surface (sun and shade), ink outlines, bright flat colours, smooth fur. Off unless the player turns it on
+// (title screen or pause menu); it is picked when the page loads, so switching reloads to the title. ?look2=toon turns it on for one visit ----
+const TOON = new URLSearchParams(location.search).get('look2') === 'toon' || (() => { try { return localStorage.getItem('sqAdvToon') === '1'; } catch (e) { return false; } })();
+class ToonPlugin extends BABYLON.MaterialPluginBase {
+  constructor(m) { super(m, 'Toon', 310, { TOONM:false }); this._enable(true); }
+  prepareDefines(d) { const m = this._material; d.TOONM = !m.disableLighting && !m.unlit && m.alpha >= .99 && m.name !== 'lookWater'; }
+  getClassName() { return 'ToonPlugin'; }
+  isCompatible(lang) { return lang === undefined || lang === BABYLON.ShaderLanguage.GLSL; }
+  getUniforms() { return { ubo:[{ name:'toonC', size:4, type:'vec4' }], fragment:'#ifdef TOONM\nuniform vec4 toonC;\n#endif\n' }; }
+  bindForSubMesh(ub) { const lu = c => c.r * .3 + c.g * .59 + c.b * .11;   // z: how bright the place is (night and caves are dim); w: characters get a softer, warmer shade
+    ub.updateFloat4('toonC', sun.intensity, hemi.intensity, clamp((sun.intensity * lu(sun.diffuse) + hemi.intensity * lu(hemi.diffuse)) / 1.35, .38, 1), /^(sq|rdSkin|toonFur)/.test(this._material.name) ? 1 : 0); }
+  getCustomCode(type) { if (type !== 'fragment') return null; const pbr = this._material.getClassName().startsWith('PBR');
+    const band = `float tL = dot(diffuseBase, vec3(.333)) * ${pbr ? '3.1416' : '1.'}; float tB = smoothstep(.0, .05, (tL - toonC.y * .8) / max(toonC.x, .05) - .22); vec3 tT = mix(mix(vec3(.70, .72, .88), vec3(.84, .78, .78), toonC.w), vec3(1.10, 1.06, .98), tB); float tX = smoothstep(.02, .5, tL - toonC.x - toonC.y); tT *= mix(mix(vec3(.80, .88, 1.12), vec3(1.), smoothstep(.4, .8, toonC.z)) * toonC.z, vec3(1.05, .98, .86), tX);`;
+    return { CUSTOM_FRAGMENT_BEFORE_FOG: pbr
+      ? `\n#if defined(TOONM) && !defined(UNLIT)\n{ ${band} vec3 tA = pow(max(surfaceAlbedo, vec3(0.)), vec3(.4545)); float tG = dot(tA, vec3(.3,.59,.11)); float tW = smoothstep(.62, .85, tG) * (1. - smoothstep(.18, .42, max(tA.r, max(tA.g, tA.b)) - min(tA.r, min(tA.g, tA.b)))); tA = clamp(mix(vec3(tG), tA, mix(1.18, .45, tW)) * mix(1.08, .98, tW), 0., 1.); tT = mix(tT, vec3(dot(tT, vec3(.333))) * vec3(.96, .985, 1.02), tW * tB); finalColor.rgb = pow(clamp(tA * tT, 0., 1.), vec3(2.2)) + finalEmissive * .5; }\n#endif\n`
+      : `\n#ifdef TOONM\n{ ${band} vec3 tA = baseColor.rgb * diffuseColor; float tG = dot(tA, vec3(.3,.59,.11)); float tW = smoothstep(.62, .85, tG) * (1. - smoothstep(.18, .42, max(tA.r, max(tA.g, tA.b)) - min(tA.r, min(tA.g, tA.b)))); tA = clamp(mix(vec3(tG), tA, mix(1.18, .45, tW)) * mix(1.08, .98, tW), 0., 1.); tT = mix(tT, vec3(dot(tT, vec3(.333))) * vec3(.96, .985, 1.02), tW * tB); color.rgb = clamp(tA * tT + emissiveColor * .35, 0., 1.); }\n#endif\n` }; }
+}
+if (TOON) BABYLON.RegisterMaterialPlugin('Toon', m => /^(PBR|Standard)/.test(m.getClassName()) ? new ToonPlugin(m) : null);
 const wrapP = v => v - CURVE.P * Math.floor(v / CURVE.P + .5);
 function setCurve(on) { if (CURVE.on === on) return; CURVE.on = on; scene.skipFrustumClipping = on; glow.isEnabled = !on; scene.materials.forEach(m => m.markAsDirty(BABYLON.Constants.MATERIAL_AllDirtyFlag)); }
 // post-processing: soft ambient occlusion, filmic colour, a little bloom, smooth edges
 const LOW_END = matchMedia('(pointer: coarse)').matches;
 let ssao = null;
-if (!LOW_END && BABYLON.SSAO2RenderingPipeline.IsSupported) {
+if (!TOON && !LOW_END && BABYLON.SSAO2RenderingPipeline.IsSupported) {
   try { ssao = new BABYLON.SSAO2RenderingPipeline('ssao', scene, { ssaoRatio:.5, blurRatio:.5 }, [camera]); ssao.radius = 1.6; ssao.totalStrength = 1.2; ssao.samples = 12; ssao.maxZ = 140; ssao.base = .1; ssao.expensiveBlur = true; } catch (e) { ssao = null; }
 }
 const pipe = new BABYLON.DefaultRenderingPipeline('pipe', true, scene, [camera]);
@@ -524,6 +542,27 @@ pipe.imageProcessingEnabled = true;
 { const ip = pipe.imageProcessing; ip.toneMappingEnabled = true; ip.toneMappingType = BABYLON.ImageProcessingConfiguration.TONEMAPPING_ACES; ip.exposure = 1.25; ip.contrast = 1.12;
   ip.vignetteEnabled = true; ip.vignetteWeight = 1.4; ip.vignetteStretch = .3; ip.vignetteColor = new BABYLON.Color4(.15, .08, .02, 0); }
 pipe.bloomEnabled = !LOW_END; pipe.bloomThreshold = .85; pipe.bloomWeight = .22; pipe.bloomKernel = 48; pipe.bloomScale = .5;
+if (TOON) {
+  pipe.bloomEnabled = false; pipe.imageProcessing.vignetteEnabled = false; pipe.imageProcessing.toneMappingEnabled = false; pipe.imageProcessing.contrast = 1.04;
+  scene.onBeforeRenderObservable.add(() => { pipe.imageProcessing.exposure = 1; glow.intensity = LV && LV.place && GLOW_ALL.has(LV.place.id) ? .2 : 0; });   // things that shine keep their glow in the dark places
+  const dr = scene.enableDepthRenderer(camera, false), dm = dr.getDepthMap(); flora = m => { FL = FL || new Set(Object.values(FLORA_SRC).flat()); return FL.has(m.sourceMesh || m); }; let FL = null;   // tiny flowers and pebbles go without: the line would be thicker than they are
+  dr.forceDepthWriteTransparentMeshes = true;   // the water counts as solid here, so what's under it gets no lines
+  dm.renderListPredicate = m => !flora(m) && m.isEnabled() && m.isVisible && m.material && m.material !== bladeMat && !m.infiniteDistance && m !== sky && (m === water || (m.material.alpha > .9 && m.visibility > .9 && !m.material.needAlphaBlending()));
+  BABYLON.Effect.ShadersStore.inkFragmentShader = `precision highp float; varying vec2 vUV; uniform sampler2D textureSampler, dep; uniform vec2 px; uniform vec4 cam;   // cam: near, far, tan(fov/2), aspect
+    float D(vec2 u) { float d = texture2D(dep, u).r; return d <= 0. ? cam.y : cam.x + d * (cam.y - cam.x); }
+    void main() { vec4 c = texture2D(textureSampler, vUV); float d = D(vUV), e = 0., cr = 0.;
+      vec2 o = px * mix(1.7, .8, smoothstep(12., 70., d));
+      float l = D(vUV - vec2(o.x, 0.)), r = D(vUV + vec2(o.x, 0.)), u = D(vUV + vec2(0., o.y)), b = D(vUV - vec2(0., o.y));
+      float n = min(d, min(min(l, r), min(u, b)));
+      // 1/depth is flat across a flat surface, so only real edges and folds are left
+      float lap = abs(1. / l + 1. / r - 2. / d) + abs(1. / u + 1. / b - 2. / d);
+      e = smoothstep(.018, .045, lap * n);
+      e *= 1. - smoothstep(60., 190., n) * .85;
+      gl_FragColor = vec4(mix(c.rgb, c.rgb * .12 + vec3(.05, .025, .04), e * .92), c.a); }`;
+  const ink = new BABYLON.PostProcess('ink', 'ink', ['px', 'cam'], ['dep'], 1, camera, BABYLON.Texture.BILINEAR_SAMPLINGMODE, engine);
+  ink.onApply = f => { f.setTexture('dep', dm); f.setFloat2('px', Math.max(1, ink.height / 900) / ink.width, Math.max(1, ink.height / 900) / ink.height); f.setFloat4('cam', camera.minZ, camera.maxZ, 0, 0); };
+  new BABYLON.FxaaPostProcess('inkAA', 1, camera, BABYLON.Texture.BILINEAR_SAMPLINGMODE, engine);
+}
 const lantern = new BABYLON.PointLight('lantern', new V3(0, 3, 0), scene);
 lantern.diffuse = hex('#ffd59a'); lantern.specular = C3.Black(); lantern.range = 18; lantern.intensity = .9; lantern.setEnabled(false);
 const fireLight = new BABYLON.PointLight('fire', new V3(0, 2, 0), scene);
@@ -555,6 +594,7 @@ function paintTex(name, size, base, strokes, scale = 1) {
   return t;
 }
 const furStrokes = (dark, light) => (c, r, s) => {
+  if (TOON) return;   // smooth, flat fur
   c.lineCap = 'round';
   for (let i = 0; i < 2200; i++) {
     const x = r() * s, y = r() * s, a = Math.PI / 2 + (r() - .5) * .9, l = 4 + r() * 8;
@@ -854,7 +894,7 @@ function buildSquatch(o = {}) {
   const skinA = hex(o.tan), skinB = hex(o.tanDk).scale(.93), pad = (lo, hi, n) => clamp((n - lo) / (hi - lo), 0, 1) * .75;
   // four fur layers, outermost first
   const shag = o.shag || (o.bigFeet ? 1.25 : 1), furGap = o.bigFeet ? .009 : .008;
-  const fuzzSet = (name, W, H, art, len) => (o.bigFeet ? [1, .75, .5, .25, 0] : [1, .66, .33, 0]).map(t => fuzzMat(fuzzTex(name, W, H, o, art, len, t, shag), emit));
+  const fuzzSet = (name, W, H, art, len) => TOON ? (name.startsWith('fzh') ? headOpen : name.startsWith('fzb') ? bodyMat : furMat) : (o.bigFeet ? [1, .75, .5, .25, 0] : [1, .66, .33, 0]).map(t => fuzzMat(fuzzTex(name, W, H, o, art, len, t, shag), emit));
   const fuzzLimb = fuzzSet('fz' + o.fur, 512, 256, null, 1.3);
   const root = new BABYLON.TransformNode('squatch', scene);
   const model = new BABYLON.TransformNode('model', scene); model.parent = root;
@@ -1121,6 +1161,7 @@ function buildSquatch(o = {}) {
     }
   });
   root.scaling.setAll(o.scale || 1);
+  if (TOON) { head.scaling.setAll(1.2); head.position.y += .06; }   // a bigger cartoon head
   return { root, model, torso, head, headMesh, headOpen, headShut, eyes, arms, legs, meshes, phase:0, blink:2 + Math.random() * 2, air:0, squash:0, cheer:0 };
 }
 // pose the rig: speed (0..1), airborne, t = time
@@ -4160,6 +4201,7 @@ function rdFur(key) {
     moose:[{ fur:'#6e4a2a', furDk:'#4e3218', furLt:'#8e6640' }, '#1a1008'], mooseLt:[{ fur:'#a8875e', furDk:'#8a6c46', furLt:'#c4a47a' }, '#221a10'], mooseTan:[{ fur:'#a8774c', furDk:'#8c6038', furLt:'#c49468' }, '#22160c'] };
   const [o, emit] = PAL[key] || PAL.brown;
   const skin = new BABYLON.StandardMaterial('rdSkin' + key, scene); skin.diffuseTexture = paintTex('rdfur' + key, 256, o.fur, furStrokes(o.furDk, o.furLt), 2); skin.specularColor = new C3(.03, .03, .03); skin.emissiveColor = hex(emit);
+  if (TOON) return RD_FUR[key] = { skin, shells:[1, .6, .25].map(() => skin) };
   const shells = [1, .6, .25].map(t => fuzzMat(fuzzTex('rdfz' + key + t, 512, 256, o, null, 1.1, t, 1), emit));
   return RD_FUR[key] = { skin, shells };
 }
@@ -4320,11 +4362,12 @@ function wanderer(kind, hx, hz, rad, o = {}) {
     g.fillStyle = '#4a2e18'; g.font = '700 44px Fredoka, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🐾 ' + name, 128, 52); tex.hasAlpha = true; tex.update();
     const tm = new BABYLON.StandardMaterial('rideTagM', scene); tm.diffuseTexture = tex; tm.opacityTexture = tex; tm.emissiveColor = new C3(.85, .85, .85); tm.disableLighting = true; tm.backFaceCulling = false;
     tag = BABYLON.MeshBuilder.CreatePlane('rideTag', { width:2, height:1 }, scene); tag.material = tm; tag.billboardMode = BABYLON.Mesh.BILLBOARDMODE_ALL; tag.isPickable = false; tag.parent = LV.root; markDyn(tag);
+    if (TOON) { tm.opacityTexture = null; tm.useAlphaFromDiffuseTexture = true; tm.transparencyMode = BABYLON.Material.MATERIAL_ALPHATEST; tm.alphaCutOff = .5; }   // a solid cut-out, so the ink lines behind it don't draw over it
     tag.renderingGroupId = 1; if (typeof glow !== 'undefined' && glow) glow.addExcludedMesh(tag);   // drawn over the trees, so it shows through the forest
     tag.top = kind === 'moose' ? 6.8 : kind === 'bear' ? 4.4 : 4.2;
   }
   LV.anims.push(dt => {
-    if (tag) { const dd = Math.hypot(P.x - W.x, P.z - W.z), vis = W.ridden ? 0 : clamp((dd - 9) / 8, 0, 1); tag.isVisible = vis > .01; if (tag.isVisible) { tag.visibility = vis; tag.scaling.setAll(1.2 + dd * .03); tag.position.set(W.x, (W.y ?? H(W.x, W.z)) + tag.top + Math.sin(LV.t * 2.5) * .25 + dd * .02, W.z); } }
+    if (tag) { const dd = Math.hypot(P.x - W.x, P.z - W.z), vis = W.ridden ? 0 : clamp((dd - 9) / 8, 0, 1); tag.isVisible = vis > .01; if (tag.isVisible) { tag.visibility = vis; if (TOON) tag.visibility = tag.visibility > .35 ? 1 : 0; tag.scaling.setAll(1.2 + dd * .03); tag.position.set(W.x, (W.y ?? H(W.x, W.z)) + tag.top + Math.sin(LV.t * 2.5) * .25 + dd * .02, W.z); } }
     if (W.ridden) { W.x = P.x; W.z = P.z; W.face = P.head; return; }   // Squatchy's riding: the render puts the rig under him
     const dP = Math.hypot(P.x - W.x, P.z - W.z), near = dP < (hoof ? 9 : 7) && state === 'play';
     W.cool = Math.max(0, W.cool - dt);
@@ -10076,6 +10119,9 @@ let howFrom = null;
 function openHow(from) { howFrom = from; $('howGrid').innerHTML = HOWTO[isTouch ? 'touch' : 'keys'].map(([ic, t, rows]) => `<div class="howCard"><h4><i>${ic}</i>${t}</h4>${rows.map(([a, b]) => `<div class="howRow"><span>${a}</span><span>${b}</span></div>`).join('')}</div>`).join(''); $(from).classList.remove('on'); $('howto').classList.add('on'); }
 $('titleHow').onclick = () => { sfx.click(); openHow('title'); };
 $('pauseHow').onclick = () => { sfx.click(); openHow('pause'); };
+document.querySelectorAll('.toonBtn').forEach(b => { b.textContent = TOON ? '🎨 Cartoon look: on' : '🎨 Cartoon look: off';
+  b.onclick = () => { sfx.click(); if (SAVE.intro) persist(); try { localStorage.setItem('sqAdvToon', TOON ? '0' : '1'); } catch (e) {}
+    const u = new URL(location.href); u.searchParams.delete('look2'); if (u.href === location.href) location.reload(); else location.href = u.href; }; });
 let fpsLabel = () => {}; { const fb = $('fpsBtn'), lab = fpsLabel = () => { fb.textContent = SAVE && SAVE.smooth ? '✨ Smooth (uses more battery)' : '🔋 Battery saver on'; };
   fb.style.display = LOW_END ? '' : 'none'; lab(); fb.onclick = () => { sfx.click(); SAVE.smooth = !SAVE.smooth; persist(); lab(); }; }
 $('howBack').onclick = () => { sfx.click(); $('howto').classList.remove('on'); if (howFrom) $(howFrom).classList.add('on'); };
