@@ -4030,7 +4030,8 @@ async function lookStart(jump) {   // jump: skip the title and go straight to th
   scene.environmentTexture = BABYLON.CubeTexture.CreateFromPrefilteredData('https://assets.babylonjs.com/environments/environmentSpecular.env', scene); scene.environmentIntensity = .85;
   const dem = fetch('assets/canyon.bin').then(r => r.ok ? r.arrayBuffer() : null).then(b => { if (b) CANYON_DEM = new Uint16Array(b); }).catch(() => {});   // the real Snake River Canyon ground
   const land = Promise.all([new Promise(ok => { const im = new Image(); im.onload = () => { const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; const cx = cv.getContext('2d'); cx.drawImage(im, 0, 0); CANYON_LAND = cx.getImageData(0, 0, im.width, im.height); ok(); }; im.onerror = () => ok(); im.src = 'assets/canyon_land.png'; }),
-    fetch('assets/canyon_golf.json').then(r => r.ok ? r.json() : null).then(j => { CANYON_GOLF = j; }).catch(() => {})]);   // what covers that ground, from aerial photos, and the real golf holes
+    fetch('assets/canyon_golf.json').then(r => r.ok ? r.json() : null).then(j => { CANYON_GOLF = j; }).catch(() => {}),
+    fetch('assets/canyon_town.json').then(r => r.ok ? r.json() : null).then(j => { CANYON_TOWN = j; }).catch(() => {})]);   // what covers that ground, from aerial photos, and the real golf holes
   await Promise.all(KIT_LIST.map(async n => { const i = n.lastIndexOf('/'); KIT_CACHE[n.slice(i + 1)] = await BABYLON.SceneLoader.LoadAssetContainerAsync(KIT + n.slice(0, i + 1), n.slice(i + 1) + '.gltf', scene); }));
   LOOK_TRAILS.forEach(([x, z], i) => { TRAILS[i].x = x; TRAILS[i].z = z; });
   [6, 7].forEach(i => { TRAILS[i].x = HIGH_GATE[0]; TRAILS[i].z = HIGH_GATE[1]; });   // Act III's trails start in the High Country, up the Frost Trail
@@ -6135,7 +6136,7 @@ function perrineH(x, z) {
    canyon stays deep: about 210 wide and 126 deep at the bridge), with the Visitor Center at the origin, +x east, +z north. The rim at the bridge is y 0;
    the river under it is y -126. Numbers written as n * CK follow the ground; plain numbers are things at Squatchy's size. ---- */
 let CANYON_DEM = null;   // Uint16 grid, CN.C x CN.R, row 0 = north; elevation m = v / 200 + 900
-let CANYON_LAND = null, CANYON_GOLF = null;   // the ground cover (ImageData, one pixel per elevation cell: assets/canyon_land.png, made by tools/make_canyon_land.py from USDA NAIP aerial photos) and the real golf holes (OpenStreetMap)
+let CANYON_LAND = null, CANYON_GOLF = null, CANYON_TOWN = null;   // the ground cover (ImageData, one pixel per elevation cell: assets/canyon_land.png, made by tools/make_canyon_land.py from USDA NAIP aerial photos) and the real golf holes (OpenStreetMap)
 const CK = 3;   // the canyon's scale: everything that follows the ground is 3x what it was at first, so the canyon is near its real size next to Squatchy
 const CN = { C:751, R:231, OC:170, OR:97, CELL:10.5556 / 6 * CK, REF:1100, VS:CK / 3.5 };
 const cnX = cc => (cc - CN.OC) * CN.CELL, cnZ = rr => (CN.OR - rr) * CN.CELL;
@@ -6175,6 +6176,7 @@ function canyonGrid() {
   for (let i = 0; i < N; i++) G[i] = wet[i] ? lvl[i] - (wet[i] === 3 ? .9 : (D => Math.min(D, .55 + dist[i] * (.75 + (D - 6.5) * .13)))(canyonDeep(cnX(i % C)))) : raw[i];
   // Perrine Coulee Falls drops 198 ft sheer off the coulee's head into a round basalt amphitheatre (the survey grid smooths it into a slope)
   for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) { const x = cnX(c), z = cnZ(r), d = Math.hypot(x - CN_PCF[0], (z - CN_PCF[1]) * 1.15) / CK; if (d < 13) { const i = r * C + c, f = (-15.6 + sstep(7, 12.5, d) * 15 + Math.max(0, d - 9) * .5) * CK; if (f < G[i]) G[i] = f; } }
+  if (CANYON_TOWN) canyonBeds(G, wet);
   CN_G = G; G.wet = wet; G.lvl = lvl; G.near = near; return G;
 }
 const cnCell = (x, z) => Math.round(clamp(CN.OR - z / CN.CELL, 0, CN.R - 1)) * CN.C + Math.round(clamp(x / CN.CELL + CN.OC, 0, CN.C - 1));
@@ -6201,6 +6203,146 @@ function canyonRimS(x) {
   const rv = canyonRiverAt(x); if (!rv) return null;
   for (let z = rv.lo - 2 * CK; z > CN_Z0 + 4 * CK; z -= CK) { const h = canyonH(x, z); if (h > canyonWater(x) + 16 * CK && canyonH(x, z - 3 * CK) - h < .7 * CK && canyonH(x, z - 8 * CK) - h < 1.4 * CK) return { z, y:h }; }
   return null;
+}
+// ---- the real Twin Falls: where the Perrine Bridge truly stands, and the streets, car parks and buildings round it, from OpenStreetMap
+// (assets/canyon_town.json, made by tools/make_canyon_town.py). Everything is half real size across, like the ground
+const CN_BR = (() => { const a = [54.8, -7], b = [101, 224.8], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); return { a, b, L, ux:dx / L, uz:dz / L, mx:(a[0] + b[0]) / 2, mz:(a[1] + b[1]) / 2, rot:Math.atan2(dx, dz), y:1, W:13 }; })();
+const brW = (lx, lz) => [CN_BR.mx + lz * CN_BR.ux + lx * CN_BR.uz, CN_BR.mz + lz * CN_BR.uz - lx * CN_BR.ux];   // from the bridge's own frame (across, along) to the world
+const brD = (x, z) => { const B = CN_BR, u = clamp((x - B.a[0]) * B.ux + (z - B.a[1]) * B.uz, 0, B.L); return Math.hypot(x - B.a[0] - B.ux * u, z - B.a[1] - B.uz * u); };
+const ROAD_W = { trunk:7.5, primary:9, secondary:9, tertiary:6.5, residential:5, unclassified:5, service:3 };
+const roadW = r => r.k === 'service' ? (r.s === 'driveway' ? 2.2 : 3) : Math.max(ROAD_W[r.k] || 5, r.o ? 0 : (+r.l || 0) * 1.9);
+const roadSkip = r => !!r.b && r.k === 'trunk';   // the bridge itself is built by hand
+function denseLine(p, st) { const o = []; for (let i = 0; i < p.length - 1; i++) { const [ax, az] = p[i], [bx, bz] = p[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / st)); for (let k = 0; k < n; k++) o.push([ax + (bx - ax) * k / n, az + (bz - az) * k / n]); } o.push(p[p.length - 1]); return o; }
+const inPoly = (x, z, p) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
+// level road beds: the survey ground is lumpy at this scale, so the main roads get a smooth bed cut into the ground itself (walking, the picture and the shadows all read the same heights).
+// The highway's bed runs dead level into each end of the bridge
+function canyonBeds(G, wet) {
+  const { C, R } = CN, N = C * R, bd = new Float32Array(N).fill(1e9), bt = new Float32Array(N), bw = new Float32Array(N), B = CN_BR, HW = { trunk:5.5, primary:5.5, secondary:5.5, tertiary:4 };
+  const h = (x, z) => { const fc = clamp(x / CN.CELL + CN.OC, 0, C - 1.001), fr = clamp(CN.OR - z / CN.CELL, 0, R - 1.001), c = Math.floor(fc), r = Math.floor(fr), u = fc - c, v = fr - r, i = r * C + c; return lerp(lerp(G[i], G[i + 1], u), lerp(G[i + C], G[i + C + 1], u), v); };
+  for (const rd of CANYON_TOWN.roads) { const hw = HW[rd.k]; if (!hw || roadSkip(rd)) continue;
+    const pts = denseLine(rd.p, 2.5), n = pts.length; let hs = pts.map(([x, z]) => h(x, z));
+    for (let pass = 0; pass < 3; pass++) hs = hs.map((v, i) => { const w = Math.min(6, i, n - 1 - i); if (!w) return v; let s = 0; for (let k = -w; k <= w; k++) s += hs[i + k]; return s / (2 * w + 1); });   // the ends stay put, so one stretch meets the next
+    pts.forEach(([x, z], i) => { const t = rd.k === 'trunk' ? lerp(B.y, hs[i], sstep(12, 80, Math.min(Math.hypot(x - B.a[0], z - B.a[1]), Math.hypot(x - B.b[0], z - B.b[1])))) : hs[i], rad = hw + CN.CELL * 1.4;
+      const c0 = Math.max(0, Math.floor((x - rad) / CN.CELL + CN.OC)), c1 = Math.min(C - 1, Math.ceil((x + rad) / CN.CELL + CN.OC)), r0 = Math.max(0, Math.floor(CN.OR - (z + rad) / CN.CELL)), r1 = Math.min(R - 1, Math.ceil(CN.OR - (z - rad) / CN.CELL));
+      for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const d = Math.hypot(cnX(c) - x, cnZ(r) - z), j = r * C + c; if (d < bd[j]) { bd[j] = d; bt[j] = t; bw[j] = hw; } } }); }
+  for (let i = 0; i < N; i++) if (bd[i] < 1e8 && !wet[i]) G[i] = lerp(G[i], bt[i], 1 - sstep(bw[i], bw[i] + CN.CELL * 1.4, bd[i]));
+}
+// which squares of the ground a road, car park or building covers (no grass, trees or sagebrush there)
+function canyonTownMask() {
+  const T = CANYON_TOWN; if (!T) return null; const { C, R } = CN, M = new Uint8Array(C * R);
+  const dot = (x, z, rad) => { const k = rad + CN.CELL * .75, c0 = Math.max(0, Math.floor((x - k) / CN.CELL + CN.OC)), c1 = Math.min(C - 1, Math.ceil((x + k) / CN.CELL + CN.OC)), r0 = Math.max(0, Math.floor(CN.OR - (z + k) / CN.CELL)), r1 = Math.min(R - 1, Math.ceil(CN.OR - (z - k) / CN.CELL));
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (Math.hypot(cnX(c) - x, cnZ(r) - z) <= k) M[r * C + c] = 1; };
+  const fill = p => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; p.forEach(([x, z]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); });
+    for (let r = Math.max(0, Math.floor(CN.OR - z1 / CN.CELL)); r <= Math.min(R - 1, Math.ceil(CN.OR - z0 / CN.CELL)); r++) for (let c = Math.max(0, Math.floor(x0 / CN.CELL + CN.OC)); c <= Math.min(C - 1, Math.ceil(x1 / CN.CELL + CN.OC)); c++) if (inPoly(cnX(c), cnZ(r), p)) M[r * C + c] = 1;
+    denseLine([...p, p[0]], 2.5).forEach(([x, z]) => dot(x, z, .4)); };
+  T.roads.forEach(r => { if (!roadSkip(r)) denseLine(r.p, 2.5).forEach(([x, z]) => dot(x, z, roadW(r) / 2)); });
+  T.lots.forEach(fill); T.buildings.forEach(b => fill(b.p));
+  for (let lz = -CN_BR.L / 2 - 14; lz <= CN_BR.L / 2 + 14; lz += 3) { const [x, z] = brW(0, lz); dot(x, z, CN_BR.W / 2 + 2); }
+  return M;
+}
+function earClip(p) {   // a flat outline cut into triangles
+  const n = p.length, id = [...Array(n).keys()], out = [], cr = (a, b, c) => (p[b][0] - p[a][0]) * (p[c][1] - p[a][1]) - (p[b][1] - p[a][1]) * (p[c][0] - p[a][0]);
+  let g = 0; while (id.length > 3 && g++ < 4000) { let cut = false;
+    for (let i = 0; i < id.length; i++) { const a = id[(i + id.length - 1) % id.length], b = id[i], c = id[(i + 1) % id.length]; if (cr(a, b, c) <= 1e-9) continue;
+      let ok = true; for (const j of id) { if (j === a || j === b || j === c) continue; if (cr(a, b, j) >= 0 && cr(b, c, j) >= 0 && cr(c, a, j) >= 0) { ok = false; break; } }
+      if (ok) { out.push(a, b, c); id.splice(i, 1); cut = true; break; } }
+    if (!cut) id.splice(0, 1); }
+  if (id.length === 3) out.push(id[0], id[1], id[2]); return out;
+}
+const TOWN_BRAND = [['costco', '#d8232a'], ['home depot', '#f96302'], ['lowe', '#004990'], ['walmart', '#0071ce'], ['target', '#cc0000'], ['winco', '#c8102e'], ['best buy', '#0046be', '#ffe000'], ['in-n-out', '#d6001c', '#ffd100'], ['mcdonald', '#da291c', '#ffc72c'],
+  ['starbucks', '#00704a'], ['taco bell', '#682a8d'], ['ihop', '#1d6fb8'], ['olive garden', '#5a6b2a'], ['chil', '#c8102e'], ['red robin', '#c8102e'], ['texas roadhouse', '#7a3b1e'], ['applebee', '#b5121b'], ['burger king', '#d62300'], ['panda', '#d02b2e'],
+  ['dutch bros', '#0a5aa8'], ['chevron', '#0054a4'], ['phillips', '#c8102e'], ['denny', '#ffc20e', '#c8102e'], ['shari', '#8a1c2b'], ['jack in the box', '#e4002b'], ['kfc', '#a3080c'], ['raising cane', '#d2232a'], ['perkins', '#00664f'], ['jcpenney', '#b11116'],
+  ['dick', '#00674e'], ['petco', '#00a7e0'], ['petsmart', '#dd2834'], ['ross', '#1b4f9c'], ['ulta', '#e9762b'], ['old navy', '#003b64'], ['barnes', '#2a5934'], ['subway', '#008c15', '#ffc600'], ['gamestop', '#1a1a1a'], ['t-mobile', '#e20074'], ['magic valley mall', '#35506e'], ['cinema', '#2a2440', '#ffd24a']];
+const TOWN_KIND = { restaurant:'#8a3b2a', fast_food:'#c8452a', cafe:'#5a3a28', bank:'#1f4a7a', hotel:'#2f4a6a', motel:'#2f4a6a', fuel:'#b8322a', car:'#3a4450', clinic:'#2a6a7a', dentist:'#2a6a7a', place_of_worship:'#6a5a48' };
+const TOWN_H = { house:3.3, detached:3.3, residential:3.3, static_caravan:2.3, garage:2.4, garages:2.4, shed:2.2, roof:2.9, shelter:2.4, carport:2.4, apartments:7.5, hotel:9.5, motel:6, retail:6, mall:8, supermarket:7, wholesale:7.5, doityourself:7.5, department_store:7.5,
+  electronics:6.5, cinema:8.5, college:7, school:6, hospital:9, place_of_worship:7, industrial:7, office:6, commercial:5.5, social_facility:4.5 };
+function canyonTown(H, TM) {
+  const T = CANYON_TOWN; if (!T) return; const hex = c => C3.FromHexString(c).toGammaSpace(), V = (x, y, z) => [x, y, z], rr = i => { const v = Math.sin(i * 127.1 + 3.7) * 43758.5453; return v - Math.floor(v); };
+  const acc = () => ({ pos:[], idx:[], nor:[], col:[] });
+  const flush = (a, m, name, o = {}) => { if (!a.idx.length) return null; const me = new BABYLON.Mesh(name, scene), vd = new BABYLON.VertexData(); let nor = a.nor; if (!nor.length) { nor = []; BABYLON.VertexData.ComputeNormals(a.pos, a.idx, nor); }
+    vd.positions = a.pos; vd.indices = a.idx; vd.normals = nor; if (a.col.length) vd.colors = a.col; if (a.uv) vd.uvs = a.uv; vd.applyToMesh(me); me.material = m; me.receiveShadows = true; me.isPickable = false; own(me); markDyn(me); if (o.cast) shadows.addShadowCaster(me); return me; };
+  // a strip laid on the ground along a line (three points across, so a hump in the middle can't poke through)
+  const strip = (a, pts, w, lift) => { if (pts.length < 2) return; const k0 = a.pos.length / 3;
+    pts.forEach(([x, z], i) => { const [ax, az] = pts[Math.max(0, i - 1)], [bx, bz] = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / l * w / 2, nz = (bx - ax) / l * w / 2;
+      a.pos.push(x + nx, H(x + nx, z + nz) + lift, z + nz, x, H(x, z) + lift, z, x - nx, H(x - nx, z - nz) + lift, z - nz);
+      if (i) { const k = k0 + i * 3; for (let j = 0; j < 2; j++) a.idx.push(k - 3 + j, k - 2 + j, k + j, k - 2 + j, k + 1 + j, k + j); } }); };
+  const side = (pts, d) => pts.map(([x, z], i) => { const [ax, az] = pts[Math.max(0, i - 1)], [bx, bz] = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(bx - ax, bz - az) || 1; return [x - (bz - az) / l * d, z + (bx - ax) / l * d]; });
+  const dashes = (a, pts, w, lift) => { for (let i = 0; i + 3 < pts.length; i += 9) strip(a, pts.slice(i, i + 4), w, lift); };
+  // ---- streets
+  const major = acc(), minor = acc(), serv = acc(), white = acc(), yellow = acc(), MAJ = { trunk:1, primary:1, secondary:1, tertiary:1 }, nearRd = [];
+  for (const r of T.roads) { if (roadSkip(r)) continue; const w = roadW(r), big = MAJ[r.k], pts = denseLine(r.p, big ? 2 : 3);
+    strip(big ? major : r.k === 'service' ? serv : minor, pts, w, big ? .14 : r.k === 'service' ? .08 : .11);
+    if (r.k !== 'service') for (let i = 0; i < pts.length; i += 4) nearRd.push(pts[i]);
+    if (!big) continue; const fine = denseLine(r.p, 1);
+    if (r.k === 'trunk') { dashes(white, fine, .2, .2); strip(white, side(pts, w / 2 - .35), .2, .2); strip(yellow, side(pts, -(w / 2 - .35)), .2, .2); }
+    else { strip(yellow, pts, .34, .2); if (w >= 9) { dashes(white, side(fine, w / 4), .18, .2); dashes(white, side(fine, -w / 4), .18, .2); } } }
+  const asph = c => { const m = mat(c); m.zOffset = -1; return m; }, lineM = c => { const m = new BABYLON.StandardMaterial('lineM', scene); m.diffuseColor = hex(c); m.emissiveColor = hex(c).scale(.35); m.specularColor = C3.Black(); m.zOffset = -3; LV.disposables.push(m); return m; };
+  flush(serv, asph('#63666a'), 'roadS'); flush(minor, asph('#585a5e'), 'roadM'); flush(major, asph('#4b4d51'), 'roadB'); flush(white, lineM('#f2f2ea'), 'roadW'); flush(yellow, lineM('#f0bd2a'), 'roadY');
+  // ---- car parks: the outline cut into small triangles, each corner sat on the ground
+  { const lot = acc(), put = (A, B, C, d) => { const e = Math.max(Math.hypot(A[0] - B[0], A[1] - B[1]), Math.hypot(B[0] - C[0], B[1] - C[1]), Math.hypot(C[0] - A[0], C[1] - A[1]));
+      if (e > 10 && d < 6) { const ab = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], bc = [(B[0] + C[0]) / 2, (B[1] + C[1]) / 2], ca = [(C[0] + A[0]) / 2, (C[1] + A[1]) / 2]; put(A, ab, ca, d + 1); put(ab, B, bc, d + 1); put(ca, bc, C, d + 1); put(ab, bc, ca, d + 1); return; }
+      const k = lot.pos.length / 3; [A, B, C].forEach(([x, z]) => lot.pos.push(x, H(x, z) + .07, z)); lot.idx.push(k, k + 1, k + 2); };
+    T.lots.forEach(p => { const t = earClip(p); for (let i = 0; i < t.length; i += 3) put(p[t[i]], p[t[i + 1]], p[t[i + 2]], 0); });
+    const m = asph('#6c6e72'); m.backFaceCulling = false; flush(lot, m, 'lots'); }
+  // ---- buildings
+  const townM = new BABYLON.StandardMaterial('townM', scene); townM.diffuseColor = C3.White(); townM.specularColor = C3.Black(); townM.emissiveColor = new C3(.1, .1, .12); townM.backFaceCulling = false; LV.disposables.push(townM);
+  const chunks = {}, chunk = x => chunks[Math.floor((x + 900) / 420)] || (chunks[Math.floor((x + 900) / 420)] = acc());
+  const quad = (a, A, B, C, D, n, c) => { const k = a.pos.length / 3; a.pos.push(...A, ...B, ...C, ...D); for (let i = 0; i < 4; i++) { a.nor.push(n[0], n[1], n[2]); a.col.push(c.r, c.g, c.b, 1); } a.idx.push(k, k + 1, k + 2, k, k + 2, k + 3); };
+  const tri = (a, A, B, C, n, c) => { const k = a.pos.length / 3; a.pos.push(...A, ...B, ...C); for (let i = 0; i < 3; i++) { a.nor.push(n[0], n[1], n[2]); a.col.push(c.r, c.g, c.b, 1); } a.idx.push(k, k + 1, k + 2); };
+  const HOME = { house:1, detached:1, residential:1, static_caravan:1, apartments:1, semidetached_house:1, terrace:1 }, OPEN = { roof:1, shelter:1, carport:1 }, PLAIN = { garage:1, garages:1, shed:1, industrial:1, static_caravan:1 };
+  const WALL_H = ['#e8dcc4', '#d9c9a8', '#c9d2d6', '#b9a88c', '#e3d2b8', '#cfc0a6', '#d8dde0', '#bfae96', '#a9b6a4', '#c7b29a'].map(hex), ROOF_H = ['#5c4a40', '#4f5258', '#6e4a3c', '#454c54', '#6a5a4c', '#3f4448'].map(hex);
+  const WALL_C = ['#e6dccb', '#d8cfc0', '#cfc6b6', '#e0d6c2', '#c8c2b8'].map(hex), GLASS = hex('#2c475f'), ROOF_C = hex('#8f9192'), POST = hex('#b4b8bc'), DOOR = hex('#5a4030');
+  const lotC = T.lots.map(p => [p.reduce((s, q) => s + q[0], 0) / p.length, p.reduce((s, q) => s + q[1], 0) / p.length]);
+  const signs = [], accent = b => { const n = (b.n || '').toLowerCase(), hit = TOWN_BRAND.find(([k]) => n.includes(k)); return hit ? [hit[1], hit[2] || '#ffffff'] : [TOWN_KIND[b.k] || '#3a5a50', '#ffffff']; };
+  T.buildings.forEach((b, bi) => { if (b.n === 'Twin Falls Visitor Center') return;   // that one is built by hand, with its overlook
+    let p = b.p; let ar = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; ar += p[i][0] * q[1] - q[0] * p[i][1]; } if (ar < 0) p = [...p].reverse(); ar = Math.abs(ar) / 2; if (ar < 5) return;
+    const n = p.length, cx = p.reduce((s, q) => s + q[0], 0) / n, cz = p.reduce((s, q) => s + q[1], 0) / n, gs = p.map(([x, z]) => H(x, z)).concat(H(cx, cz)), gc = H(cx, cz), steep = Math.max(...gs) - Math.min(...gs) > 5, g1 = steep ? gc + .4 : Math.max(...gs), base = steep ? g1 - 6 : Math.min(...gs) - .3;   // on a slope it stands at its middle, on a deep footing
+    const home = !!HOME[b.k], open = !!OPEN[b.k], h = (b.lv ? +b.lv * 2.9 + .8 : TOWN_H[b.k] ?? (ar > 900 ? 6.5 : ar > 220 ? 4.6 : ar > 60 ? 3.6 : 2.6)) * (.94 + rr(bi) * .12), top = g1 + h, A = chunk(cx);
+    // its box: turned to its longest wall
+    let L = 0, th = 0; for (let i = 0; i < n; i++) { const q = p[(i + 1) % n], l = Math.hypot(q[0] - p[i][0], q[1] - p[i][1]); if (l > L) { L = l; th = Math.atan2(q[0] - p[i][0], q[1] - p[i][1]); } }
+    const fu = [Math.sin(th), Math.cos(th)], ru = [Math.cos(th), -Math.sin(th)]; let u0 = 1e9, u1 = -1e9, r0 = 1e9, r1 = -1e9; p.forEach(([x, z]) => { const u = x * fu[0] + z * fu[1], r = x * ru[0] + z * ru[1]; u0 = Math.min(u0, u); u1 = Math.max(u1, u); r0 = Math.min(r0, r); r1 = Math.max(r1, r); });
+    const ou = (u0 + u1) / 2, or = (r0 + r1) / 2, hd = (u1 - u0) / 2, hw = (r1 - r0) / 2, ox = fu[0] * ou + ru[0] * or, oz = fu[1] * ou + ru[1] * or, W = (lr, lu) => [ox + ru[0] * lr + fu[0] * lu, oz + ru[1] * lr + fu[1] * lu];
+    if (open) {   // a canopy on posts (a fuel court, a drive-thru)
+      const t = earClip(p), c = hex('#e8e4dc'), ed = hex('#c8452a'); for (let i = 0; i < t.length; i += 3) { tri(A, V(p[t[i]][0], top, p[t[i]][1]), V(p[t[i + 1]][0], top, p[t[i + 1]][1]), V(p[t[i + 2]][0], top, p[t[i + 2]][1]), [0, 1, 0], c); tri(A, V(p[t[i]][0], top - .45, p[t[i]][1]), V(p[t[i + 1]][0], top - .45, p[t[i + 1]][1]), V(p[t[i + 2]][0], top - .45, p[t[i + 2]][1]), [0, -1, 0], c); }
+      for (let i = 0; i < n; i++) { const a = p[i], q = p[(i + 1) % n], dx = q[0] - a[0], dz = q[1] - a[1], l = Math.hypot(dx, dz) || 1; quad(A, V(a[0], top - .45, a[1]), V(q[0], top - .45, q[1]), V(q[0], top, q[1]), V(a[0], top, a[1]), [dz / l, 0, -dx / l], ed); }
+      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sr, su]) => { const [x, z] = W(sr * Math.max(.2, hw - .5), su * Math.max(.2, hd - .5)), s = .14, y0 = H(x, z) - .2; [[1, 0], [0, 1], [-1, 0], [0, -1]].forEach(([nx, nz]) => { const tx = -nz, tz = nx; quad(A, V(x + nx * s - tx * s, y0, z + nz * s - tz * s), V(x + nx * s + tx * s, y0, z + nz * s + tz * s), V(x + nx * s + tx * s, top - .4, z + nz * s + tz * s), V(x + nx * s - tx * s, top - .4, z + nz * s - tz * s), [nx, 0, nz], POST); }); });
+      return; }
+    const gable = home && b.k !== 'static_caravan' && b.k !== 'apartments' && ar < 320, shop = !home && !PLAIN[b.k] && (b.n || ar > 120), [ac, fg] = accent(b), acC = hex(ac);
+    const wall = home ? WALL_H[Math.floor(rr(bi + .5) * WALL_H.length)] : WALL_C[Math.floor(rr(bi + .5) * WALL_C.length)], foot = wall.scale(.7), band = shop ? Math.min(1.1, h * .2) : 0, floors = Math.max(1, Math.round((h - band) / 3.1)), bigBox = ar > 700;
+    // walls: a darker foot, the wall, and on shops a coloured band round the top; windows on every floor
+    let best = null; const tgt = (() => { let d = 1e9, t = null; lotC.forEach(q => { const dd = Math.hypot(q[0] - cx, q[1] - cz); if (dd < d && dd < 130) { d = dd; t = q; } }); if (t) return t; nearRd.forEach(q => { const dd = Math.hypot(q[0] - cx, q[1] - cz); if (dd < d) { d = dd; t = q; } }); return t || [cx, cz - 1]; })();
+    const tl = Math.hypot(tgt[0] - cx, tgt[1] - cz) || 1, td = [(tgt[0] - cx) / tl, (tgt[1] - cz) / tl], edges = [];
+    for (let i = 0; i < n; i++) { const a = p[i], q = p[(i + 1) % n], dx = q[0] - a[0], dz = q[1] - a[1], l = Math.hypot(dx, dz); if (l < .05) continue; const nx = dz / l, nz = -dx / l, N3 = [nx, 0, nz], ya = Math.min(H(a[0], a[1]), H(q[0], q[1])) + .45;
+      quad(A, V(a[0], base, a[1]), V(q[0], base, q[1]), V(q[0], ya, q[1]), V(a[0], ya, a[1]), N3, foot); quad(A, V(a[0], ya, a[1]), V(q[0], ya, q[1]), V(q[0], top - band, q[1]), V(a[0], top - band, a[1]), N3, wall);
+      if (band) quad(A, V(a[0], top - band, a[1]), V(q[0], top - band, q[1]), V(q[0], top, q[1]), V(a[0], top, a[1]), N3, acC);
+      edges.push({ a, q, l, nx, nz, s:l * Math.max(0, nx * td[0] + nz * td[1]) });
+      if (PLAIN[b.k] && b.k !== 'static_caravan' || (bigBox && !b.lv) || l < 3) continue;
+      const wn = Math.floor(l / 3.3), ww = home ? 1.15 : 1.7; for (let f = 0; f < floors; f++) for (let k = 0; k < wn; k++) { const u = (k + .5) / wn, mx = a[0] + dx * u + nx * .04, mz = a[1] + dz * u + nz * .04, y0 = g1 + f * 3.1 + (home ? 1.2 : 1.05), y1 = Math.min(top - band - .25, y0 + (home ? 1.2 : 1.5)), ex = dx / l * ww / 2, ez = dz / l * ww / 2;
+        if (y1 - y0 > .5) quad(A, V(mx - ex, y0, mz - ez), V(mx + ex, y0, mz + ez), V(mx + ex, y1, mz + ez), V(mx - ex, y1, mz - ez), N3, GLASS); } }
+    edges.sort((e1, e2) => e2.s - e1.s); best = edges[0];
+    if (best && best.s > 0) { const e = best, dx = (e.q[0] - e.a[0]) / e.l, dz = (e.q[1] - e.a[1]) / e.l, mx = (e.a[0] + e.q[0]) / 2 + e.nx * .07, mz = (e.a[1] + e.q[1]) / 2 + e.nz * .07, N3 = [e.nx, 0, e.nz];
+      if (shop) { const w2 = Math.min(e.l * .32, 9), y0 = g1 + .25, y1 = Math.min(g1 + 2.7, top - band - .2); quad(A, V(mx - dx * w2, y0, mz - dz * w2), V(mx + dx * w2, y0, mz + dz * w2), V(mx + dx * w2, y1, mz + dz * w2), V(mx - dx * w2, y1, mz - dz * w2), N3, GLASS); }   // the shop front
+      else if (home && e.l > 2.2) { const y0 = g1, y1 = g1 + 2; quad(A, V(mx - dx * .5 + e.nx * .02, y0, mz - dz * .5 + e.nz * .02), V(mx + dx * .5 + e.nx * .02, y0, mz + dz * .5 + e.nz * .02), V(mx + dx * .5 + e.nx * .02, y1, mz + dz * .5 + e.nz * .02), V(mx - dx * .5 + e.nx * .02, y1, mz - dz * .5 + e.nz * .02), N3, DOOR); }   // the front door
+      if (b.n) { const names = [b.n, ...(b.ns || [])], es = edges.filter(x => x.l > 5).slice(0, names.length); names.forEach((nm, k) => { const ed = es[k] || (k === 0 ? e : null); if (!ed) return;
+        const sh = clamp(h * (bigBox ? .34 : .22), .8, bigBox ? 3 : 1.5), sw = Math.min(ed.l * .86, sh * 5.05), s2 = sw / 5.05, y = top - Math.max(band, s2 + .3) / 2 - (band ? 0 : .25);
+        signs.push({ t:nm, x:(ed.a[0] + ed.q[0]) / 2 + ed.nx * .1, z:(ed.a[1] + ed.q[1]) / 2 + ed.nz * .1, y, w:sw, h:s2, nx:ed.nx, nz:ed.nz, bg:k ? accent({ n:nm, k:'' })[0] : ac, fg:k ? accent({ n:nm, k:'' })[1] : fg }); }); } }
+    // the roof: pitched on houses, flat with a low wall round it on everything else
+    const t = earClip(p), rc = gable ? wall : ROOF_C, ry = gable ? top : top - (shop ? .35 : 0); for (let i = 0; i < t.length; i += 3) tri(A, V(p[t[i]][0], ry, p[t[i]][1]), V(p[t[i + 1]][0], ry, p[t[i + 1]][1]), V(p[t[i + 2]][0], ry, p[t[i + 2]][1]), [0, 1, 0], rc);
+    let roofTop = top;
+    if (gable) { const long = hd >= hw, hl = (long ? hd : hw) + .35, hs = (long ? hw : hd) + .35, rise = Math.min(1.9, hs * .6), rf = ROOF_H[Math.floor(rr(bi + .25) * ROOF_H.length)], P = (s, l, y) => { const [x, z] = long ? W(s, l) : W(l, s); return V(x, y, z); }, k = rise / Math.hypot(rise, hs); roofTop = top + rise;
+      [-1, 1].forEach(sd => { const nl = long ? [ru[0] * sd, ru[1] * sd] : [fu[0] * sd, fu[1] * sd], sl = Math.hypot(rise, hs); quad(A, P(sd * hs, -hl, top - .05), P(sd * hs, hl, top - .05), P(0, hl, top + rise), P(0, -hl, top + rise), [nl[0] * rise / sl, hs / sl, nl[1] * rise / sl], rf);
+        const ne = long ? [fu[0] * sd, fu[1] * sd] : [ru[0] * sd, ru[1] * sd]; tri(A, P(-hs + .35, sd * (hl - .35), top), P(hs - .35, sd * (hl - .35), top), P(0, sd * (hl - .35), top + rise * (1 - .35 / hs)), [ne[0], 0, ne[1]], wall); }); }
+    if (ar >= 14) addBox(ox, oz, hw, hd, roofTop, base - 1, { rot:th, block:true });
+  });
+  Object.values(chunks).forEach(a => flush(a, townM, 'town', { cast:!LOW_END }));
+  // ---- name signs: every one painted on a single sheet
+  if (signs.length) { const SW = 409, SH = 81, COLS = 5, tex = new BABYLON.DynamicTexture('townSigns', { width:2048, height:2048 }, scene, true), c = tex.getContext(), a = acc(); a.uv = [];
+    signs.slice(0, 125).forEach((s, i) => { const px = (i % COLS) * 409.6, py = Math.floor(i / COLS) * 81.9; c.fillStyle = s.bg; c.fillRect(px, py, SW, SH); c.strokeStyle = s.fg; c.lineWidth = 3; c.strokeRect(px + 4, py + 4, SW - 8, SH - 8);
+      let size = 46; const txt = s.t.toUpperCase(); c.textAlign = 'center'; c.textBaseline = 'middle'; do { c.font = `700 ${size}px Fredoka, sans-serif`; size -= 2; } while (c.measureText(txt).width > SW - 26 && size > 12); c.fillStyle = s.fg; c.fillText(txt, px + SW / 2, py + SH / 2 + 2);
+      const rx = -s.nz, rz = s.nx, k = a.pos.length / 3, u0 = (px + 1) / 2048, u1 = (px + SW - 1) / 2048, v1 = 1 - (py + 1) / 2048, v0 = 1 - (py + SH - 1) / 2048;
+      a.pos.push(s.x - rx * s.w / 2, s.y - s.h / 2, s.z - rz * s.w / 2, s.x + rx * s.w / 2, s.y - s.h / 2, s.z + rz * s.w / 2, s.x + rx * s.w / 2, s.y + s.h / 2, s.z + rz * s.w / 2, s.x - rx * s.w / 2, s.y + s.h / 2, s.z - rz * s.w / 2);
+      a.uv.push(u0, v0, u1, v0, u1, v1, u0, v1); for (let j = 0; j < 4; j++) a.nor.push(s.nx, 0, s.nz); a.idx.push(k, k + 1, k + 2, k, k + 2, k + 3); });
+    tex.update(); const sm = new BABYLON.StandardMaterial('townSignM', scene); sm.emissiveTexture = tex; sm.disableLighting = true; sm.backFaceCulling = false; sm.zOffset = -2; LV.disposables.push(sm, tex); flush(a, sm, 'townSigns'); }
 }
 // a strip of something (road, trail, deck) laid over the ground along a line of points
 function canyonRibbon(pts, w, m, lift = .06) {
@@ -6248,19 +6390,16 @@ function buildCanyon() {
   LV.waterTint = '#2a8276'; lookWater().albedoColor = hex(LV.waterTint); lookWater().environmentIntensity = .42; lookWater().alpha = .92;   // the Snake runs a deep teal green between the cliffs
   // the river steps down its falls, so "the water" is wherever Squatchy is
   Object.defineProperty(LV, 'waterY', { get:() => canyonWaterAt(P.x, P.z), configurable:true });
-  LV.cp = { x:-2 * CK, y:0, z:-12 * CK, face:0 };
+  LV.cp = { x:-4, y:0, z:-29, face:0 };
   const H = canyonH, rnd = (a, b) => a + Math.random() * (b - a);
   // the Canyon Rim Trail along the whole south rim, from Perrine Coulee Falls to Shoshone Falls
-  const trail = canyonTrail();
+  const trail = canyonTrail(), TM = canyonTownMask(); LV.townMask = TM;
   const dense = (pts, st = 3) => { const o = []; for (let i = 0; i < pts.length - 1; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / st)); for (let k = 0; k < n; k++) o.push([lerp(ax, bx, k / n), lerp(az, bz, k / n)]); } o.push(pts[pts.length - 1]); return o; };
-  // US-93 / Blue Lakes Blvd: off the bridge's south end it bends southwest to Pole Line Rd; north of the canyon it runs on across the desert
-  const ROAD = dense([[5.3, 4], [5.3, -40], [-2, -70], [-30, -100], [-70, -116], [-86, -128]].map(([x, z]) => [x * CK, z * CK]).concat([[-86 * CK, CN_Z0 + 2]])), ROADN = dense([[5.3 * CK, 117 * CK], [8 * CK, CN_Z1 - 2]]);
-  const POLE = dense([[CN_X0 + 2, -120 * CK], [230 * CK, -120 * CK]]), GOLF = dense([[-110 * CK, CN_Z1 - 2], [-60 * CK, 140 * CK], [5 * CK, 120 * CK]]);   // Pole Line Rd, and Golf Course Rd heading off northwest
   const trailZ = x => { const i = clamp(Math.round((x - trail[0][0]) / (3 * CK)), 0, trail.length - 1); return trail[i][1]; };
   const inTown = (x, z) => x < 235 * CK && z < Math.min(-64 * CK, trailZ(x) - 26 * CK), inFarm = (x, z) => x >= 250 * CK && x < 720 * CK && z < trailZ(x) - 18 * CK && z < -40 * CK;
-  const LOTS = [[-16 * CK, -8 * CK - 16, 11, 6], [28 * CK, -36 * CK - 12, 12, 7]], lotD = (x, z) => Math.min(...LOTS.map(([lx, lz, hw, hd]) => Math.max(Math.abs(x - lx) - hw, Math.abs(z - lz) - hd)));   // Visitor Center and Up-N-Over parking
+  const LOTS = [[78, -38, 12, 7]], lotD = (x, z) => Math.min(...LOTS.map(([lx, lz, hw, hd]) => Math.max(Math.abs(x - lx) - hw, Math.abs(z - lz) - hd)));   // Up-N-Over's car park
   const PT = [[316, -15.5], [323, -17], [331, -15], [338, -12.5], [345, -8], [350, -2], [353, 5], [355, 10.5]].map(([x, z]) => [x * CK, z * CK]);   // the portage trail round Pillar Falls
-  const pathD = (x, z) => Math.min(polyD(trail, x, z), polyD(PT, x, z) - .6, polyD(ROAD, x, z) - 3, polyD(ROADN, x, z) - 3, polyD(POLE, x, z) - 2.5, polyD(GOLF, x, z) - 1.5, lotD(x, z) - 1);
+  const pathD = (x, z) => Math.min(polyD(trail, x, z), polyD(PT, x, z) - .6, lotD(x, z) - 1);
   const PARK = [-86 * CK, 1.8 * CK], green = (x, z, h) => h < canyonWaterAt(x, z) + 9 * CK && h > canyonWaterAt(x, z) + .3;
   // the golf courses down on the canyon floor: Canyon Springs on the south bank, right under the bridge, and Blue Lakes Country Club across the river in the alcove upstream
   const floorZ = (x, side) => { const rv = canyonRiverAt(x); if (!rv) return null; const w = canyonWater(x); let a = null, b = null; for (let k = 2; k < 200; k += 2) { const z = side < 0 ? rv.lo - k : rv.hi + k, h = canyonH(x, z); if (h > w + 12) break; if (h > w + 1.2) { if (a == null) a = z; b = z; } } return a == null || Math.abs(b - a) < 14 ? null : (a + b) / 2; };
@@ -6283,7 +6422,7 @@ function buildCanyon() {
   { const G = canyonGrid(); let lo = 0; for (let i = 0; i < G.length; i++) if (G.wet[i] && G[i] < lo) lo = G[i]; LV.bedY = lo - .05; }   // the deepest riverbed: the sturgeon holes
   LV.underFog = [2.5, 42, '#2b6a5c'];   // green river water, not a tropical sea
   { const G = canyonGrid(), W = new Float32Array(G.length); for (let i = 0; i < G.length; i++) W[i] = isNaN(G.near[i]) ? canyonWater(cnX(i % CN.C)) : G.near[i]; const M = new Float32Array(G.length);   // where grass grows: not in water, on trails, roads or car parks; greener on lawns and down by the river
-    for (let i = 0; i < G.length; i++) { if (G.wet[i]) continue; const x = cnX(i % CN.C), z = cnZ(Math.floor(i / CN.C)); if (pathD(x, z) < 3.2) continue; const lc = canyonLand(x, z), lush = lc ? clamp((lc.g - Math.max(lc.r, lc.b)) * 9, 0, 1) : 0; M[i] = .25 + .75 * Math.max(lush, 1 - sstep(3, 16, G[i] - W[i])); }
+    for (let i = 0; i < G.length; i++) { if (G.wet[i]) continue; const x = cnX(i % CN.C), z = cnZ(Math.floor(i / CN.C)); if (pathD(x, z) < 3.2 || (TM && TM[i])) continue; const lc = canyonLand(x, z), lush = lc ? clamp((lc.g - Math.max(lc.r, lc.b)) * 9, 0, 1) : 0; M[i] = .25 + .75 * Math.max(lush, 1 - sstep(3, 16, G[i] - W[i])); }
     lookMap(CN.C, CN.R, CN.OC, CN.OR, CN.CELL, G, W, M); }
   if (LK.ok) { const day = [0, '#1556c0', '#4a94e4', '#bcd6ec', '#bcd6ec', '#fff0d2', 1.85, .5, 1.12, '#dfe8f0', .8, 0];   // a warm sun, a cool sky to fill the shade, and haze the colour of the horizon
     LV.skyKeys = (LV.skyKeys || SKY_KEYS).map(k => k[0] >= 9 && k[0] <= 16.5 ? [k[0], ...day.slice(1)] : k); hemi.diffuse = hex('#cfe4ff'); hemi.groundColor = hex('#a07c55'); }
@@ -6380,47 +6519,33 @@ function buildCanyon() {
     [[PT[0], '◀ PORTAGE ▶', 'Carry your kayak round'], [PT[PT.length - 1], 'PUT IN HERE', 'Paddle on to Shoshone Falls']].forEach(([[x, z], a, b], i) => signBoard(x + (i ? 2 : -2.4), H(x, z) + 1.9, z - 2.2, 4.2, 1.6, Math.PI, [[a, 34], [b, 22]], '#6a4a2a')); }
   // US-93 coming up Blue Lakes Blvd and onto the bridge
   const asph = mat('#56585c'), conc = mat('#c4bfb4'), steel = mat('#a3aeb2', { spec:.3, emit:'#2c3438' }), steelDk = mat('#87929a', { spec:.2, emit:'#232b30' });   // a glow so the steel still reads grey against the sky
-  canyonRibbon(ROAD, 12, asph, .1); canyonRibbon(ROADN, 12, asph, .1); canyonRibbon(POLE, 9, asph, .1); canyonRibbon(GOLF, 5, mat('#8a7a62'), .08);
-  // Twin Falls: blocks of houses and shops south of the canyon (map-scale, seen from the rim), with streets between
-  { const parts = [], cols = ['#e8dcc4', '#d4c4a8', '#c8d0d4', '#b8a88c', '#e0d0b8'].map(c => mat(c)), roofs = ['#6a5446', '#5a5a60', '#7a4a3a', '#4a5058'].map(c => mat(c)), st = [];
-    for (let x = CN_X0 + 10 * CK; x < 232 * CK; x += 48 * CK) st.push(dense([[x, Math.min(-66 * CK, trailZ(x) - 28 * CK)], [x, CN_Z0 + 2]]));
-    for (let z = -160 * CK; z > CN_Z0 + 4; z -= 40 * CK) st.push(dense([[CN_X0 + 2, z], [232 * CK, z]]));
-    st.forEach(l => { const l2 = l.filter(([x, z]) => inTown(x, z)); if (l2.length > 2) canyonRibbon(l2, 3.4, asph, .08); });
-    for (let x = CN_X0 + 14; x < 228 * CK; x += 11) for (let z = -66 * CK; z > CN_Z0 + 6; z -= 11) {   // houses only in the first few blocks back from the rim (farther off, the town is just lawns and streets)
-      if (!inTown(x, z) || z < trailZ(x) - 26 * CK - 170 || Math.random() < .3) continue; const bx = x + rnd(-1.5, 1.5), bz = z + rnd(-1.5, 1.5);
-      if (polyD(ROAD, bx, bz) < 12 || polyD(POLE, bx, bz) < 8 || st.some(l => polyD(l, bx, bz) < 4.5)) continue;
-      const big = polyD(ROAD, bx, bz) < 40 || polyD(POLE, bx, bz) < 22, w = big ? rnd(9, 16) : rnd(4.5, 6.5), d = big ? rnd(8, 13) : rnd(4.5, 6.5), h = big ? rnd(3.2, 5) : rnd(2.6, 3.4);
-      const g = Math.min(H(bx - w / 2, bz - d / 2), H(bx + w / 2, bz + d / 2), H(bx, bz)) - .3;
-      parts.push(at(box(w, h + .3, d, cols[Math.floor(Math.random() * cols.length)]), bx, g + (h + .3) / 2, bz)); parts.push(at(box(w + .3, .35, d + .3, roofs[Math.floor(Math.random() * roofs.length)]), bx, g + h + .45, bz));
-      if (!big && Math.random() < .5) { const t = at(sphere(2.2, 6), bx + w / 2 + 1.2, H(bx + w / 2 + 1.2, bz) + 1.6, bz + 1); t.material = mat('#4a7a3a'); parts.push(t); } }   // a yard tree
-    for (let i = 0; i < parts.length; i += 120) finish(merge(parts.slice(i, i + 120)), { cast:false }); }
-  // the Perrine Bridge: 1,500 ft of four-lane deck 486 ft above the river, held up by a steel truss arch
-  { const z0 = 3 * CK, z1 = 118 * CK, x0 = 5.3 * CK, W = 13, dy = -1.9 * CK, L = z1 - z0, zc = (z0 + z1) / 2;
-    finish(at(box(W, .4, L, asph), x0, dy - .2, zc), { cam:true }); addBox(x0, zc, W / 2, L / 2, dy, dy - 1.6);
-    finish(at(box(2.4, .25, L, conc), x0 - W / 2 + 1.2, dy + .12, zc)); addBox(x0 - W / 2 + 1.2, zc, 1.2, L / 2, dy + .25, dy - 1.6);
-    [x0 - W / 2, x0 + W / 2].forEach(x => { finish(at(box(.3, 1.1, L, steel), x, dy + .55, zc)); addBox(x, zc, .15, L / 2, dy + 1.1, dy - 1); });
-    for (let z = z0 + 2; z < z1; z += 6) [x0 - 1.4, x0 + 1.4].forEach(x => own(at(box(.16, .03, 3, mat('#ffffff')), x, dy + .02, z)));
-    slab(x0 - W / 2 - 1.4, 49 * CK, 1.6, 2.2, dy + .25, { bottom:dy - .3, cap:mat('#ff7a2f'), side:steel, crisp:true });   // the BASE jump platform over the river
-    const SP = 25 * CK, zr = 49.3 * CK, ySpr = z => H(x0, z) - .5, yA = ySpr(zr - SP), yB0 = ySpr(zr + SP), crown = dy - 4.4 * CK;
-    const yB = z => { const u = (z - zr) / SP; return lerp(yA, yB0, (u + 1) / 2) + (crown - lerp(yA, yB0, (u + 1) / 2)) * (1 - u * u); }, yT = z => yB(z) + 2 * CK + 1.2 * CK * ((z - zr) / SP) ** 2, parts = [], PN = 30;
-    [x0 - 3.8, x0 + 3.8].forEach(x => { for (let i = 0; i < PN; i++) { const za = zr - SP + i * 2 * SP / PN, zb = za + 2 * SP / PN;
+  canyonTown(H, TM);   // the real streets, car parks and buildings of Twin Falls
+  // the Perrine Bridge, where it truly stands: 1,500 ft of four-lane deck 486 ft above the river, level with both rims, held up by a steel truss arch
+  { const B = CN_BR, W = B.W, L = B.L + 10, dy = B.y, HL = (lx, lz) => { const [x, z] = brW(lx, lz); return H(x, z); }, parts = [], turn = m => { m.position.x = B.mx; m.position.z = B.mz; m.rotation.y = B.rot; return m; }, cb = (lx, lz, hw, hd, top, bot) => { const [x, z] = brW(lx, lz); addBox(x, z, hw, hd, top, bot, { rot:B.rot }); };
+    finish(turn(at(box(W, .4, L, asph), 0, dy - .2, 0)), { cam:true }); cb(0, 0, W / 2, L / 2, dy, dy - 1.6);
+    parts.push(at(box(2.4, .25, L, conc), -W / 2 + 1.2, dy + .12, 0)); cb(-W / 2 + 1.2, 0, 1.2, L / 2, dy + .25, dy - 1.6);   // the walkway on the west side
+    [-W / 2, W / 2].forEach(x => { parts.push(at(box(.3, 1.1, L, steel), x, dy + .55, 0)); cb(x, 0, .15, L / 2, dy + 1.1, dy - 1); });
+    { const wh = mat('#f2f2ea'), ye = mat('#f0bd2a'); [1.05, 1.35].forEach(x => parts.push(at(box(.12, .03, L, ye), x, dy + .02, 0))); for (let z = -L / 2 + 2; z < L / 2; z += 9) [-1.45, 3.85].forEach(x => parts.push(at(box(.16, .03, 3, wh), x, dy + .02, z))); }
+    parts.push(at(box(1.6, .55, 2.2, mat('#ff7a2f')), -W / 2 - .95, dy - .03, 0)); cb(-W / 2 - .95, 0, .8, 1.1, dy + .25, dy - .3);   // the BASE jump platform over the river
+    const SP = B.L * .33, ySpr = z => HL(0, z) - .5, yA = ySpr(-SP), yB0 = ySpr(SP), crown = dy - 4.4 * CK;
+    const yB = z => { const u = z / SP; return lerp(yA, yB0, (u + 1) / 2) + (crown - lerp(yA, yB0, (u + 1) / 2)) * (1 - u * u); }, yT = z => yB(z) + 2 * CK + 1.2 * CK * (z / SP) ** 2, PN = 30;
+    [-3.8, 3.8].forEach(x => { for (let i = 0; i < PN; i++) { const za = -SP + i * 2 * SP / PN, zb = za + 2 * SP / PN;
       strut(parts, new V3(x, yB(za), za), new V3(x, yB(zb), zb), 1.4, steel); strut(parts, new V3(x, yT(za), za), new V3(x, yT(zb), zb), 1, steel);
       strut(parts, new V3(x, yB(za), za), new V3(x, yT(za), za), .5, steelDk); strut(parts, i % 2 ? new V3(x, yB(za), za) : new V3(x, yT(za), za), i % 2 ? new V3(x, yT(zb), zb) : new V3(x, yB(zb), zb), .45, steelDk);
       if (i % 2 === 0) { const ht = dy - 1.6 - yT(za); if (ht > .4) parts.push(at(box(.55, ht, .55, steel), x, yT(za) + ht / 2, za)); } }
-      for (let z = z0 + 3 * CK; z < z1 - 2 * CK; z += 7 * CK) { if (Math.abs(z - zr) < SP + CK) continue; const g = H(x, z), ht = dy - 1.6 - g; if (ht > .6) parts.push(at(box(1, ht, 1, steel), x, g + ht / 2, z)); } });
-    for (let i = 0; i <= PN; i += 2) { const z = zr - SP + i * 2 * SP / PN; strut(parts, new V3(x0 - 3.8, yB(z), z), new V3(x0 + 3.8, yB(z), z), .5, steelDk); }
-    finish(merge(parts)); }
+      for (let z = -L / 2 + 3 * CK; z < L / 2 - 2 * CK; z += 7 * CK) { if (Math.abs(z) < SP + CK) continue; const g = HL(x, z), ht = dy - 1.6 - g; if (ht > .6) parts.push(at(box(1, ht, 1, steel), x, g + ht / 2, z)); } });
+    for (let i = 0; i <= PN; i += 2) { const z = -SP + i * 2 * SP / PN; strut(parts, new V3(-3.8, yB(z), z), new V3(3.8, yB(z), z), .5, steelDk); }
+    finish(turn(merge(parts))); }
   // the Twin Falls Visitor Center and its overlook, by the bridge's south end
-  { const wall = mat('#e2d4b8'), stone = mat('#8a7a68', { tex:TX.rock }), glass = mat('#3a5a78', { spec:.9 }), roof = mat('#6a4a36'), bx = -16 * CK, bz = -8 * CK, y = H(bx, bz);
+  { const wall = mat('#e2d4b8'), stone = mat('#8a7a68', { tex:TX.rock }), glass = mat('#3a5a78', { spec:.9 }), roof = mat('#6a4a36'), bx = -4.2, bz = -11.6, y = H(bx, bz);
     finish(at(box(16, 4.4, 8, wall), bx, y + 2.2, bz)); finish(at(box(16.3, 1.1, 8.3, stone), bx, y + .55, bz));
     const rf = finish(at(box(18, .45, 10.5, roof), bx, y + 4.75, bz)); rf.rotation.x = .08;
     [bz + 4.1, bz - 4.1].forEach(z => { for (let i = 0; i < 5; i++) finish(at(box(2.2, 2.2, .1, glass), bx - 6.4 + i * 3.2, y + 2.5, z)); });
     addBox(bx, bz, 8.2, 4.2, y + 5, y - 1, { block:true });
     signBoard(bx, y + 2.4, bz - 9, 12, 1.6, Math.PI, [['TWIN FALLS VISITOR CENTER', 40]], '#4a6a3a');
-    { const [lx, lz, hw, hd] = LOTS[0], ly = Math.max(H(lx - hw, lz - hd), H(lx + hw, lz - hd), H(lx - hw, lz + hd), H(lx + hw, lz + hd), H(lx, lz)) + .08; slab(lx, lz, hw * 2, hd * 2, ly, { bottom:ly - 3, cap:asph, side:mat('#8a7a68'), crisp:true }); }
     const ox = -14 * CK, ov = canyonRimS(ox); if (ov) { slab(ox, ov.z + 2.5, 6, 3, ov.y + .3, { bottom:ov.y - 2, cap:mat('#b8a888'), side:mat('#7a6a58') }); railX(ox - 6, ox + 6, ov.z + 5.3, ov.y + .3); } }
   // Up-N-Over Burger, across Blue Lakes Blvd: a drive-thru with a parachute on its sign
-  { const bx = 26 * CK, bz = -36 * CK, y = H(bx, bz), white = mat('#fbf6ec'), teal = mat('#1f9a9a'), orange = mat('#ff7a2f'), glass = mat('#3a5a78', { spec:.9 });
+  { const bx = 72, bz = -26, y = H(bx, bz), white = mat('#fbf6ec'), teal = mat('#1f9a9a'), orange = mat('#ff7a2f'), glass = mat('#3a5a78', { spec:.9 });
     finish(at(box(14, 4, 9, white), bx, y + 2, bz)); finish(at(box(14.4, .9, 9.4, teal), bx, y + 4.3, bz)); finish(at(box(14.6, .35, 9.6, orange), bx, y + 3.75, bz));
     for (let i = 0; i < 4; i++) finish(at(box(2.4, 2, .1, glass), bx - 4.5 + i * 3, y + 2.1, bz - 4.55));
     addBox(bx, bz, 7.2, 4.7, y + 4.8, y - 1, { block:true });
@@ -6435,7 +6560,7 @@ function buildCanyon() {
       finish(merge(parts)); finish(at(cylT(.06, .06, 2.6, 8, mat('#b8bcc0')), px, py + 1.3, pz));
       const um = own(BABYLON.MeshBuilder.CreateSphere('umb', { diameter:3.2, slice:.5, segments:10 }, scene)); at(um, px, py + 2.45, pz); um.scaling.y = .35; um.material = orange; markDyn(um); shadows.addShadowCaster(um);
       addBox(px, pz, 1.3, .6, py + .84, py - 1); }
-    { const [lx, lz, hw, hd] = LOTS[1], ly = Math.max(H(lx - hw, lz - hd), H(lx + hw, lz - hd), H(lx - hw, lz + hd), H(lx + hw, lz + hd), H(lx, lz)) + .08; slab(lx, lz, hw * 2, hd * 2, ly, { bottom:ly - 3, cap:asph, side:mat('#8a7a68'), crisp:true }); } }
+    { const [lx, lz, hw, hd] = LOTS[0], ly = Math.max(H(lx - hw, lz - hd), H(lx + hw, lz - hd), H(lx - hw, lz + hd), H(lx + hw, lz + hd), H(lx, lz)) + .08; slab(lx, lz, hw * 2, hd * 2, ly, { bottom:ly - 3, cap:asph, side:mat('#8a7a68'), crisp:true }); } }
   // the Knievel jump site: the 1974 earth mound on the south rim with a tall steel launch ramp on top, aimed at the north rim
   { const kx = CN_KNIEVEL[0], e = canyonRimS(kx) || { z:-2 * CK, y:8.6 * CK }, z1 = e.z - 2, z0 = z1 - 17, y0 = H(kx, z0), RY = 6.5, top = y0 + RY;
     addBox(kx, (z0 + z1) / 2, 4, (z1 - z0) / 2, top, y0 - 1, { ramp:{ z0, y0, k:RY / (z1 - z0), lo:y0, hi:top } });
@@ -6459,11 +6584,11 @@ function buildCanyon() {
   [[-150 * CK, 'Perrine Coulee Falls ◀ · Bridge ▶'], [120 * CK, '◀ Perrine Bridge · Pillar Falls ▶'], [380 * CK, '◀ Pillar Falls · Knievel Site ▶'], [600 * CK, '◀ Knievel Site · Shoshone Falls ▶']].forEach(([x, t]) => {
     const i = trail.findIndex(p => p[0] >= x); if (i < 0) return; const [tx, tz] = trail[i]; signBoard(tx, H(tx, tz - 2) + 2, tz - 2, 6.4, 1.3, Math.PI, [['CANYON RIM TRAIL', 30], [t, 22]], '#6a4a2a'); });
   // a few trees round the park, the Visitor Center and the rims, and sage everywhere on top
-  for (let i = 0; i < 260; i++) { const x = rnd(CN_X0 + 10, 820 * CK), z = rnd(CN_Z0 + 10, CN_Z1 - 10), h = H(x, z); if (h > 3 * CK || h < canyonWater(x) + .8 || Math.abs(x - 5.3 * CK) < 12 || pathD(x, z) < 4) continue;
+  for (let i = 0; i < 260; i++) { const x = rnd(CN_X0 + 10, 820 * CK), z = rnd(CN_Z0 + 10, CN_Z1 - 10), h = H(x, z); if (h > 3 * CK || h < canyonWater(x) + .8 || (TM && TM[cnCell(x, z)]) || pathD(x, z) < 4) continue;
     const sl = Math.abs(H(x + 2, z) - H(x - 2, z)) + Math.abs(H(x, z + 2) - H(x, z - 2)); if (sl > 1.2) continue; kit(i % 3 ? 'tree_single_A' : 'tree_single_B', x, z, rnd(6, 9), { r:.5, sink:.3 }); }
   canyonExtras({ H, PARK, trail, HOLES, floorZ });
-  tip(-2 * CK, -16 * CK, 6, 'Welcome to the Snake River Canyon! The Canyon Rim Trail runs all along the south rim: west to Perrine Coulee Falls, east past Pillar Falls and the Knievel jump site to Shoshone Falls.');
-  tip(5.3 * CK, 0, 6, 'The Perrine Bridge: 486 feet above the river. BASE jumpers leap from the orange platform. Glide down, or swim the river below!');
+  tip(-4, -29, 6, 'Welcome to the Snake River Canyon! The Canyon Rim Trail runs all along the south rim: west to Perrine Coulee Falls, east past Pillar Falls and the Knievel jump site to Shoshone Falls.');
+  tip(CN_BR.a[0], CN_BR.a[1] - 5, 6, 'The Perrine Bridge: 486 feet above the river. BASE jumpers leap from the orange platform. Glide down, or swim the river below!');
 }
 // a kayak paddle: a slim shaft with grips and two spoon blades in line with it (the shaft runs along local x)
 function paddleMesh(par, col, half = 1.35) {
@@ -6523,7 +6648,7 @@ function canyonExtras({ H, PARK, trail, HOLES, floorZ }) {
     tip(csx + 6, floorZ(csx + 6, css) ?? PARK[1], 6, 'Canyon Springs Golf Course: 18 holes right down on the canyon floor, with basalt cliffs all round. Mind the flying golf balls!'); }
   // ---- the Canyon Rim Trail railing: a dark steel rail along the canyon side of the path. It stops a walk, but a good hop gets over it (careful!)
   { const pts = []; for (let i = 0; i < trail.length - 1; i++) for (let k = 0; k < 3; k++) pts.push([lerp(trail[i][0], trail[i + 1][0], k / 3), lerp(trail[i][1], trail[i + 1][1], k / 3)]);
-    const skip = x => Math.abs(x - 5.3 * CK) < 15 || Math.abs(x - CN_KNIEVEL[0]) < 27 * CK || Math.abs(x + 14 * CK) < 9 || Math.abs(x - (CN_SHOSH - 12 * CK)) < 9 || Math.abs(x - CN_PCF[0]) < 6;
+    const skip = x => Math.abs(x - CN_BR.a[0]) < 16 || Math.abs(x - CN_KNIEVEL[0]) < 27 * CK || Math.abs(x + 14 * CK) < 9 || Math.abs(x - (CN_SHOSH - 12 * CK)) < 9 || Math.abs(x - CN_PCF[0]) < 6;
     const R = pts.map(([x, z], i) => { const [ax, az] = pts[Math.max(0, i - 1)], [bx, bz] = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(bx - ax, bz - az) || 1; let nx = -(bz - az) / l, nz = (bx - ax) / l; if (nz < 0) { nx = -nx; nz = -nz; }
       let off = 1.75, rx = x + nx * off, rz = z + nz * off; if (H(rx, rz) < H(x, z) - 1.2) { off = 1.35; rx = x + nx * off; rz = z + nz * off; }
       return { x:rx, z:rz, y:H(rx, rz), ok:!skip(x) }; });
@@ -6630,7 +6755,7 @@ function canyonExtras({ H, PARK, trail, HOLES, floorZ }) {
         pd.position.set(0, .78, .42); pd.rotation.set(0, -Math.cos(K.ph) * .35, -Math.sin(K.ph) * .62); c.root.rotation.y = Math.sin(K.ph) * .15;
         if (state === 'play' && LV.t - K.told > 30 && Math.hypot(px - P.x, pz - P.z) < 8) { K.told = LV.t; toast(HI[kind][(Math.random() * 2) | 0], 2.6); } }); }); }
   // ---- BASE jumpers: every so often someone steps off the orange platform, free-falls, pops a bright canopy and spirals down to the landing field by the river
-  { const x0 = 5.3 * CK, px = x0 - 13 / 2 - 1.4, pz = 49 * CK, ptop = -1.9 * CK + .25, lzx = px + 46, lzz = floorZ(lzx, -1) ?? (canyonRiverAt(lzx)?.lo ?? 100) - 12, lzy = H(lzx, lzz), rvz = canyonRiverAt(lzx)?.z ?? lzz + 30;
+  { const [px, pz] = brW(-CN_BR.W / 2 - .95, 0), x0 = px + 7.45, ptop = CN_BR.y + .25, lzx = px + 46, lzz = floorZ(lzx, -1) ?? (canyonRiverAt(lzx)?.lo ?? 100) - 12, lzy = H(lzx, lzz), rvz = canyonRiverAt(lzx)?.z ?? lzz + 30;
     { const cone = mat('#ff7a2f'); [[-6, -6], [6, -6], [-6, 6], [6, 6]].forEach(([dx, dz]) => finish(at(cylT(0, .5, .8, 8, cone), lzx + dx, H(lzx + dx, lzz + dz) + .4, lzz + dz)));   // cones round the landing field
       tip(lzx, lzz, 7, 'The BASE jumpers\' landing field. Look up: they leap from the orange platform on the Perrine Bridge, 486 feet above!'); }
     [['bunny', '#ff5a8a', 0], ['otter', '#38c0a8', 16], ['bunny', '#ffd23f', 31]].forEach(([kind, col, delay], k) => {
