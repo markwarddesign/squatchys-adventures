@@ -644,14 +644,21 @@ lkA=texture2D(lkNoise,lkW.xz/46.).r; lkB=texture2D(lkNoise,lkW.xz/5.7).g; lkC=te
     if (pbr) out.CUSTOM_FRAGMENT_BEFORE_FOG_WAT = `
 #ifdef LOOKWAT
 { vec3 wp=vPositionW, v=wp-vEyePosition.xyz; float dist=length(v), t=lkG.w; v/=dist; vec2 p=wp.xz; float up=v.y>0.?-1.:1.;
-  vec2 fl=vec2(t*.9,t*.12); vec4 a=texture2D(lkNoise,(p+fl)/23.), b=texture2D(lkNoise,(p*1.13-fl.yx*.7+fl*.6)/7.3), c=texture2D(lkNoise,(p+fl*1.6)/2.6);
-  vec2 r=(a.rg-.5)*.5+(b.gb-.5)*.4+(c.rb-.5)*.3*smoothstep(90.,8.,dist); vec3 n=normalize(vec3(r.x,2.6+dist*.012,r.y))*up;
+  vec2 fd=vec2(-1.,0.); float fs=.5;
+#ifdef VERTEXCOLOR
+  fd=vColor.rg*2.-1.; fs=vColor.b;
+#endif
+  fd=normalize(fd+vec2(1e-4,0.)); vec2 fp=vec2(-fd.y,fd.x); float T=6.5, ph=fract(t/T), ph2=fract(t/T+.5), wA=1.-abs(1.-2.*ph), sp=fs*9.;   // the ripples ride downstream: two copies half a beat apart, cross-faded, so the pattern never smears
+  vec2 pA=p-fd*sp*T*(ph-.5), pB=p-fd*sp*T*(ph2-.5)+vec2(37.,19.);
+  vec4 a=mix(texture2D(lkNoise,pB/23.),texture2D(lkNoise,pA/23.),wA), b=mix(texture2D(lkNoise,pB*1.13/7.3),texture2D(lkNoise,pA*1.13/7.3),wA), c=mix(texture2D(lkNoise,pB/2.6),texture2D(lkNoise,pA/2.6),wA);
+  float strk=mix(texture2D(lkNoise,vec2(dot(pB,fd)/46.,dot(pB,fp)/3.4)).r,texture2D(lkNoise,vec2(dot(pA,fd)/46.,dot(pA,fp)/3.4)).r,wA);   // long streaks drawn out along the current
+  vec2 r=(a.rg-.5)*.5+(b.gb-.5)*.4+(c.rb-.5)*.3*smoothstep(90.,8.,dist)+fp*(strk-.5)*.35*fs; vec3 n=normalize(vec3(r.x,2.6+dist*.012,r.y))*up;
   vec4 m=lkAt(p); float depth=wp.y-m.r, fres=.03+.97*pow(1.-max(dot(-v,n),0.),5.);
   vec3 R=reflect(v,n); R.y=abs(R.y)+.01; R=normalize(R); vec3 q=wp, ref=lkSky(R); float st=2.5, hit=0.;
   for(int i=0;i<${LK.low ? 9 : 16};i++){ q+=R*st; st*=1.32; vec4 h=lkAt(q.xz); if(h.r>q.y){ ref=mix(ref,vec3(.2,.165,.13)*mix(.38,1.15,h.g),.72); hit=1.; break; } if(q.y>wp.y+150.) break; }
   float lit=min(m.g,lkCloud(p)); vec3 body=mix(vec3(.2,.42,.33),vec3(.015,.115,.125),smoothstep(.2,7.,depth))*mix(.5,1.15,lit);
   vec3 col=mix(body,ref,clamp(fres*1.1+.05,0.,1.)); col+=vec3(3.,2.6,1.9)*pow(max(dot(R,lkSun.xyz),0.),260.)*lit*(1.-hit);
-  float edge=smoothstep(1.5,0.,depth+(b.r-.5)*1.4), d=length(p-lkWho.xz), rip=lkWho.w*smoothstep(.5,1.,sin(d*3.4-t*7.))*smoothstep(6.,.8,d), foam=edge*smoothstep(.35,.7,b.g+c.r*.35)+rip*.45;
+  float edge=smoothstep(1.5,0.,depth+(b.r-.5)*1.4), d=length(p-lkWho.xz), rip=lkWho.w*smoothstep(.5,1.,sin(d*3.4-t*7.))*smoothstep(6.,.8,d), foam=edge*smoothstep(.35,.7,b.g+c.r*.35)+rip*.45+smoothstep(.6,.82,strk+(b.g-.5)*.25)*smoothstep(.25,1.,fs)*(.35+fs*.9)*smoothstep(260.,30.,dist);
   col=mix(col,vec3(.88,.94,.93)*mix(.6,1.05,lit),clamp(foam,0.,1.)*.75);
   finalColor=vec4(col,up>0.?smoothstep(-.05,.5,depth)*.985:.8); }
 #endif
@@ -6176,6 +6183,13 @@ function canyonGrid() {
   for (let i = 0; i < N; i++) G[i] = wet[i] ? lvl[i] - (wet[i] === 3 ? .9 : (D => Math.min(D, .55 + dist[i] * (.75 + (D - 6.5) * .13)))(canyonDeep(cnX(i % C)))) : raw[i];
   // Perrine Coulee Falls drops 198 ft sheer off the coulee's head into a round basalt amphitheatre (the survey grid smooths it into a slope)
   for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) { const x = cnX(c), z = cnZ(r), d = Math.hypot(x - CN_PCF[0], (z - CN_PCF[1]) * 1.15) / CK; if (d < 13) { const i = r * C + c, f = (-15.6 + sstep(7, 12.5, d) * 15 + Math.max(0, d - 9) * .5) * CK; if (f < G[i]) G[i] = f; } }
+  // a smooth water's edge: the survey marks each square wet or dry, which makes a staircase of a shore. Blur that into a gentle 0..1 and let the low ground
+  // either side of the line follow it, so the bank slides under the water along a smooth curve (cliffs that drop straight in are left alone)
+  { let b = new Float32Array(N); for (let i = 0; i < N; i++) b[i] = wet[i] ? 1 : 0;
+    for (let pass = 0; pass < 2; pass++) { const o = new Float32Array(N); for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) { let sm = 0, n = 0; for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const rr = r + dr, cc = c + dc; if (rr >= 0 && rr < R && cc >= 0 && cc < C) { sm += b[rr * C + cc]; n++; } } o[r * C + c] = sm / n; } b = o; }
+    for (let i = 0; i < N; i++) { const w = b[i]; if (wet[i] === 3 || w < .02 || w > .98 || isNaN(near[i])) continue; const Lv = near[i], t = Lv + (.5 - w) * 2.4;
+      if (wet[i]) G[i] = Math.max(G[i], t); else if (raw[i] - Lv < 3) G[i] = lerp(t, raw[i], sstep(1.5, 3, raw[i] - Lv)); }
+    G.soft = b; }
   if (CANYON_TOWN) canyonBeds(G, wet);
   CN_G = G; G.wet = wet; G.lvl = lvl; G.near = near; return G;
 }
@@ -6259,7 +6273,7 @@ const TOWN_H = { house:3.3, detached:3.3, residential:3.3, static_caravan:2.3, g
 function canyonTown(H, TM) {
   const T = CANYON_TOWN; if (!T) return; const hex = c => C3.FromHexString(c).toGammaSpace(), V = (x, y, z) => [x, y, z], rr = i => { const v = Math.sin(i * 127.1 + 3.7) * 43758.5453; return v - Math.floor(v); };
   const acc = () => ({ pos:[], idx:[], nor:[], col:[] });
-  const flush = (a, m, name, o = {}) => { if (!a.idx.length) return null; const me = new BABYLON.Mesh(name, scene), vd = new BABYLON.VertexData(); let nor = a.nor; if (!nor.length) { nor = []; BABYLON.VertexData.ComputeNormals(a.pos, a.idx, nor); }
+  const flush = (a, m, name, o = {}) => { if (!a.idx.length) return null; const me = new BABYLON.Mesh(name, scene), vd = new BABYLON.VertexData(); let nor = a.nor; if (!nor.length) { nor = []; BABYLON.VertexData.ComputeNormals(a.pos, a.idx, nor); for (let i = 1; i < nor.length; i += 3) if (nor[i] < .2) { nor[i - 1] = 0; nor[i] = 1; nor[i + 1] = 0; } }   // road and car-park surfaces always face up, however a sliver got wound
     vd.positions = a.pos; vd.indices = a.idx; vd.normals = nor; if (a.col.length) vd.colors = a.col; if (a.uv) vd.uvs = a.uv; vd.applyToMesh(me); me.material = m; me.receiveShadows = true; me.isPickable = false; own(me); markDyn(me); if (o.cast) shadows.addShadowCaster(me); return me; };
   // a strip laid on the ground along a line (three points across, so a hump in the middle can't poke through)
   const strip = (a, pts, w, lift) => { if (pts.length < 2) return; const k0 = a.pos.length / 3;
@@ -6276,8 +6290,8 @@ function canyonTown(H, TM) {
     if (!big) continue; const fine = denseLine(r.p, 1);
     if (r.k === 'trunk') { dashes(white, fine, .2, .2); strip(white, side(pts, w / 2 - .35), .2, .2); strip(yellow, side(pts, -(w / 2 - .35)), .2, .2); }
     else { strip(yellow, pts, .34, .2); if (w >= 9) { dashes(white, side(fine, w / 4), .18, .2); dashes(white, side(fine, -w / 4), .18, .2); } } }
-  const asph = c => { const m = mat(c); m.zOffset = -1; return m; }, lineM = c => { const m = new BABYLON.StandardMaterial('lineM', scene); m.diffuseColor = hex(c); m.emissiveColor = hex(c).scale(.35); m.specularColor = C3.Black(); m.zOffset = -3; LV.disposables.push(m); return m; };
-  flush(serv, asph('#63666a'), 'roadS'); flush(minor, asph('#585a5e'), 'roadM'); flush(major, asph('#4b4d51'), 'roadB'); flush(white, lineM('#f2f2ea'), 'roadW'); flush(yellow, lineM('#f0bd2a'), 'roadY');
+  const asph = c => { const m = mat(c); m.zOffset = -1; return m; }, lineM = c => { const m = new BABYLON.StandardMaterial('lineM', scene); m.diffuseColor = hex(c); m.emissiveColor = hex(c).scale(.06); m.specularColor = C3.Black(); m.zOffset = -3; LV.disposables.push(m); return m; };
+  flush(serv, asph('#63666a'), 'roadS'); flush(minor, asph('#585a5e'), 'roadM'); flush(major, asph('#4b4d51'), 'roadB'); [flush(white, lineM('#d8d8d0'), 'roadW'), flush(yellow, lineM('#d9a520'), 'roadY')].forEach(m => m && glow.addExcludedMesh(m));
   // ---- car parks: the outline cut into small triangles, each corner sat on the ground
   { const lot = acc(), put = (A, B, C, d) => { const e = Math.max(Math.hypot(A[0] - B[0], A[1] - B[1]), Math.hypot(B[0] - C[0], B[1] - C[1]), Math.hypot(C[0] - A[0], C[1] - A[1]));
       if (e > 10 && d < 6) { const ab = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], bc = [(B[0] + C[0]) / 2, (B[1] + C[1]) / 2], ca = [(C[0] + A[0]) / 2, (C[1] + A[1]) / 2]; put(A, ab, ca, d + 1); put(ab, B, bc, d + 1); put(ca, bc, C, d + 1); put(ab, bc, ca, d + 1); return; }
@@ -6285,7 +6299,7 @@ function canyonTown(H, TM) {
     T.lots.forEach(p => { const t = earClip(p); for (let i = 0; i < t.length; i += 3) put(p[t[i]], p[t[i + 1]], p[t[i + 2]], 0); });
     const m = asph('#6c6e72'); m.backFaceCulling = false; flush(lot, m, 'lots'); }
   // ---- buildings
-  const townM = new BABYLON.StandardMaterial('townM', scene); townM.diffuseColor = C3.White(); townM.specularColor = C3.Black(); townM.emissiveColor = new C3(.1, .1, .12); townM.backFaceCulling = false; LV.disposables.push(townM);
+  const townM = new BABYLON.StandardMaterial('townM', scene); townM.diffuseColor = C3.White(); townM.specularColor = C3.Black(); townM.emissiveColor = new C3(.2, .2, .22); townM.backFaceCulling = false; LV.disposables.push(townM);
   const chunks = {}, chunk = x => chunks[Math.floor((x + 900) / 420)] || (chunks[Math.floor((x + 900) / 420)] = acc());
   const quad = (a, A, B, C, D, n, c) => { const k = a.pos.length / 3; a.pos.push(...A, ...B, ...C, ...D); for (let i = 0; i < 4; i++) { a.nor.push(n[0], n[1], n[2]); a.col.push(c.r, c.g, c.b, 1); } a.idx.push(k, k + 1, k + 2, k, k + 2, k + 3); };
   const tri = (a, A, B, C, n, c) => { const k = a.pos.length / 3; a.pos.push(...A, ...B, ...C); for (let i = 0; i < 3; i++) { a.nor.push(n[0], n[1], n[2]); a.col.push(c.r, c.g, c.b, 1); } a.idx.push(k, k + 1, k + 2); };
@@ -6334,7 +6348,7 @@ function canyonTown(H, TM) {
         const ne = long ? [fu[0] * sd, fu[1] * sd] : [ru[0] * sd, ru[1] * sd]; tri(A, P(-hs + .35, sd * (hl - .35), top), P(hs - .35, sd * (hl - .35), top), P(0, sd * (hl - .35), top + rise * (1 - .35 / hs)), [ne[0], 0, ne[1]], wall); }); }
     if (ar >= 14) addBox(ox, oz, hw, hd, roofTop, base - 1, { rot:th, block:true });
   });
-  Object.values(chunks).forEach(a => flush(a, townM, 'town', { cast:!LOW_END }));
+  Object.values(chunks).forEach(a => { const m = flush(a, townM, 'town', { cast:!LOW_END }); if (m) m.receiveShadows = false; });   // walls cast shadows but don't take them: the low sun's own shadow on them turned whole stores black
   // ---- name signs: every one painted on a single sheet
   if (signs.length) { const SW = 409, SH = 81, COLS = 5, tex = new BABYLON.DynamicTexture('townSigns', { width:2048, height:2048 }, scene, true), c = tex.getContext(), a = acc(); a.uv = [];
     signs.slice(0, 125).forEach((s, i) => { const px = (i % COLS) * 409.6, py = Math.floor(i / COLS) * 81.9; c.fillStyle = s.bg; c.fillRect(px, py, SW, SH); c.strokeStyle = s.fg; c.lineWidth = 3; c.strokeRect(px + 4, py + 4, SW - 8, SH - 8);
@@ -6450,13 +6464,21 @@ function buildCanyon() {
   { water.isVisible = false; LV.disposables.push({ dispose:() => { water.isVisible = true; } });
     const pos = [], idx = [], S = 2, { C, R } = CN, G = canyonGrid();
     for (let r = 0; r < R - S; r += S) for (let c = 0; c < C - S; c += S) {
-      const cs = [r * C + c, r * C + c + S, (r + S) * C + c, (r + S) * C + c + S].filter(i => G.wet[i]); if (!cs.length) continue;
-      const y = Math.max(...cs.map(i => G.lvl[i])), x0 = cnX(c), x1 = cnX(c + S), z0 = cnZ(r), z1 = cnZ(r + S), k = pos.length / 3;
+      const c4 = [r * C + c, r * C + c + S, (r + S) * C + c, (r + S) * C + c + S], cs = c4.filter(i => G.wet[i]); if (!cs.length && !(G.soft && c4.some(i => G.soft[i] > .02 && !isNaN(G.near[i]) && G[i] < G.near[i] + .2))) continue;
+      const y = cs.length ? Math.max(...cs.map(i => G.lvl[i])) : Math.max(...c4.map(i => isNaN(G.near[i]) ? -1e9 : G.near[i])), x0 = cnX(c), x1 = cnX(c + S), z0 = cnZ(r), z1 = cnZ(r + S), k = pos.length / 3;
       const yy = i => G.wet[i] === 3 ? G.lvl[i] : y;   // the rapids tilt with the riverbed
       pos.push(x0, yy(r * C + c), z0, x1, yy(r * C + c + S), z0, x0, yy((r + S) * C + c), z1, x1, yy((r + S) * C + c + S), z1); idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3);
     }
     const wm = new BABYLON.Mesh('river', scene), vd = new BABYLON.VertexData(), nor = [], uv = []; for (let i = 0; i < pos.length; i += 3) { nor.push(0, 1, 0); uv.push(pos[i] / 6, pos[i + 2] / 6); }
-    vd.positions = pos; vd.indices = idx; vd.normals = nor; vd.uvs = uv; vd.applyToMesh(wm); wm.material = water.material; wm.isPickable = false; own(wm); }
+    vd.positions = pos; vd.indices = idx; vd.normals = nor; vd.uvs = uv;
+    if (LK.ok) {   // which way the river runs (west, down the canyon, following its bends) and how fast: quick where it narrows, white in the rapids, still on the lakes
+      const RZ = [], rvAt = x => { const k = clamp(Math.round((x - CN_X0) / (4 * CN.CELL)), 0, RZ.length - 1); return RZ[k]; }; let last = null;
+      for (let c = 0; c < C; c += 4) { const rv = canyonRiverAt(cnX(c)); if (rv) last = rv; RZ.push(rv); } for (let i = RZ.length - 1; i >= 0; i--) { if (RZ[i]) last = RZ[i]; else RZ[i] = last; }
+      const col = []; for (let i = 0; i < pos.length; i += 3) { const x = pos[i], y = pos[i + 1], z = pos[i + 2], a = rvAt(x - 30), b = rvAt(x + 30), rv = rvAt(x), ci = cnCell(x, z); let dx = -60, dz = a && b ? a.z - b.z : 0; const l = Math.hypot(dx, dz); dx /= l; dz /= l;
+        const pond = Math.abs(y - canyonWater(x)) > 1.5 && G.wet[ci] !== 3, sp = pond ? .04 : G.wet[ci] === 3 ? 1 : clamp(52 / Math.max(20, rv ? rv.hi - rv.lo : 60), .32, .8);
+        col.push(pond ? .85 : dx * .5 + .5, pond ? .85 : dz * .5 + .5, sp, 1); }
+      vd.colors = col; }
+    vd.applyToMesh(wm); wm.material = water.material; wm.isPickable = false; own(wm); }
   // Shoshone Falls: a horseshoe of falling water 212 ft high (18 m here), across the whole river
   { const top = -25.2 * CK, bot = -40.0 * CK, rv = canyonRiverAt(CN_SHOSH - 6 * CK) || { z:-44 * CK, lo:-66 * CK, hi:-22 * CK }, w = Math.max(30 * CK, rv.hi - rv.lo + 6 * CK), n = 7;
     for (let i = 0; i < n; i++) { const a = (i / (n - 1) - .5) * 2.2, z = rv.z + Math.sin(a) * w / 2.1, x = CN_SHOSH - 3 * CK + (1 - Math.cos(a)) * 9 * CK; waterfall(x, z, w / n * 1.25, top, bot, Math.PI / 2 + a); }
