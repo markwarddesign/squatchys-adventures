@@ -648,7 +648,7 @@ lkA=texture2D(lkNoise,lkW.xz/46.).r; lkB=texture2D(lkNoise,lkW.xz/5.7).g; lkC=te
 #ifdef VERTEXCOLOR
   fd=vColor.rg*2.-1.; fs=vColor.b;
 #endif
-  fd=normalize(fd+vec2(1e-4,0.)); vec2 fp=vec2(-fd.y,fd.x); float T=6.5, ph=fract(t/T), ph2=fract(t/T+.5), wA=1.-abs(1.-2.*ph), sp=fs*5.;   // the ripples ride downstream: two copies half a beat apart, cross-faded, so the pattern never smears
+  fd=normalize(fd+vec2(1e-4,0.)); vec2 fp=vec2(-fd.y,fd.x); float T=6.5, ph=fract(t/T), ph2=fract(t/T+.5), wA=1.-abs(1.-2.*ph), sp=fs*3.5;   // the ripples ride downstream: two copies half a beat apart, cross-faded, so the pattern never smears
   vec2 pA=p-fd*sp*T*(ph-.5), pB=p-fd*sp*T*(ph2-.5)+vec2(37.,19.);
   vec4 a=mix(texture2D(lkNoise,pB/23.),texture2D(lkNoise,pA/23.),wA), b=mix(texture2D(lkNoise,pB*1.13/7.3),texture2D(lkNoise,pA*1.13/7.3),wA), c=mix(texture2D(lkNoise,pB/2.6),texture2D(lkNoise,pA/2.6),wA);
   float strk=mix(texture2D(lkNoise,vec2(dot(pB,fd)/46.,dot(pB,fp)/3.4)).r,texture2D(lkNoise,vec2(dot(pA,fd)/46.,dot(pA,fp)/3.4)).r,wA);   // long streaks drawn out along the current
@@ -6224,7 +6224,7 @@ const CN_BR = (() => { const a = [54.8, -7], b = [101, 224.8], dx = b[0] - a[0],
 const brW = (lx, lz) => [CN_BR.mx + lz * CN_BR.ux + lx * CN_BR.uz, CN_BR.mz + lz * CN_BR.uz - lx * CN_BR.ux];   // from the bridge's own frame (across, along) to the world
 const brD = (x, z) => { const B = CN_BR, u = clamp((x - B.a[0]) * B.ux + (z - B.a[1]) * B.uz, 0, B.L); return Math.hypot(x - B.a[0] - B.ux * u, z - B.a[1] - B.uz * u); };
 const ROAD_W = { trunk:7.5, primary:9, secondary:9, tertiary:6.5, residential:5, unclassified:5, service:3 };
-const roadW = r => r.k === 'service' ? (r.s === 'driveway' ? 2.2 : 3) : Math.max(ROAD_W[r.k] || 5, (r.l || 0) * 1.9);
+const roadW = r => r.k === 'service' ? (r.s === 'driveway' ? 2.2 : 3) : Math.max(ROAD_W[r.k] || 5, (r.l || 0) * 2.5);
 const roadLanes = r => r.l || (r.o ? (r.k === 'trunk' ? 2 : 1) : roadW(r) >= 9 ? 4 : 2);
 // tidy the map data once: one-way and lane counts as real values, which road ends are junctions (so lane lines stop short and a stop bar goes down), and the
 // surveyed corners rounded into curves
@@ -6317,12 +6317,12 @@ function canyonTown(H, TM) {
   // ---- car parks: the outline cut into small triangles, each corner sat on the ground
   { const lot = acc(); lot.uv = []; const put = (A, B, C, d) => { const e = Math.max(Math.hypot(A[0] - B[0], A[1] - B[1]), Math.hypot(B[0] - C[0], B[1] - C[1]), Math.hypot(C[0] - A[0], C[1] - A[1]));
       if (e > 10 && d < 6) { const ab = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], bc = [(B[0] + C[0]) / 2, (B[1] + C[1]) / 2], ca = [(C[0] + A[0]) / 2, (C[1] + A[1]) / 2]; put(A, ab, ca, d + 1); put(ab, B, bc, d + 1); put(ca, bc, C, d + 1); put(ab, bc, ca, d + 1); return; }
-      const k = lot.pos.length / 3; [A, B, C].forEach(([x, z]) => { lot.pos.push(x, H(x, z) + .07, z); lot.uv.push(x / 1.5, z / 12); }); lot.idx.push(k, k + 1, k + 2); };
+      const k = lot.pos.length / 3; [A, B, C].forEach(([x, z]) => { lot.pos.push(x, H(x, z) + .12, z); lot.uv.push(x / 2.6, z / 17); }); lot.idx.push(k, k + 1, k + 2); };
     T.lots.forEach(p => { const t = earClip(p); for (let i = 0; i < t.length; i += 3) put(p[t[i]], p[t[i + 1]], p[t[i + 2]], 0); });
     // the bays are painted on: one bay wide by one double row and its aisle deep, repeated across every car park (the parked cars use the same grid)
     const tex = new BABYLON.DynamicTexture('bayTex', { width:64, height:512 }, scene, true), c = tex.getContext(); c.fillStyle = '#696b6f'; c.fillRect(0, 0, 64, 512);
     for (let i = 0; i < 500; i++) { c.fillStyle = i % 2 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.07)'; c.fillRect(rr(i) * 64, rr(i + .37) * 512, 2 + rr(i + .7) * 3, 2 + rr(i + .9) * 3); }
-    c.fillStyle = 'rgba(40,40,44,.1)'; c.fillRect(22, 130, 20, 250); c.fillStyle = '#dcdcd4'; c.fillRect(0, 102, 3, 308); c.fillRect(61, 102, 3, 308); c.fillRect(0, 252, 64, 8); tex.update();
+    c.fillStyle = 'rgba(40,40,44,.1)'; c.fillRect(22, 130, 20, 250); c.fillStyle = '#dcdcd4'; c.fillRect(0, 102, 3, 308); c.fillRect(61, 102, 3, 308); c.fillRect(0, 253, 64, 6); tex.update();
     tex.wrapU = tex.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE; tex.anisotropicFilteringLevel = 8;
     const m = new BABYLON.StandardMaterial('lotM', scene); m.diffuseTexture = tex; m.specularColor = C3.Black(); m.zOffset = -1; m.backFaceCulling = false; LV.disposables.push(m, tex); flush(lot, m, 'lots'); }
   // ---- buildings
@@ -6400,9 +6400,9 @@ function canyonTown(H, TM) {
     quad(A, V(x1, y0, z1), V(x1, y0, z0), V(x1, y1, z0), V(x1, y1, z1), [1, 0, 0], c); quad(A, V(x0, y0, z0), V(x0, y0, z1), V(x0, y1, z1), V(x0, y1, z0), [-1, 0, 0], c); quad(A, V(x0, y1, z0), V(x1, y1, z0), V(x1, y1, z1), V(x0, y1, z1), [0, 1, 0], c); };
   { const POLE = hex('#8d9297'), LAMP = hex('#f4f1e2'), KERB = hex('#b9b7ad'), MULCH = hex('#6e5a40');   // car parks: lamp posts down the rows, and planted islands (their trees come with the street trees)
     T.lots.forEach(p => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; p.forEach(([x, z]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); });
-      for (let j = Math.ceil(x0 / 27); j * 27 < x1; j++) for (let k = Math.ceil(z0 / 24); k * 24 < z1; k++) { const x = j * 27, z = k * 24 + 6, A = chunk(x);
+      for (let j = Math.ceil(x0 / 26); j * 26 < x1; j++) for (let k = Math.ceil(z0 / 34); k * 34 < z1; k++) { const x = j * 26, z = k * 34 + 8.5, A = chunk(x);
         if ([[0, 0], [2, 3], [-2, -3], [2, -3], [-2, 3]].every(([a, b]) => inPoly(x + a, z + b, p))) { const y = H(x, z); ab(A, x - .09, x + .09, y, y + 6.2, z - .09, z + .09, POLE); ab(A, x - 1.1, x + 1.1, y + 6.1, y + 6.22, z - .07, z + .07, POLE); [-1, 1].forEach(sd => ab(A, x + sd * 1.05 - .32, x + sd * 1.05 + .32, y + 5.98, y + 6.1, z - .17, z + .17, LAMP)); }
-        const ix = j * 27 + 14.25, iz = k * 24 + 18; if ([[0, 0], [1, 3.8], [-1, -3.8], [1, -3.8], [-1, 3.8]].every(([a, b]) => inPoly(ix + a, iz + b, p))) { const y = H(ix, iz); ab(A, ix - .7, ix + .7, y - .2, y + .2, iz - 3.5, iz + 3.5, KERB); ab(A, ix - .56, ix + .56, y + .2, y + .23, iz - 3.36, iz + 3.36, MULCH); } } }); }
+        const ix = j * 26 + 14.3, iz = k * 34 + 25.5; if ([[0, 0], [1.2, 5], [-1.2, -5], [1.2, -5], [-1.2, 5]].every(([a, b]) => inPoly(ix + a, iz + b, p))) { const y = H(ix, iz); ab(A, ix - 1.2, ix + 1.2, y - .2, y + .22, iz - 4.9, iz + 4.9, KERB); ab(A, ix - 1.02, ix + 1.02, y + .22, y + .25, iz - 4.72, iz + 4.72, MULCH); } } }); }
   if (T.signals.length) {   // traffic lights: a mast arm over each way in, at the real signal junctions. The lamps are six shared sheets (two ways, three colours), lit in turn
     const HOUS = hex('#d2a21c'), POLE = hex('#6f7479'), lamp = { NS:[acc(), acc(), acc()], EW:[acc(), acc(), acc()] };
     T.signals.forEach(([sx, sz]) => [[0, 1], [0, -1], [1, 0], [-1, 0]].forEach(([tx, tz]) => { const rx = tz, rz = -tx, px = sx + tx * 7 + rx * 7, pz = sz + tz * 7 + rz * 7, hx = sx + tx * 7 + rx * 1.8, hz = sz + tz * 7 + rz * 1.8, y = H(px, pz), A = chunk(px), ax = tx ? 'EW' : 'NS';
@@ -6494,28 +6494,29 @@ function canyonLife(H) {
   lanes.forEach(a => { const n = a.p.length, e = a.p[n - 1], ex = e[0] - a.p[n - 2][0], ez = e[1] - a.p[n - 2][1], el = Math.hypot(ex, ez) || 1;
     lanes.forEach((b, j) => { if (b === a || b.len < 6) return; const s = b.p[0]; if (Math.abs(s[0] - e[0]) > 7 || Math.abs(s[1] - e[1]) > 7 || Math.hypot(s[0] - e[0], s[1] - e[1]) > 7) return; const bxd = b.p[1][0] - s[0], bzd = b.p[1][1] - s[1], bl = Math.hypot(bxd, bzd) || 1; if ((ex * bxd + ez * bzd) / el / bl > .25) a.next.push(j); }); });
   lanes.forEach(la => { la.stops = []; T.signals.forEach(([sx, sz]) => { let bd = 10, bi = -1; la.p.forEach(([x, z], i) => { const d = Math.hypot(x - sx, z - sz); if (d < bd) { bd = d; bi = i; } }); if (bi < 0) return;
-    const j = Math.max(1, bi), dx = la.p[j][0] - la.p[j - 1][0], dz = la.p[j][1] - la.p[j - 1][1], s = la.cum[bi] - 8.5 - (bi === la.p.length - 1 ? 0 : 0); if (s > 2) la.stops.push({ s, ax:Math.abs(dx) > Math.abs(dz) ? 'EW' : 'NS' }); }); });
+    const j = Math.max(1, bi), dx = la.p[j][0] - la.p[j - 1][0], dz = la.p[j][1] - la.p[j - 1][1], s = la.cum[bi] - 10.5; if (s > 2) la.stops.push({ s, ax:Math.abs(dx) > Math.abs(dz) ? 'EW' : 'NS' }); }); });
   const laneS = samples(lanes, 22), tmp = {};
   const spawn = (c, lo, hi) => { const q = pick(laneS, lo, hi); c.L = q[0]; c.s = q[1]; c.k = 0; c.v = c.vmax * .8; };
   if (laneS.length) fleets.forEach((f, kind) => { for (let i = 0; i < NM; i++) { const c = { i, vmax:5.5 + Math.random() * 3.5, v:0, L:0, s:0, k:0, x:0, z:0 }; spawn(c, 20, 380); setCol(f, i, PAINT[Math.floor(Math.random() * PAINT.length)]); f.cars.push(c); } });
   const allCars = () => fleets[0].cars.concat(fleets[1].cars); const everyCar = allCars();
   // the parking bays: the same grid the white lines are painted on (see the car parks in canyonTown)
-  const BAYW = 1.5, BAYP = 12, bays = new Map(), bayCell = (x, z) => Math.floor((x + 2000) / 70) * 1000 + Math.floor((z + 2000) / 70);
+  const CS = 1.7, BAYW = 2.6, BAYP = 17,   // cars are sized to Squatchy (he stands about as tall as a car roof), and the bays to the cars
+   bays = new Map(), bayCell = (x, z) => Math.floor((x + 2000) / 70) * 1000 + Math.floor((z + 2000) / 70);
   const road = new Set(), rk = (x, z) => Math.floor((x + 2000) / 2) * 4000 + Math.floor((z + 2000) / 2); let bb, lotB;
   {
     for (const r of T.roads) { const hw = roadW(r) / 2 + .9; denseLine(r.p, 1.5).forEach(([x, z]) => { for (let ax = -hw; ax <= hw; ax += 1.4) for (let az = -hw; az <= hw; az += 1.4) if (ax * ax + az * az <= hw * hw + 1) road.add(rk(x + ax, z + az)); }); }
     bb = T.buildings.map(b => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; b.p.forEach(([x, z]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }); return [x0 - 1.6, x1 + 1.6, z0 - 1.6, z1 + 1.6]; });
     lotB = T.lots.map(p => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; p.forEach(([x, z]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }); return [x0, x1, z0, z1]; });
     T.lots.forEach((p, li) => { const [x0, x1, z0, z1] = lotB[li];
-      for (let j = Math.ceil(x0 / BAYW); j < Math.floor(x1 / BAYW); j++) for (let rw = Math.floor(z0 / BAYP) * 2; rw <= Math.ceil(z1 / BAYP) * 2; rw++) { const x = (j + .5) * BAYW, z = Math.floor(rw / 2) * BAYP + (rw & 1 ? 7.8 : 4.2), h = hash(j, rw);
-        if (h > .58 || z < z0 || z > z1 || (((j % 18) + 18) % 18 === 9 && (Math.floor(z / 12) & 1))) continue;   // (not on a planted island) if (![[0, 0], [-.6, -1.4], [.6, -1.4], [-.6, 1.4], [.6, 1.4]].every(([ax, az]) => inPoly(x + ax, z + az, p))) continue;
-        if (road.has(rk(x, z)) || road.has(rk(x, z - 1.3)) || road.has(rk(x, z + 1.3)) || bb.some(q => x > q[0] && x < q[1] && z > q[2] && z < q[3])) continue;
-        const key = bayCell(x, z), y0 = H(x, z - 1.2), y1 = H(x, z + 1.2); if (Math.abs(y1 - y0) > .9) continue; let l = bays.get(key); if (!l) bays.set(key, l = []);
-        l.push({ x, z, y:(y0 + y1) / 2 + .08, pt:-Math.atan2(y1 - y0, 2.4), yw:(rw & 1 ? 0 : Math.PI) + (hash(rw, j) > .82 ? Math.PI : 0) + (hash(j + 9, rw) - .5) * .06, kind:hash(j + 3, rw + 7) > .62 ? 1 : 0, c:PAINT[Math.floor(hash(j + 5, rw + 11) * PAINT.length)] }); } }); }
+      for (let j = Math.ceil(x0 / BAYW); j < Math.floor(x1 / BAYW); j++) for (let rw = Math.floor(z0 / BAYP) * 2; rw <= Math.ceil(z1 / BAYP) * 2; rw++) { const x = (j + .5) * BAYW, z = Math.floor(rw / 2) * BAYP + (rw & 1 ? 11.05 : 5.95), h = hash(j, rw);
+        if (h > .58 || z < z0 || z > z1 || (((j % 10) + 10) % 10 === 5 && (Math.floor(z / 17) & 1))) continue;   // (not on a planted island) if (![[0, 0], [-1, -2.4], [1, -2.4], [-1, 2.4], [1, 2.4]].every(([ax, az]) => inPoly(x + ax, z + az, p))) continue;
+        if (road.has(rk(x, z)) || road.has(rk(x, z - 2.2)) || road.has(rk(x, z + 2.2)) || bb.some(q => x > q[0] && x < q[1] && z > q[2] && z < q[3])) continue;
+        const key = bayCell(x, z), y0 = H(x, z - 2), y1 = H(x, z + 2); if (Math.abs(y1 - y0) > 1.2) continue; let l = bays.get(key); if (!l) bays.set(key, l = []);
+        l.push({ x, z, y:(y0 + y1) / 2 + .08, pt:-Math.atan2(y1 - y0, 4), yw:(rw & 1 ? 0 : Math.PI) + (hash(rw, j) > .82 ? Math.PI : 0) + (hash(j + 9, rw) - .5) * .06, kind:hash(j + 3, rw + 7) > .62 ? 1 : 0, c:PAINT[Math.floor(hash(j + 5, rw + 11) * PAINT.length)] }); } }); }
   const park = () => { const cx = Math.floor((P.x + 2000) / 70), cz = Math.floor((P.z + 2000) / 70), near = [[], []];
     for (let a = -4; a <= 4; a++) for (let b = -4; b <= 4; b++) { const l = bays.get((cx + a) * 1000 + cz + b); if (l) l.forEach(q => { q.d = Math.hypot(q.x - P.x, q.z - P.z); near[q.kind].push(q); }); }
     fleets.forEach((f, kind) => { const l = near[kind].sort((a, b) => a.d - b.d).slice(0, NPK); f.mats.fill(0, NM * 16, NC * 16);
-      l.forEach((q, i) => { root(q.x, q.y, q.z, q.yw, q.pt, 1).copyToArray(f.mats, (NM + i) * 16); setCol(f, NM + i, q.c); }); f.paint.thinInstanceBufferUpdated('color'); }); };
+      l.forEach((q, i) => { root(q.x, q.y, q.z, q.yw, q.pt, CS).copyToArray(f.mats, (NM + i) * 16); setCol(f, NM + i, q.c); }); f.paint.thinInstanceBufferUpdated('color'); }); };
   let parkAt = [1e9, 1e9];
 
   // =============== trees: down the streets and on the car-park islands ===============
@@ -6523,8 +6524,8 @@ function canyonLife(H) {
     const SHD = new C3(.72, .74, .7); ball(lf, 0, 2.9, 0, 1.3, 1.15, 1.3, WHITE, 9, 6); ball(lf, .7, 2.45, .35, .85, .75, .85, SHD, 8, 5); ball(lf, -.6, 2.55, -.45, .9, .8, .9, SHD, 8, 5); ball(lf, .1, 3.55, -.2, .8, .7, .8, WHITE, 8, 5);
     const LEAF = ['#4f8a3c', '#5f9a44', '#3f7a3a', '#6fa04a', '#86a24a', '#4a8050', '#739a3e'].map(hex), spots = [], inLot = (x, z) => lotB.some((q, i) => x > q[0] && x < q[1] && z > q[2] && z < q[3] && inPoly(x, z, T.lots[i]));
     const free = (x, z) => !road.has(rk(x, z)) && !bb.some((q, i) => x > q[0] && x < q[1] && z > q[2] && z < q[3] && inPoly(x, z, T.buildings[i].p)) && Math.abs(H(x + 1.5, z) - H(x - 1.5, z)) < 1.6 && Math.abs(H(x, z + 1.5) - H(x, z - 1.5)) < 1.6 && canyonWaterAt(x, z) < H(x, z) - .1 && brD(x, z) > 14;
-    for (const r of T.roads) { if (r.k === 'trunk' || r.k === 'service' || r.b) continue; const w = roadW(r), pts = denseLine(r.p, 1); let sd = 1; for (let i = 8; i < pts.length - 8; i += 17) { sd = -sd; const q = side(pts.slice(i - 1, i + 2), sd * (w / 2 + 2.4))[1]; if (free(q[0], q[1]) && !inLot(q[0], q[1])) spots.push([q[0], q[1], .85 + hash(q[0], q[1]) * .6]); } }
-    T.lots.forEach((p, li) => { const [x0, x1, z0, z1] = lotB[li]; for (let j = Math.ceil(x0 / 27); j * 27 < x1; j++) for (let k = Math.ceil(z0 / 24); k * 24 < z1; k++) { const ix = j * 27 + 14.25, iz = k * 24 + 18; if ([[0, 0], [1, 3.8], [-1, -3.8], [1, -3.8], [-1, 3.8]].every(([a, b]) => inPoly(ix + a, iz + b, p))) spots.push([ix, iz, .7 + hash(ix, iz) * .2, .23]); } });
+    for (const r of T.roads) { if (r.k === 'trunk' || r.k === 'service' || r.b) continue; const w = roadW(r), pts = denseLine(r.p, 1); let sd = 1; for (let i = 8; i < pts.length - 8; i += 17) { sd = -sd; const q = side(pts.slice(i - 1, i + 2), sd * (w / 2 + 2.4))[1]; if (free(q[0], q[1]) && !inLot(q[0], q[1])) spots.push([q[0], q[1], 1.15 + hash(q[0], q[1]) * .7]); } }
+    T.lots.forEach((p, li) => { const [x0, x1, z0, z1] = lotB[li]; for (let j = Math.ceil(x0 / 26); j * 26 < x1; j++) for (let k = Math.ceil(z0 / 34); k * 34 < z1; k++) { const ix = j * 26 + 14.3, iz = k * 34 + 25.5; if ([[0, 0], [1.2, 5], [-1.2, -5], [1.2, -5], [-1.2, 5]].every(([a, b]) => inPoly(ix + a, iz + b, p))) spots.push([ix, iz, 1 + hash(ix, iz) * .25, .25]); } });
     const cap = LOW_END ? 700 : 2600; if (spots.length > cap) { spots.forEach(q => { q.d = Math.hypot(q[0] - B.a[0], q[1] - B.a[1] + 180); }); spots.sort((a, b) => a.d - b.d); spots.length = cap; }
     if (spots.length) { const trunk = mk('treeTrunk', tr, false), leaf = mk('treeLeaf', lf, false), mats = new Float32Array(spots.length * 16), cols = new Float32Array(spots.length * 4);
       spots.forEach(([x, z, sc, up], i) => { root(x, H(x, z) + (up || 0) - .04, z, hash(z, x) * TAU, 0, sc).copyToArray(mats, i * 16); const c = LEAF[Math.floor(hash(x + 3, z + 9) * LEAF.length)], v = .88 + hash(x, z + 5) * .24; cols[i * 4] = c.r * v; cols[i * 4 + 1] = c.g * v; cols[i * 4 + 2] = c.b * v; cols[i * 4 + 3] = 1; });
@@ -6549,7 +6550,7 @@ function canyonLife(H) {
   const walkS = samples(walks, 14), folk = [];
   const setP = (buf, i, c) => { buf[i * 4] = c.r; buf[i * 4 + 1] = c.g; buf[i * 4 + 2] = c.b; buf[i * 4 + 3] = 1; };
   const place = (f, lo, hi) => { const q = pick(walkS, lo, hi); f.L = q[0]; f.s = q[1]; f.k = 0; f.dir = Math.random() < .5 ? 1 : -1; f.yaw = null; };
-  if (walkS.length) for (let i = 0; i < NPP; i++) { const kid = Math.random() < .16, f = { i, v:(kid ? 1.5 : 1.15) + Math.random() * .7, sc:kid ? .62 + Math.random() * .12 : .94 + Math.random() * .14, ph:Math.random() * 6, wave:0, stop:0 }; place(f, 10, 190); folk.push(f);
+  if (walkS.length) for (let i = 0; i < NPP; i++) { const kid = Math.random() < .16, f = { i, v:(kid ? 1.5 : 1.15) + Math.random() * .7, sc:kid ? .8 + Math.random() * .14 : 1.2 + Math.random() * .16, ph:Math.random() * 6, wave:0, stop:0 }; place(f, 10, 190); folk.push(f);
     setP(pCol.shirt, i, SHIRT[Math.floor(Math.random() * SHIRT.length)]); setP(pCol.skin, i, SKIN[Math.floor(Math.random() * SKIN.length)]); setP(pCol.hair, i, HAIR[Math.floor(Math.random() * HAIR.length)]); setP(pCol.pants, i, PANTS[Math.floor(Math.random() * PANTS.length)]); }
   [[pMesh.torso, pBuf.body, pCol.shirt], [pMesh.head, pBuf.body, pCol.skin], [pMesh.hair, pBuf.body, pCol.hair], [pMesh.legL, pBuf.legL, pCol.pants], [pMesh.legR, pBuf.legR, pCol.pants], [pMesh.armL, pBuf.armL, pCol.skin], [pMesh.armR, pBuf.armR, pCol.skin]]
     .forEach(([m, b, c]) => { m.thinInstanceSetBuffer('matrix', b, 16, false); m.thinInstanceSetBuffer('color', c, 4, true); });
@@ -6559,18 +6560,18 @@ function canyonLife(H) {
   LV.anims.push(dt0 => { const dt = Math.min(dt0, .05); clock += dt;
     // ---- the traffic
     for (const f of fleets) { for (const c of f.cars) { let la = lanes[c.L]; on(la, c, tmp); const x = tmp.x, z = tmp.z, dx = tmp.dx, dz = tmp.dz; c.x = x; c.z = z; let tgt = c.vmax;
-        for (const o of everyCar) if (o !== c && o.L === c.L && o.s > c.s && o.s - c.s < 9) tgt = Math.min(tgt, Math.max(0, o.s - c.s - 3.6) * 1.6);   // keep off the car in front
-        const px = P.x - x, pz = P.z - z, pd = Math.hypot(px, pz); if (pd < 11) { const y = yAt(x, z), fw = px * dx + pz * dz, lat = Math.abs(px * dz - pz * dx); if (Math.abs(P.y - y) < 3.5 && fw > -1.2 && fw < 10 && lat < 2.1) tgt = Math.min(tgt, Math.max(0, fw - 3.4) * 1.4); }   // and stop for Squatchy
+        for (const o of everyCar) if (o !== c && o.L === c.L && o.s > c.s && o.s - c.s < 14) tgt = Math.min(tgt, Math.max(0, o.s - c.s - 6.2) * 1.4);   // keep off the car in front
+        const px = P.x - x, pz = P.z - z, pd = Math.hypot(px, pz); if (pd < 15) { const y = yAt(x, z), fw = px * dx + pz * dz, lat = Math.abs(px * dz - pz * dx); if (Math.abs(P.y - y) < 4 && fw > -2 && fw < 14 && lat < 2.7) tgt = Math.min(tgt, Math.max(0, fw - 5.2) * 1.4); }   // and stop for Squatchy
         if (LV.sig) for (const st of la.stops) { const d = st.s - c.s; if (d > -1.5 && d < 18 && LV.sig.state(st.ax) !== 'g') tgt = Math.min(tgt, Math.max(0, d) * 1.3); }   // and for a red light
         c.v += clamp(tgt - c.v, -18 * dt, 4.5 * dt); c.s += c.v * dt;
         if (c.s >= la.len) { if (la.next.length) { c.s -= la.len; c.L = la.next[Math.floor(Math.random() * la.next.length)]; c.k = 0; } else spawn(c, 170, 400); la = lanes[c.L]; on(la, c, tmp); }
         else if (pd > 470) { spawn(c, 170, 400); on(lanes[c.L], c, tmp); }
-        const X = tmp.x, Z = tmp.z, yf = yAt(X + tmp.dx * 1.1, Z + tmp.dz * 1.1), yb = yAt(X - tmp.dx * 1.1, Z - tmp.dz * 1.1);
-        root(X, (yf + yb) / 2 + .15, Z, Math.atan2(tmp.dx, tmp.dz), -Math.atan2(yf - yb, 2.2), 1).copyToArray(f.mats, c.i * 16); } }
+        const X = tmp.x, Z = tmp.z, yf = yAt(X + tmp.dx * 1.9, Z + tmp.dz * 1.9), yb = yAt(X - tmp.dx * 1.9, Z - tmp.dz * 1.9);
+        root(X, (yf + yb) / 2 + .15, Z, Math.atan2(tmp.dx, tmp.dz), -Math.atan2(yf - yb, 3.8), CS).copyToArray(f.mats, c.i * 16); } }
     if (Math.hypot(P.x - parkAt[0], P.z - parkAt[1]) > 24) { parkAt = [P.x, P.z]; park(); }
     for (const f of fleets) { f.paint.thinInstanceBufferUpdated('matrix'); f.trim.thinInstanceBufferUpdated('matrix'); }
     // ---- the people
-    for (const f of folk) { const pa = walks[f.L]; on(pa, f, tmp); let x = tmp.x, z = tmp.z; const px = P.x - x, pz = P.z - z, pd = Math.hypot(px, pz), y = H(x, z), meet = pd < 4.2 && Math.abs(P.y - y) < 2.5;
+    for (const f of folk) { const pa = walks[f.L]; on(pa, f, tmp); let x = tmp.x, z = tmp.z; const px = P.x - x, pz = P.z - z, pd = Math.hypot(px, pz), y = H(x, z), meet = pd < 5 && Math.abs(P.y - y) < 2.5;
       f.wave = lerp(f.wave, meet ? 1 : 0, Math.min(1, dt * 6)); let want = Math.atan2(tmp.dx * f.dir, tmp.dz * f.dir), sp = f.v;
       if (meet) { want = Math.atan2(px, pz); sp = 0; }
       if (f.yaw == null) f.yaw = want; let dy = want - f.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); f.yaw += dy * Math.min(1, dt * 7);
@@ -6701,7 +6702,7 @@ function buildCanyon() {
       for (let c = 0; c < C; c += 4) { const rv = canyonRiverAt(cnX(c)); if (rv) last = rv; RZ.push(rv); } for (let i = RZ.length - 1; i >= 0; i--) { if (RZ[i]) last = RZ[i]; else RZ[i] = last; }
       // the current pushes a swimmer downstream: gently in the wide reaches, hard in the narrows and the rapids
       LV.flow = (x, z) => { const a = rvAt(x - 30), b = rvAt(x + 30), rv = rvAt(x), ci = cnCell(x, z); if (!rv || !G.wet[ci] || (Math.abs(canyonWaterAt(x, z) - canyonWater(x)) > 1.5 && G.wet[ci] !== 3)) return [0, 0];
-        let dx = -60, dz = a && b ? a.z - b.z : 0; const l = Math.hypot(dx, dz), sp = (G.wet[ci] === 3 ? 1 : clamp(52 / Math.max(20, rv.hi - rv.lo), .32, .8)) * 2; return [dx / l * sp, dz / l * sp]; };
+        let dx = -60, dz = a && b ? a.z - b.z : 0; const l = Math.hypot(dx, dz), sp = (G.wet[ci] === 3 ? 1 : clamp(52 / Math.max(20, rv.hi - rv.lo), .32, .8)) * 1.2; return [dx / l * sp, dz / l * sp]; };
       if (LK.ok) {
       const col = []; for (let i = 0; i < pos.length; i += 3) { const x = pos[i], y = pos[i + 1], z = pos[i + 2], a = rvAt(x - 30), b = rvAt(x + 30), rv = rvAt(x), ci = cnCell(x, z); let dx = -60, dz = a && b ? a.z - b.z : 0; const l = Math.hypot(dx, dz); dx /= l; dz /= l;
         const pond = Math.abs(y - canyonWater(x)) > 1.5 && G.wet[ci] !== 3, sp = pond ? .04 : G.wet[ci] === 3 ? 1 : clamp(52 / Math.max(20, rv ? rv.hi - rv.lo : 60), .32, .8);
