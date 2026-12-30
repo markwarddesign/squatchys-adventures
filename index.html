@@ -6394,7 +6394,7 @@ function canyonTown(H, TM) {
         if (![[-1.2, -1.2], [1.2, -1.2], [1.2, 1.2], [-1.2, 1.2]].every(([a2, b2]) => inPoly(q[0] + a2, q[1] + b2, p))) continue; obox(lr, lu, .85 + rr(t2 + bi) * .5, .6, ry, ry + .75 + rr(t2 + bi * 2) * .45, UNIT); k++; } }
     if (bigBox && edges.length > 2) { const bk = edges[edges.length - 1], DOCK = hex('#7c8288'); if (bk.l > 12) { const ddx = (bk.q[0] - bk.a[0]) / bk.l, ddz = (bk.q[1] - bk.a[1]) / bk.l; [.3, .5, .7].forEach(u => { const px = bk.a[0] + (bk.q[0] - bk.a[0]) * u + bk.nx * .05, pz = bk.a[1] + (bk.q[1] - bk.a[1]) * u + bk.nz * .05;   // roll-up doors round the back
         quad(A, V(px - ddx * 1.4, g1 + .5, pz - ddz * 1.4), V(px + ddx * 1.4, g1 + .5, pz + ddz * 1.4), V(px + ddx * 1.4, g1 + 3.3, pz + ddz * 1.4), V(px - ddx * 1.4, g1 + 3.3, pz - ddz * 1.4), [bk.nx, 0, bk.nz], DOCK); }); } }
-    if (ar >= 14) addBox(ox, oz, hw, hd, roofTop, base - 1, { rot:th, block:true });
+    if (ar >= 14) addBox(ox, oz, hw, hd, roofTop, base - 1, { rot:th });
   });
   const ab = (A, x0, x1, y0, y1, z0, z1, c) => { quad(A, V(x0, y0, z1), V(x1, y0, z1), V(x1, y1, z1), V(x0, y1, z1), [0, 0, 1], c); quad(A, V(x1, y0, z0), V(x0, y0, z0), V(x0, y1, z0), V(x1, y1, z0), [0, 0, -1], c);
     quad(A, V(x1, y0, z1), V(x1, y0, z0), V(x1, y1, z0), V(x1, y1, z1), [1, 0, 0], c); quad(A, V(x0, y0, z0), V(x0, y0, z1), V(x0, y1, z1), V(x0, y1, z0), [-1, 0, 0], c); quad(A, V(x0, y1, z0), V(x1, y1, z0), V(x1, y1, z1), V(x0, y1, z1), [0, 1, 0], c); };
@@ -6424,6 +6424,64 @@ function canyonTown(H, TM) {
 }
 // ---- life in the town: cars that drive the real roads (and stop for Squatchy), cars parked in the bays, and people out walking who wave when he comes by.
 // Everything is drawn with instancing, and only kept up round where he is, so the whole town feels busy for the price of a few dozen of each
+// a truck Squatchy can drive: open-topped, so you can see him at the wheel. It works like the moon buggy (a ride, P.mode 'deer'):
+// jump beside it to hop in, steer with the stick, Space to hop, Shift to get out. It drives over bridges, bumps off walls and cars, and if it ends up in the river it goes back to dry land
+function townTruck(x0, z0, f0, paintCol) {
+  const n = new BABYLON.TransformNode('truck', scene); n.parent = LV.root; markDyn(n);
+  const ch = new BABYLON.TransformNode('truckBody', scene); ch.parent = n;
+  const paint = mat(paintCol, { spec:.6 }), cream = mat('#f3ead2', { spec:.4 }), grey = mat('#9aa0aa', { spec:.7 }), dark = mat('#23262b', { spec:.2 }), seatM = mat('#7a4a2a', { spec:.2 }), lamp = mat('#fff6c0', { unlit:true, emit:'#fff0a0' }), tail = mat('#d02a2a', { emit:'#501010' }), glass = mat('#bfe3f2', { alpha:.35, spec:.9 });
+  const P_ = (m, par, x, y, z, mt) => { m.parent = par; m.position.set(x, y, z); m.material = mt; m.isPickable = false; if (!LOW_END) shadows.addShadowCaster(m); m.receiveShadows = true; return m; };
+  P_(box(2.3, .5, 5), ch, 0, .95, 0, paint); P_(box(2.36, .14, 5.06), ch, 0, .72, 0, dark);                 // the tub, and a dark sill under it
+  P_(box(2.2, .5, 1.5), ch, 0, 1.42, 1.7, paint); P_(box(.5, .04, 1.42), ch, 0, 1.685, 1.7, cream);            // the bonnet, with a racing stripe
+  P_(box(1.7, .42, .1), ch, 0, 1.38, 2.47, dark);                                                             // the grille
+  [-.82, .82].forEach(sx => { P_(cylT(.42, .42, .12, 14), ch, sx, 1.42, 2.5, lamp).rotation.x = Math.PI / 2; P_(box(.3, .2, .08), ch, sx, 1.3, -2.53, tail); });
+  P_(box(2.5, .22, .28), ch, 0, .82, 2.6, grey); P_(box(2.5, .22, .28), ch, 0, .82, -2.6, grey);              // bumpers
+  [-1, 1].forEach(sd => { P_(box(.14, .62, 1.5), ch, sd * 1.08, 1.5, .1, paint); P_(box(.14, .6, 1.7), ch, sd * 1.08, 1.5, -1.6, paint);   // doors and the sides of the bed
+    P_(box(.1, .9, .1), ch, sd * 1.02, 2.1, .93, dark); P_(box(.12, 1.3, .12), ch, sd * 1.02, 2.3, -.95, grey);                               // screen posts and the roll bar
+    P_(box(.5, .08, 1.3), ch, sd * 1.3, .98, 1.62, dark); P_(box(.5, .08, 1.3), ch, sd * 1.3, .98, -1.62, dark); });                          // mudguards
+  P_(box(2.2, .6, .14), ch, 0, 1.5, -2.45, paint); P_(box(2.0, .8, .06), ch, 0, 2.1, .93, glass); P_(box(2.14, .1, .1), ch, 0, 2.55, .93, dark);   // tailgate and windscreen
+  P_(box(2.16, .12, .12), ch, 0, 2.95, -.95, grey); [-.55, .55].forEach(sx => { P_(cylT(.34, .34, .16, 12), ch, sx, 3.16, -.9, lamp).rotation.x = Math.PI / 2; });   // spotlights on the roll bar
+  P_(box(1.7, .22, 1), ch, 0, 1.12, -.3, seatM); P_(box(1.7, .6, .22), ch, 0, 1.42, -.82, seatM);             // a bench seat
+  { const st = P_(cylT(.06, .06, .9, 8), ch, 0, 1.45, .45, grey); st.rotation.x = -.5; const wh = P_(BABYLON.MeshBuilder.CreateTorus('tsw', { diameter:.5, thickness:.07, tessellation:16 }, scene), ch, 0, 1.85, .66, dark); wh.rotation.x = -1.1; }   // the steering wheel
+  const wheels = [[-1.22, 1.62], [1.22, 1.62], [-1.22, -1.62], [1.22, -1.62]].map(([wx, wz]) => {
+    const w = new BABYLON.TransformNode('tw', scene); w.parent = n; w.position.set(wx, .66, wz); const sp = new BABYLON.TransformNode('tws', scene); sp.parent = w;
+    const tyre = P_(BABYLON.MeshBuilder.CreateTorus('tt', { diameter:.92, thickness:.44, tessellation:20 }, scene), sp, 0, 0, 0, dark); tyre.rotation.z = Math.PI / 2;
+    P_(cylT(.6, .6, .38, 14), sp, 0, 0, 0, grey).rotation.z = Math.PI / 2; P_(box(.42, .5, .1), sp, 0, 0, 0, cream);
+    return { w, sp, wx, wz, y:.66 }; });
+  const seat = new BABYLON.TransformNode('truckSeat', scene); seat.parent = ch; seat.position.set(0, 1.28, -.25);
+  const W = { kind:'truck', x:x0, z:z0, y:LV.hf(x0, z0), face:f0, home:[x0, z0, f0], dry:null, ridden:false, cool:0, spin:0, pitch:0, roll:0, by:0, seen:false };
+  const col = addBox(x0, z0, 1.2, 2.6, W.y + 1.25, W.y - .6, { noClimb:true, safe:false }); col.rc = Math.cos(f0); col.rs = Math.sin(f0);
+  // sit the truck on the ground: each wheel finds the road (or bridge deck) under it, the body tilts to match and the springs take up the rest
+  const settle = (x, y, z, face, dt, spd, air) => { const was = col.off; col.off = true;
+    n.position.set(x, y, z); n.rotation.y = face; const sx = Math.cos(face), sz = -Math.sin(face), fx = Math.sin(face), fz = Math.cos(face);
+    const g = wheels.map(q => clamp(rideGround(x + sx * q.wx + fx * q.wz, z + sz * q.wx + fz * q.wz, y - .6) - y, -.7, .7));
+    if (!air) { const pt = Math.atan2((g[0] + g[1]) / 2 - (g[2] + g[3]) / 2, 3.24), rl = Math.atan2((g[0] + g[2]) / 2 - (g[1] + g[3]) / 2, 2.44), k = Math.min(1, dt * 10); W.pitch = lerp(W.pitch, pt, k); W.roll = lerp(W.roll, rl, k); W.by = lerp(W.by, (g[0] + g[1] + g[2] + g[3]) / 4, k); }
+    ch.rotation.x = -W.pitch; ch.rotation.z = W.roll; ch.position.y = W.by + (air ? -.1 : Math.sin(LV.t * 18) * .012 * clamp(spd / 10, 0, 1));
+    W.spin += spd * dt / .66; wheels.forEach((q, i) => { const plane = W.by + Math.sin(W.pitch) * q.wz - Math.sin(W.roll) * q.wx, want = air ? .46 : clamp(g[i] - plane, -.3, .25) + .66; q.y = lerp(q.y, plane + want, Math.min(1, dt * 16)); q.w.position.y = q.y; q.sp.rotation.x = W.spin;
+      q.w.rotation.y = i < 2 ? clamp(-(LV.mount && LV.mount.wander === W && LV.mount.steer || 0) * .5, -.45, .45) : 0; });
+    col.off = was; return seat; };
+  W.settle = settle;
+  // while he drives: remember the last dry spot, and if the truck ends up in the river he swims and it goes back there
+  W.step = () => { const g = LV.hf(P.x, P.z), wl = canyonWaterAt(P.x, P.z);
+    if (P.grounded && !(wl > g + .4)) W.dry = [P.x, P.z, P.head];
+    if (wl > g + 1 && P.y < wl - .4) { splashAt(P.x, P.z, { d:2.6, grow:3.2, drops:30 }); W.leave(true); } };
+  W.leave = sunk => { LV.mount = null; P.mode = 'walk'; P.spd = 0; W.ridden = false; W.cool = 1.4; squatchy.model.rotation.set(0, 0, 0); squatchy.model.position.y = 0;
+    if (sunk === true) { [W.x, W.z, W.face] = W.dry || W.home; W.y = LV.hf(W.x, W.z); W.seen = false; P.vy = 2; toast('Splash! Trucks can\'t swim. It\'s back on dry land where you last drove it.', 3.4); return; }
+    W.x = P.x; W.z = P.z; W.y = P.y; W.face = P.head; W.seen = false;
+    const sx = Math.cos(P.head), sz = -Math.sin(P.head), sd = rideGround(P.x - sx * 2.2, P.z - sz * 2.2) > P.y - 3 ? -1 : 1;   // out of the driver's door if there's ground there
+    P.x += sx * sd * 2; P.z += sz * sd * 2; P.vx = sx * sd * 3; P.vz = sz * sd * 3; P.vy = 7; P.grounded = false; P.onC = null; };
+  LV.anims.push(dt => { W.cool = Math.max(0, W.cool - dt);
+    if (W.ridden) { col.off = true; return; }
+    const d = Math.hypot(P.x - W.x, P.z - W.z); n.setEnabled(d < 260); col.off = d > 60;
+    if (d < 60 || !W.seen) { W.seen = true; col.off = true; W.y = rideGround(W.x, W.z, W.y); col.off = d > 60; settle(W.x, W.y, W.z, W.face, dt, 0, false);
+      col.x = W.x; col.z = W.z; col.rc = Math.cos(W.face); col.rs = Math.sin(W.face); col.top = W.y + 1.25; col.bottom = W.y - .6; }
+    if (state === 'play' && W.cool <= 0 && P.mode === 'walk' && !P.climbing && !P.swimming && d < 3.6 && !P.grounded && P.vy > 3 && Math.abs(P.y - W.y) < 2.6) {   // jump in beside it and in he hops
+      W.ridden = true; col.off = true; LV.mount = { rig:{ root:n, body:ch }, kind:'rover', seat:1.28, hip:.83, back:.25, top:25, trot:0, drag:7, ph:0, wander:W, dry:{ x:W.x, z:W.z }, steer:0 };
+      P.mode = 'deer'; P.x = W.x; P.z = W.z; P.head = P.face = W.face; P.spd = 0; P.vx = P.vz = P.vy = 0; P.grounded = true; P.y = W.y; P.onC = null;
+      sfx.jump && sfx.jump(); squatchy.cheer = .6;
+      toast(isTouch ? 'Truck! Stick to drive · Jump to hop · Dive to get out' : 'Truck! ↑ go · ←→ steer · Space hop · Shift get out', 3.4); } });
+  return W;
+}
 function canyonLife(H) {
   const T = CANYON_TOWN; if (!T || !LV.anims) return; const hex = c => C3.FromHexString(c).toGammaSpace(), TAU = Math.PI * 2, B = CN_BR;
   const hash = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -6516,7 +6574,21 @@ function canyonLife(H) {
   const park = () => { const cx = Math.floor((P.x + 2000) / 70), cz = Math.floor((P.z + 2000) / 70), near = [[], []];
     for (let a = -4; a <= 4; a++) for (let b = -4; b <= 4; b++) { const l = bays.get((cx + a) * 1000 + cz + b); if (l) l.forEach(q => { q.d = Math.hypot(q.x - P.x, q.z - P.z); near[q.kind].push(q); }); }
     fleets.forEach((f, kind) => { const l = near[kind].sort((a, b) => a.d - b.d).slice(0, NPK); f.mats.fill(0, NM * 16, NC * 16);
-      l.forEach((q, i) => { root(q.x, q.y, q.z, q.yw, q.pt, CS).copyToArray(f.mats, (NM + i) * 16); setCol(f, NM + i, q.c); }); f.paint.thinInstanceBufferUpdated('color'); }); };
+      l.forEach((q, i) => { root(q.x, q.y, q.z, q.yw, q.pt, CS).copyToArray(f.mats, (NM + i) * 16); setCol(f, NM + i, q.c); }); f.paint.thinInstanceBufferUpdated('color');
+      if (f.pcol) f.pcol.forEach((cc, i) => { const q = l[i]; if (q && q.d < 64) setCarCol(cc, q.x, q.y, q.z, q.yw, false); else setCarCol(cc, 0, 0, 0, 0, true); }); }); };
+  // solid cars: each has a body box and a cabin box, switched on only near Squatchy. He can jump up on them, and ride on the roof of one that's driving
+  const DIM = [{ hw:.6, hd:1.37, top:.63, cz0:-.82, cz1:.5, ct:1.02 }, { hw:.64, hd:1.58, top:.74, cz0:-.2, cz1:.78, ct:1.16 }];
+  const carCol = (kind, car) => { const d = DIM[kind], o = { noClimb:true, safe:false }, a = addBox(0, 0, d.hw * CS, d.hd * CS, 0, -1, o), b = addBox(0, 0, (d.hw - .04) * CS, (d.cz1 - d.cz0) / 2 * CS, 0, -1, o), cc = { a, b, d, mv:null };
+    a.off = b.off = true; a.rc = b.rc = 1; a.rs = b.rs = 0; if (car) { cc.mv = a.mv = b.mv = { dx:0, dz:0, dy:0 }; a.carOf = b.carOf = car; } return cc; };
+  const setCarCol = (cc, x, y, z, yw, off) => { const sn = Math.sin(yw), cs = Math.cos(yw), d = cc.d, o = (d.cz0 + d.cz1) / 2 * CS, A = cc.a, Bc = cc.b, was = A.off;
+    if (cc.mv && !off && !was && P.grounded && P.onC && P.onC.carOf === A.carOf && state === 'play') { const ddx = x - A.x, ddz = z - A.z, ddy = y + d.top * CS - A.top; if (Math.abs(ddx) < 3 && Math.abs(ddz) < 3 && Math.abs(ddy) < 2) { P.x += ddx; P.z += ddz; P.y += ddy; } }   // carry him along on the roof
+    A.off = Bc.off = off; if (off) return;
+    A.x = x; A.z = z; A.rc = Bc.rc = cs; A.rs = Bc.rs = sn; A.top = y + d.top * CS; A.bottom = y - .6; Bc.x = x + sn * o; Bc.z = z + cs * o; Bc.top = y + d.ct * CS; Bc.bottom = y - .6; };
+  fleets.forEach((f, kind) => { f.cars.forEach(c => { c.col = carCol(kind, c); }); f.pcol = Array.from({ length:LOW_END ? 30 : 60 }, () => carCol(kind)); });
+  // trucks Squatchy can drive, each parked in a real bay
+  [[60, -40, '#ff8a1c'], [-150, -330, '#1fa39a'], [150, -330, '#f2c230'], [110, 300, '#d8452f']].slice(0, LOW_END ? 2 : 4).forEach(([tx, tz, col], ti) => { let best = null, bl = null, bd = 160;
+    bays.forEach(l => l.forEach(q => { const d = Math.hypot(q.x - tx, q.z - tz); if (d < bd) { bd = d; best = q; bl = l; } })); if (!best) return;
+    bl.splice(bl.indexOf(best), 1); townTruck(best.x, best.z, best.yw, col); if (!ti) tip(best.x, best.z, 8, isTouch ? 'Squatchy\'s truck! Jump beside it to hop in and drive.' : 'Squatchy\'s truck! Press Space beside it to hop in and drive.'); });
   let parkAt = [1e9, 1e9];
 
   // =============== trees: down the streets and on the car-park islands ===============
@@ -6561,13 +6633,17 @@ function canyonLife(H) {
     // ---- the traffic
     for (const f of fleets) { for (const c of f.cars) { let la = lanes[c.L]; on(la, c, tmp); const x = tmp.x, z = tmp.z, dx = tmp.dx, dz = tmp.dz; c.x = x; c.z = z; let tgt = c.vmax;
         for (const o of everyCar) if (o !== c && o.L === c.L && o.s > c.s && o.s - c.s < 14) tgt = Math.min(tgt, Math.max(0, o.s - c.s - 6.2) * 1.4);   // keep off the car in front
-        const px = P.x - x, pz = P.z - z, pd = Math.hypot(px, pz); if (pd < 15) { const y = yAt(x, z), fw = px * dx + pz * dz, lat = Math.abs(px * dz - pz * dx); if (Math.abs(P.y - y) < 4 && fw > -2 && fw < 14 && lat < 2.7) tgt = Math.min(tgt, Math.max(0, fw - 5.2) * 1.4); }   // and stop for Squatchy
+        const px = P.x - x, pz = P.z - z, pd = Math.hypot(px, pz); if (pd < 15) { const y = yAt(x, z), fw = px * dx + pz * dz, lat = Math.abs(px * dz - pz * dx); if (Math.abs(P.y - y) < 4 && fw > -2 && fw < 14 && lat < 2.7 && !(P.onC && P.onC.carOf === c)) tgt = Math.min(tgt, Math.max(0, fw - 5.2) * 1.4); }   // and stop for Squatchy
         if (LV.sig) for (const st of la.stops) { const d = st.s - c.s; if (d > -1.5 && d < 18 && LV.sig.state(st.ax) !== 'g') tgt = Math.min(tgt, Math.max(0, d) * 1.3); }   // and for a red light
         c.v += clamp(tgt - c.v, -18 * dt, 4.5 * dt); c.s += c.v * dt;
         if (c.s >= la.len) { if (la.next.length) { c.s -= la.len; c.L = la.next[Math.floor(Math.random() * la.next.length)]; c.k = 0; } else spawn(c, 170, 400); la = lanes[c.L]; on(la, c, tmp); }
         else if (pd > 470) { spawn(c, 170, 400); on(lanes[c.L], c, tmp); }
         const X = tmp.x, Z = tmp.z, yf = yAt(X + tmp.dx * 1.9, Z + tmp.dz * 1.9), yb = yAt(X - tmp.dx * 1.9, Z - tmp.dz * 1.9);
-        root(X, (yf + yb) / 2 + .15, Z, Math.atan2(tmp.dx, tmp.dz), -Math.atan2(yf - yb, 3.8), CS).copyToArray(f.mats, c.i * 16); } }
+        root(X, (yf + yb) / 2 + .15, Z, Math.atan2(tmp.dx, tmp.dz), -Math.atan2(yf - yb, 3.8), CS).copyToArray(f.mats, c.i * 16);
+        if (c.col) { const cy = (yf + yb) / 2 + .15, qx = P.x - X, qz = P.z - Z, d = c.col.d; setCarCol(c.col, X, cy, Z, Math.atan2(tmp.dx, tmp.dz), qx * qx + qz * qz > 2500);
+          c.hitT = Math.max(0, (c.hitT || 0) - dt);   // a car that runs into him bumps him out of the way
+          if (c.v > 1.5 && !c.hitT && state === 'play' && P.mode === 'walk' && !P.climbing && !P.swimming && !(P.onC && P.onC.carOf)) { const fw = qx * tmp.dx + qz * tmp.dz, lat = Math.abs(qx * tmp.dz - qz * tmp.dx);
+            if (fw > 0 && fw < d.hd * CS + .9 && lat < d.hw * CS + .35 && P.y - cy < .9 && P.y - cy > -1.6) { P.vx = tmp.dx * (c.v + 4); P.vz = tmp.dz * (c.v + 4); P.vy = 7; P.grounded = false; P.onC = null; c.v = 0; c.hitT = 1.6; sfx.bonk(); squatchy.squash = 1; toast('Beep beep! Mind the traffic!', 1.6); } } } } }
     if (Math.hypot(P.x - parkAt[0], P.z - parkAt[1]) > 24) { parkAt = [P.x, P.z]; park(); }
     for (const f of fleets) { f.paint.thinInstanceBufferUpdated('matrix'); f.trim.thinInstanceBufferUpdated('matrix'); }
     // ---- the people
@@ -6626,7 +6702,7 @@ let CN_TM = null; const CN_TOWER_M = () => { if (CN_TM && !CN_TM.isDisposed?.())
 function buildCanyon() {
   if (!CANYON_DEM) { toast('The canyon map did not load. Back to the valley!', 3); LV.cp = { x:0, y:0, z:0, face:0 }; mesa(0, 0, 30, 0, { tess:40 }); return; }
   LV.startSeason = 1; LV.noSeasonTurn = true; LV.startHour = 10.5; LV.grassTint = [1, .55, .2]; LV.grassEmit = '#5a4410';
-  LV.swim = true; LV.levelSwim = true; LV.climb = true; LV.glide = true; LV.swimBox = [CN_X0, CN_X1, CN_Z0, CN_Z1];
+  LV.swim = true; LV.levelSwim = true; LV.climb = true; LV.hfClimb = true; LV.glide = true; LV.swimBox = [CN_X0, CN_X1, CN_Z0, CN_Z1];
   LV.waterTint = '#2a8276'; lookWater().albedoColor = hex(LV.waterTint); lookWater().environmentIntensity = .42; lookWater().alpha = .92;   // the Snake runs a deep teal green between the cliffs
   // the river steps down its falls, so "the water" is wherever Squatchy is
   Object.defineProperty(LV, 'waterY', { get:() => canyonWaterAt(P.x, P.z), configurable:true });
@@ -9266,6 +9342,33 @@ function stepVine(dt, m) {
     const h = clamp(sp * cs + kick, -11.5, 11.5); P.vx = V.dx * h; P.vz = V.dz * h; P.vy = clamp(sp * sn, -6, 9) + (jump ? 7 : 0);   // a good fling, but not clean over the far bank if (jump) sfx.jump();
   }
 }
+// climbing the land itself (canyon walls): there's no box to hang on, so he follows the rock face of the height map.
+// His height is what the stick moves; each frame the rock at chest height is found straight in front of him and he's held just off it
+function hfGrad(x, z) { const e = 1.2, gx = LV.hf(x + e, z) - LV.hf(x - e, z), gz = LV.hf(x, z + e) - LV.hf(x, z - e), l = Math.hypot(gx, gz); return l < 1e-4 ? null : [gx / l, gz / l, l / (2 * e)]; }
+function stepClimbHF(dt, m, c) {
+  const hf = LV.hf, CH = .95, drop = t => { P.climbing = false; P.noClimb = t; };
+  if (P.mode !== 'walk' || keys.dive || input.diveHeld || input.gpDive) return drop(.4);   // Shift lets go
+  let ux = c.ux, uz = c.uz;
+  P.vx = P.vy = P.vz = 0; P.grounded = false; P.onC = null; P.coyote = 0; P.airT = 0;
+  if (P.jumpBuf > 0) { P.jumpBuf = 0; drop(.45); P.vx = -ux * 6.5; P.vz = -uz * 6.5; P.vy = 9.5; P.face = Math.atan2(-ux, -uz); sfx.jump(); return; }   // leap away from the rock
+  const up = clamp(m.sy, -1, 1), side = clamp(m.sx, -1, 1);
+  P.y += up * 3.2 * dt; P.climbS = (P.climbS || 0) + side * 3 * dt;
+  let x = P.x + uz * side * 3 * dt + ux * (c.gap || .5), z = P.z - ux * side * 3 * dt + uz * (c.gap || .5), t = 0; const cy = P.y + CH;
+  for (let i = 0; i < 7; i++) { const h = hf(x + ux * t, z + uz * t) - cy, s = Math.max(.8, (hf(x + ux * (t + .4), z + uz * (t + .4)) - hf(x + ux * (t - .4), z + uz * (t - .4))) / .8); t = clamp(t - clamp(h / s, -1.2, 1.2), -5, 5); }
+  x += ux * t; z += uz * t;
+  if (Math.abs(hf(x, z) - cy) > 1.6) return drop(.4);   // no rock there to hold
+  const g = hfGrad(x, z); let slope = 2;
+  if (g) { slope = g[2]; const k = Math.min(1, dt * 7); ux = lerp(ux, g[0], k); uz = lerp(uz, g[1], k); const l = Math.hypot(ux, uz) || 1; c.ux = ux /= l; c.uz = uz /= l; }
+  c.gap = lerp(c.gap || .5, clamp(CH / Math.max(slope, .6) + .47, .5, 1), Math.min(1, dt * 8));   // lean further out on a slab so his feet stay on the rock, not in it
+  P.x = x - ux * c.gap; P.z = z - uz * c.gap; P.cnx = -ux; P.cnz = -uz; P.face = Math.atan2(ux, uz);
+  const moving = Math.abs(up) + Math.abs(side); if (moving > .1) P.climbT += (up < -.1 ? -1 : 1) * moving * dt;
+  P.climbDir = Math.abs(up) > .1 ? Math.sign(up) : Math.abs(side) > .1 ? 0 : (P.climbDir || 0); P.climbSide = side;
+  const ax = x + ux * 1.3, az = z + uz * 1.3, ah = hf(ax, az);
+  if (ah - cy < 1.55 && (up > .1 || slope < 1)) { P.mantle = { t:0, dur:.8, y0:P.y, T:ah, x0:P.x, z0:P.z, x1:ax, z1:az, face:P.face }; sfx.grip(); return; }   // the rock eases off above: over the edge he goes
+  if (up < -.1) { const here = hf(P.x, P.z), below = hf(P.x - ux, P.z - uz);
+    if (LV.swim && P.y <= LV.waterY - .4) return drop(.5);   // back into the water
+    if (P.y - here < .35 && here - below < 1.3) { drop(.3); P.y = Math.max(P.y, here); } }   // feet on easy ground again
+}
 function stepClimb(dt, m) {
   const c = P.climbC;
   if (P.mantle) {   // pulling himself up over the edge: first a pull-up on his hands, then a knee over and he stands
@@ -9277,6 +9380,7 @@ function stepClimb(dt, m) {
     if (u >= 1) { P.climbing = false; P.mantle = null; P.noClimb = .3; squatchy.cheer = Math.max(squatchy.cheer || 0, M.T > 8 ? .6 : 0); }
     return;
   }
+  if (c && c.hfc) return stepClimbHF(dt, m, c);
   if (!canClimb(c) || P.mode !== 'walk' || keys.dive || input.diveHeld || input.gpDive) { P.climbing = false; P.noClimb = .4; return; }   // Shift lets go
   const w = wallAt(c), T = topAt(c, w.px, w.pz), y0 = P.y;
   P.cnx = w.nx; P.cnz = w.nz;
@@ -9457,13 +9561,18 @@ function step(dt, gp) {
   const ox = P.x, oz = P.z;
   P.x += P.vx * dt; P.z += P.vz * dt;
   if ((P.swimming || P.diving) && LV.flow && state === 'play') { const f = LV.flow(P.x, P.z), k = P.diving ? .55 : 1; P.x += f[0] * k * dt; P.z += f[1] * k * dt; }   // the river carries him
+  let hfHit = false;
   if (LV.hf && !P.swimming && !P.climbing) {   // sculpted land: cliffs and cave walls are solid, he can't walk up or into them
     const h0 = LV.hf(ox, oz), onLand = P.grounded && Math.abs(P.y - h0) < .35;
     const wall = (x, z) => { const h = LV.hf(x, z), d = Math.hypot(x - ox, z - oz); if (onLand) return h - h0 > d * 1.6 + .01;
       if (h > P.y + .45) return true; if (P.grounded || d < 1e-5 || h < P.y - .7) return false;   // standing on a bridge or rock: only a real wall stops him
       return h - LV.hf(x - (x - ox) / d * .4, z - (z - oz) / d * .4) > .64; };   // in the air: no landing on a steep face to hop up it
-    if (wall(P.x, P.z)) { if (!wall(P.x, oz)) { P.z = oz; P.vz = 0; } else if (!wall(ox, P.z)) { P.x = ox; P.vx = 0; } else { P.x = ox; P.z = oz; P.vx = P.vz = 0; } }
+    if (wall(P.x, P.z)) { hfHit = true; if (!wall(P.x, oz)) { P.z = oz; P.vz = 0; } else if (!wall(ox, P.z)) { P.x = ox; P.vx = 0; } else { P.x = ox; P.z = oz; P.vx = P.vz = 0; } }
   }
+  { const wl = Math.hypot(P.wishX, P.wishZ);   // keep pushing into a cliff to start climbing the rock itself
+    if (LV.hfClimb && LV.climb && hfHit && wl > .3 && P.mode === 'walk' && P.noClimb <= 0 && !P.climbing) { const wx = P.wishX / wl, wz = P.wishZ / wl, g = hfGrad(P.x + wx * .7, P.z + wz * .7);
+      if (g && g[2] > 1.3 && wx * g[0] + wz * g[1] > .5) { P.hfPushT = (P.hfPushT || 0) + dt; if (P.hfPushT > (P.grounded ? .22 : .05)) { P.hfPushT = 0; startClimb({ hfc:true, ux:g[0], uz:g[1], gap:.5 }); } } else P.hfPushT = 0; }
+    else P.hfPushT = Math.max(0, (P.hfPushT || 0) - dt * .5); }
   P.wallHit = false; P.hitC = null;
   const bonked = pushOut(); P.bumped = P.wallHit || bonked;
   { const hc = P.hitC;   // keep pushing into a tree or cliff to start climbing it
