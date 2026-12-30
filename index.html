@@ -540,11 +540,11 @@ function lookNoise() {
   return LK.noise = t;
 }
 // a level hands over its survey grid: C x R cells of CELL metres, column OC and row OR at the origin, row 0 furthest north; H heights and W water levels per cell
-function lookMap(C, R, OC, OR, CELL, H, W) {
+function lookMap(C, R, OC, OR, CELL, H, W, M) {
   if (!LK.ok) return; lookNoise();
-  const d = new Float32Array(C * R * 4); for (let i = 0; i < C * R; i++) { d[i * 4] = H[i]; d[i * 4 + 1] = 1; d[i * 4 + 2] = W[i]; d[i * 4 + 3] = 1; }
+  const d = new Float32Array(C * R * 4); for (let i = 0; i < C * R; i++) { d[i * 4] = H[i]; d[i * 4 + 1] = 1; d[i * 4 + 2] = W[i]; d[i * 4 + 3] = M ? M[i] : 1; }
   const t = new BABYLON.RawTexture(d, C, R, BABYLON.Engine.TEXTUREFORMAT_RGBA, scene, false, false, BABYLON.Texture.NEAREST_SAMPLINGMODE, BABYLON.Engine.TEXTURETYPE_FLOAT);
-  LK.map = t; LK.d = d; LK.H = H; LK.g = [OC, OR, 1 / CELL, C, R]; LV.look = true; lookShade(); LV.disposables.push({ dispose() { t.dispose(); if (LK.map === t) LK.map = null; } });
+  LK.map = t; LK.d = d; LK.H = H; LK.g = [OC, OR, 1 / CELL, C, R]; LV.look = true; lookShade(); lookGrass(); LV.disposables.push({ dispose() { t.dispose(); if (LK.map === t) LK.map = null; } });
 }
 // canyon-scale sun shadows, worked out once (and again if the sun moves): walk from each cell towards the sun and see if the ground gets in the way
 function lookShade() {
@@ -554,6 +554,34 @@ function lookShade() {
     if (S.y < -.05) for (let k = 1; k < 60; k++) { const a = Math.round(i + dc * k), b = Math.round(j + dr * k); if (a < 0 || b < 0 || a >= C || b >= R) break; y += rise; const over = H[b * C + a] - y; if (over > 0) { s = 0; break; } s = Math.min(s, clamp(-over / (k * .9 + 1.5), 0, 1)); if (y > 24) break; }
     d[o * 4 + 1] = s; }
   LK.map.update(d);
+}
+// grass: one patch of blades that travels with Squatchy. Every blade is planted by the graphics card: it reads the ground height, slope, sun shade and
+// where grass may grow (the map's 4th number: 0 none, .25 dry and golden, up to 1 lush and green) and bends in the wind and away from his feet
+function lookGrass() {
+  const n = LK.low ? 15000 : 46000, GR = 34, pos = new Float32Array(n * 15), o = new Float32Array(n * 20), idx = new Uint32Array(n * 9), B = [-.5, 0, 0, .5, 0, 0, -.3, .55, 0, .3, .55, 0, 0, 1, 0], T = [0, 1, 2, 2, 1, 3, 2, 3, 4];
+  for (let i = 0; i < n; i++) { pos.set(B, i * 15); const a = Math.random() * GR * 2, b = Math.random() * GR * 2, c = Math.random() * 6.283, d = Math.random(); for (let k = 0; k < 5; k++) o.set([a, b, c, d], i * 20 + k * 4); for (let k = 0; k < 9; k++) idx[i * 9 + k] = i * 5 + T[k]; }
+  const m = new BABYLON.Mesh('lookGrass', scene); m.setVerticesData('position', pos); m.setVerticesBuffer(new BABYLON.VertexBuffer(engine, o, 'o', false, false, 4)); m.setIndices(idx, n * 5); m.alwaysSelectAsActiveMesh = true; m.isPickable = false; m.parent = LV.root;
+  BABYLON.Effect.ShadersStore.lookGrassVertexShader = `precision highp float;
+attribute vec3 position; attribute vec4 o; uniform mat4 viewProjection; uniform vec4 lkG, lkS, lkWho, lkFog; uniform vec3 lkEye; uniform sampler2D lkMap, lkNoise; varying vec3 vC; varying float vF;
+vec4 lkAt(vec2 p){ vec2 f=clamp(vec2(p.x*lkG.z+lkG.x,lkG.y-p.y*lkG.z),vec2(0.),lkS.xy); ivec2 i=ivec2(f); vec2 u=fract(f);
+ return mix(mix(texelFetch(lkMap,i,0),texelFetch(lkMap,i+ivec2(1,0),0),u.x),mix(texelFetch(lkMap,i+ivec2(0,1),0),texelFetch(lkMap,i+ivec2(1,1),0),u.x),u.y); }
+float lkH(vec2 p){ vec2 f=clamp(vec2(p.x*lkG.z+lkG.x,lkG.y-p.y*lkG.z),vec2(0.),lkS.xy); ivec2 i=ivec2(f); float u=fract(f.x), v=1.-fract(f.y);   // the ground exactly as its triangles are drawn
+ float a=texelFetch(lkMap,i+ivec2(0,1),0).r, b=texelFetch(lkMap,i+ivec2(1,1),0).r, c=texelFetch(lkMap,i,0).r, d=texelFetch(lkMap,i+ivec2(1,0),0).r; return u+v<=1. ? a+u*(b-a)+v*(c-a) : d+(1.-u)*(c-d)+(1.-v)*(b-d); }
+float lkCloud(vec2 p){ return .62+.38*smoothstep(.35,.62,texture2D(lkNoise,p/900.+lkG.w*.0035).r); }
+void main(){ vec2 mid=lkWho.xz, p=mid+mod(o.xy-mid,${GR * 2}.)-${GR}.; vec4 h=lkAt(p); float gy=lkH(p), e=.9, sl=length(vec2(lkH(p+vec2(e,0.))-gy,lkH(p+vec2(0.,e))-gy))/e;
+  float d=length(p-mid), patchy=texture2D(lkNoise,p/29.).g, green=clamp((h.a-.25)/.75,0.,1.);
+  float s=smoothstep(${GR}.,${(GR * .55).toFixed(1)},d)*smoothstep(1.1,.6,sl)*smoothstep(h.b+.3,h.b+1.1,gy)*smoothstep(.3,.55,patchy+o.w*.25+green*.3)*smoothstep(.12,.25,h.a);
+  float ht=(.28+o.w*.42)*s*(1.+green*.35), w=texture2D(lkNoise,p/38.-lkG.w*.05).r; vec2 push=(p-mid)/max(d,.01)*smoothstep(1.5,.2,d)*step(abs(lkWho.y-gy),1.4);
+  vec3 v=vec3(position.x*.055*cos(o.z),position.y*ht,position.x*.055*sin(o.z)); v.xz+=(vec2(cos(o.z*3.),sin(o.z*3.))*.16+vec2(w-.35,.1)*.55+push*.8)*position.y*position.y*ht*1.5; v.y-=dot(push,push)*ht*position.y*.5;
+  vec3 base=mix(mix(vec3(.5,.38,.13),vec3(.34,.36,.12),smoothstep(.45,.75,patchy)),vec3(.13,.3,.06),green)*(.75+o.w*.6);
+  vC=mix(base*.55,base,.35+position.y*.65)*mix(vec3(.4,.46,.6),vec3(1.2,1.14,1.),min(h.g,lkCloud(p)))*(.6+position.y*.55);
+  vec3 wp=vec3(p.x+v.x,gy+v.y,p.y+v.z); vF=clamp((lkFog.y-length(wp-lkEye))/(lkFog.y-lkFog.x),0.,1.);
+  gl_Position=s<.03?vec4(2.,2.,2.,1.):viewProjection*vec4(wp,1.); }`;
+  BABYLON.Effect.ShadersStore.lookGrassFragmentShader = 'precision highp float; varying vec3 vC; varying float vF; uniform vec3 lkFogC; void main(){ gl_FragColor=vec4(mix(lkFogC,vC,vF),1.); }';
+  const sm = new BABYLON.ShaderMaterial('lookGrassM', scene, 'lookGrass', { attributes:['position', 'o'], uniforms:['viewProjection', 'lkG', 'lkS', 'lkWho', 'lkFog', 'lkEye', 'lkFogC'], samplers:['lkMap', 'lkNoise'] }); sm.backFaceCulling = false;
+  sm.setTexture('lkMap', LK.map); sm.setTexture('lkNoise', LK.noise); m.material = sm; LV.disposables.push(sm); glow.addExcludedMesh(m);
+  LV.anims.push(() => { const g = LK.g, fc = scene.fogColor.toLinearSpace(); sm.setVector4('lkG', new BABYLON.Vector4(g[0], g[1], g[2], LK.t)); sm.setVector4('lkS', new BABYLON.Vector4(g[3] - 2, g[4] - 2, 0, 0)); sm.setVector4('lkWho', new BABYLON.Vector4(P.x, P.y, P.z, 0));
+    sm.setVector4('lkFog', new BABYLON.Vector4(scene.fogStart, scene.fogEnd, 0, 0)); sm.setVector3('lkEye', camera.globalPosition); sm.setColor3('lkFogC', fc); });
 }
 function setLook(on) { on = on && LK.ok && !!LK.map; if (LK.on === on) return; LK.on = on; scene.materials.forEach(m => m.markAsDirty(BABYLON.Constants.MATERIAL_AllDirtyFlag)); }
 const LOOK_GLSL = `
@@ -6229,7 +6257,7 @@ function buildCanyon() {
   const segD = (x, z, [ax, az], [bx, bz]) => { const dx = bx - ax, dz = bz - az, u = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1), 0, 1); return Math.hypot(x - ax - dx * u, z - az - dz * u); };
   const golfAt = (x, z) => { let f = 1e9, g = 1e9, bk = 1e9; for (const o of HOLES) { f = Math.min(f, segD(x, z, o.tee, o.pin)); g = Math.min(g, Math.hypot(x - o.pin[0], z - o.pin[1])); bk = Math.min(bk, Math.hypot(x - o.pin[0] + 8, z - o.pin[1] - 3)); } return { f, g, bk }; };
   const GC = ['#e8d6a0', '#8ad85a', '#62b842', '#55a838', '#4e9a3a', '#7c766e', '#2c2a2a', '#46423f'].map(c => hex(c).toLinearSpace());
-  landGround({ H, zone:() => KN_ZONE, pathD, wy:canyonWaterAt, noRing:true, noSnow:true, NX:CN.C - 1, NZ:CN.R - 1, SX:CN_X1 - CN_X0, SZ:CN_Z1 - CN_Z0, cx:(CN_X0 + CN_X1) / 2, cz:(CN_Z0 + CN_Z1) / 2, bottom:-70,
+  landGround({ H, zone:() => KN_ZONE, pathD, wy:canyonWaterAt, noRing:true, noSnow:true, noGrass:LK.ok, NX:CN.C - 1, NZ:CN.R - 1, SX:CN_X1 - CN_X0, SZ:CN_Z1 - CN_Z0, cx:(CN_X0 + CN_X1) / 2, cz:(CN_Z0 + CN_Z1) / 2, bottom:-70,
     pal:{ g1:'#a8a066', g2:'#878a58', g3:'#c4b27a', dirt:'#c9a56e', rock:'#6a5e56', rock2:'#3a3432', high:'#c4b27a', bed:'#3d6f6a' },
     tint:(x, z, h, mix) => { const sl = Math.abs(H(x + 1.5, z) - H(x - 1.5, z)) + Math.abs(H(x, z + 1.5) - H(x, z - 1.5)), lc = canyonLand(x, z);
       if (lc && h > canyonWaterAt(x, z) - .2) mix(lc, .9 * (1 - sstep(2.8, 4.6, sl)));   // the real lay of the land, read from aerial photos: sage and dry grass up top, pale scree fans, cottonwoods and lawns by the river, the town's roofs and fields
@@ -6242,7 +6270,9 @@ function buildCanyon() {
         else { const fx = Math.floor(x / (44 * CK)), fz = Math.floor(z / (36 * CK)), k = Math.floor((Math.sin(fx * 127.1 + fz * 311.7) * 43758.5453 % 1 + 1) % 1 * 5); if (k < 3) mix(k ? CN_FIELD : CN_GREEN, .7); else if (k === 3) mix(CN_FIELD2, .6); } } } });   // green banks, lawns and golf greens down by the river; town lawns; a patchwork of fields
   { const G = canyonGrid(); let lo = 0; for (let i = 0; i < G.length; i++) if (G.wet[i] && G[i] < lo) lo = G[i]; LV.bedY = lo - .05; }   // the deepest riverbed: the sturgeon holes
   LV.underFog = [2.5, 42, '#2b6a5c'];   // green river water, not a tropical sea
-  { const G = canyonGrid(), W = new Float32Array(G.length); for (let i = 0; i < G.length; i++) W[i] = isNaN(G.near[i]) ? canyonWater(cnX(i % CN.C)) : G.near[i]; lookMap(CN.C, CN.R, CN.OC, CN.OR, CN.CELL, G, W); }
+  { const G = canyonGrid(), W = new Float32Array(G.length); for (let i = 0; i < G.length; i++) W[i] = isNaN(G.near[i]) ? canyonWater(cnX(i % CN.C)) : G.near[i]; const M = new Float32Array(G.length);   // where grass grows: not in water, on trails, roads or car parks; greener on lawns and down by the river
+    for (let i = 0; i < G.length; i++) { if (G.wet[i]) continue; const x = cnX(i % CN.C), z = cnZ(Math.floor(i / CN.C)); if (pathD(x, z) < 3.2) continue; const lc = canyonLand(x, z), lush = lc ? clamp((lc.g - Math.max(lc.r, lc.b)) * 9, 0, 1) : 0; M[i] = .25 + .75 * Math.max(lush, 1 - sstep(3, 16, G[i] - W[i])); }
+    lookMap(CN.C, CN.R, CN.OC, CN.OR, CN.CELL, G, W, M); }
   lookSky();
   scene.fogStart = 420; scene.fogEnd = 1700; camera.maxZ = 1900; sky.scaling.setAll(3.6);   // the far canyon fades into haze before the camera's far clip, so the ground never just stops
   // a real Idaho sky: no fantasy planet. The far mountains (the South Hills and the Sawtooth foothills) ride with the camera, out near the far clip,
