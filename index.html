@@ -6215,9 +6215,13 @@ const cnCell = (x, z) => Math.round(clamp(CN.OR - z / CN.CELL, 0, CN.R - 1)) * C
 const CN_LAIR_Y = -15.6 * CK, inLair = (x, z) => (Math.abs(x - CN_PCF[0]) < 24 && z - CN_PCF[1] < -14 && z - CN_PCF[1] > -73) || Math.hypot(x - CN_PCF[0], z - CN_PCF[1] - CK) < 9 * CK + 2;   // the floor of Squatchy's pad, and the ground it sits under
 const canyonWaterAt = (x, z) => { const v = canyonGrid().near[cnCell(x, z)]; return isNaN(v) ? canyonWater(x) : v; };
 // the old drain tunnel: it runs inside the hill, so the land has two heights there. While Squatchy is down in it (or dropping down its hatch) the ground under him is the tunnel floor; up top it's the hill as ever
-const TUN = { live:false, x:-68, y:-22 };
-function tunOn() { const T = TUN; return T.live && (Math.hypot(P.x - T.sx, P.z - T.sz) < 1.6 || (P.y < T.y + 6.2 && P.y > T.y - 2.8 && Math.abs(P.x - T.x) < 8 && P.z < T.zm + 1.2 && P.z > T.zb - 1.5)); }
-function tunAt(x, z) { const T = TUN, dx = Math.abs(x - T.x); return dx < 6.6 && z < T.zm && z > T.zb && (dx < 2.6 || z <= T.ze) && tunOn(); }
+const TUN = { live:false, x:-68, y:-22, I0:-10, I1:12, J1:19, W:23, open:null, shafts:[] };   // a maze of 5 m cells: column i runs east from the mouth's column, row j runs back from the cliff
+function tunFree(x, z, pad) { const T = TUN; if (!T.open) return false; const i = Math.round((x - T.x) / 5), jf = (T.zm - z) / 5, j = Math.floor(jf); if (i < T.I0 || i > T.I1 || j < 0 || j > T.J1) return false;
+  const o = (a, b) => a >= T.I0 && a <= T.I1 && b >= 0 && b <= T.J1 && T.open[b * T.W + a - T.I0]; if (!o(i, j)) return false; const fx = x - T.x - i * 5, fz = (jf - j - .5) * 5, e = 2.5 - pad;
+  return !((fx > e && !o(i + 1, j)) || (fx < -e && !o(i - 1, j)) || (fz > e && !o(i, j + 1)) || (fz < -e && j > 0 && !o(i, j - 1))); }
+function tunShaft() { const T = TUN; if (!T.live) return null; for (const s of T.shafts) if (Math.abs(P.x - s.x) < 1.3 && Math.abs(P.z - s.z) < 1.3 && Math.hypot(P.x - s.x, P.z - s.z) < 1.3) return s; return null; }
+function tunOn() { const T = TUN; return T.live && (!!tunShaft() || (P.y < T.y + 6.2 && P.y > T.y - 2.8 && (tunFree(P.x, P.z, 0) || (Math.abs(P.x - T.x) < 4.6 && P.z >= T.zm - .6 && P.z < T.zm + 1.2)))); }
+function tunAt(x, z) { return tunFree(x, z, .4) && tunOn(); }
 function canyonH(x, z) {
   if (TUN.live && tunAt(x, z)) return TUN.y;
   const G = canyonGrid(), fc = clamp(x / CN.CELL + CN.OC, 0, CN.C - 1.001), fr = clamp(CN.OR - z / CN.CELL, 0, CN.R - 1.001), c = Math.floor(fc), r = Math.floor(fr), u = fc - c, v = fr - r, i = r * CN.C + c;
@@ -6603,67 +6607,94 @@ function canyonWallFinds() {
         else { sfx.present && sfx.present(); toast(`Canyon wall secret ${n} of ${finds.length}: ${W[0]}! ${W[1]}`, 6); } } } });
 }
 // the Twin Falls tunnels: in the 1920s the canal company blasted miles of drain tunnels through the lava rock to carry off the water drowning the farmland.
-// This one comes out high on the canyon wall; a hatch up top drops down a shaft to its far end
+// Here they're a maze under the town. One way in is a portal high on the canyon wall; the others are iron lids scattered about the streets, each over a shaft with rungs.
+// The drain water in every passage runs towards the canyon, so following it always leads out
 function canyonTunnel() {
-  const T = TUN, x0 = T.x, Y = T.y, rv = canyonRiverAt(x0); T.live = false; if (!rv) return;
+  const T = TUN, x0 = T.x, Y = T.y, CH = 4.8, rv = canyonRiverAt(x0); T.live = false; T.open = null; T.shafts = []; if (!rv) return;
   let zf = null; for (let z = rv.lo; z > rv.lo - 220; z -= .25) if (canyonH(x0, z) >= Y) { zf = z; break; } if (zf == null) return;
-  T.zm = zf + 1.5; T.ze = zf - 62; T.zb = T.ze - 13; T.sx = x0 + 3.6; T.sz = T.ze - 8.5;
-  const zm = T.zm, ze = T.ze, zb = T.zb, sx = T.sx, sz = T.sz, top = canyonH(sx + 2.2, sz);
+  const zm = T.zm = zf + 1.5, { I0, I1, J1, W } = T, K = (i, j) => j * W + i - I0, CX = i => x0 + i * 5, CZ = j => zm - j * 5 - 2.5, inG = (i, j) => i >= I0 && i <= I1 && j >= 0 && j <= J1;
+  const open = new Uint8Array(W * (J1 + 1)), deep = (i, j) => inG(i, j) && [[0, 0], [-2.5, -2.5], [2.5, -2.5], [-2.5, 2.5], [2.5, 2.5]].every(([a, b]) => canyonH(CX(i) + a, CZ(j) + b) > Y + CH + 2.4), O = (i, j) => inG(i, j) && !!open[K(i, j)];
+  // carve it: a wandering maze over every other cell, a few extra links so it loops, and one blasted-out room
+  { const r = rng(4711), st = [[0, 2]]; open[K(0, 0)] = open[K(0, 1)] = open[K(0, 2)] = 1;
+    while (st.length) { const [i, j] = st[st.length - 1], opts = [[2, 0], [-2, 0], [0, 2], [0, -2]].filter(([a, b]) => j + b >= 2 && deep(i + a, j + b) && deep(i + a / 2, j + b / 2) && !O(i + a, j + b)); if (!opts.length) { st.pop(); continue; } const [a, b] = opts[Math.floor(r() * opts.length)]; open[K(i + a / 2, j + b / 2)] = open[K(i + a, j + b)] = 1; st.push([i + a, j + b]); }
+    for (let j = 2; j <= J1; j++) for (let i = I0; i <= I1; i++) if (!O(i, j) && deep(i, j) && ((i % 2 === 0) !== (j % 2 === 0)) && r() < .16 && ((O(i - 1, j) && O(i + 1, j)) || (O(i, j - 1) && O(i, j + 1)))) open[K(i, j)] = 1;
+    for (let j = 10; j <= 12; j++) for (let i = 4; i <= 6; i++) if (deep(i, j)) open[K(i, j)] = 1; }
+  T.open = open;
+  // which way is out: every cell knows its neighbour nearer the mouth (the water runs that way)
+  const par = new Int16Array(open.length).fill(-1), dist = new Int16Array(open.length).fill(-1); { const q = [[0, 0]]; dist[K(0, 0)] = 0; while (q.length) { const [i, j] = q.shift(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (O(i + a, j + b) && dist[K(i + a, j + b)] < 0) { dist[K(i + a, j + b)] = dist[K(i, j)] + 1; par[K(i + a, j + b)] = K(i, j); q.push([i + a, j + b]); } } }
   const root = new BABYLON.TransformNode('tunnel', scene); root.parent = LV.root;
-  const off = m => { m.lookOff = true; return m; }, rockM = off(mat('#4e473f', { emit:'#2c2824' })), rockD = off(mat('#3b352f', { emit:'#211e1b' })), wood = off(mat('#7a5230', { emit:'#2a1c10' })), conc = off(mat('#9d998f', { emit:'#33312d' })), iron = off(mat('#2e3034', { spec:.5, emit:'#101114' })), wet = off(mat('#5fb4d8', { alpha:.7, spec:.8, emit:'#16384a' })), glowM = c => mat(c, { unlit:true });
-  const A = (m, x, y, z, mt) => { if (mt) m.material = mt; m.parent = root; m.position.set(x, y, z); m.isPickable = false; m.receiveShadows = false; return m; }, S = m => { m.isPickable = true; return m; };
-  // ---- the bore: rough rock, a little uneven all the way along
-  { const prof = [[-2.8, 0], [-2.85, 1.6], [-2.8, 3], [-2.2, 4.1], [-1.1, 4.7], [0, 4.9], [1.1, 4.7], [2.2, 4.1], [2.8, 3], [2.85, 1.6], [2.8, 0], [-2.8, 0]], zs = []; for (let z = zm + .5; z > ze - .6; z -= 2) zs.push(z); zs.push(ze - .6);
-    const paths = prof.map(([px, py], k) => zs.map((z, i) => { const j = (k > 0 && k < 10 && i > 0 && i < zs.length - 1) ? Math.sin(i * 2.7 + k * 1.9) * .16 + Math.sin(i * 1.1 + k * 4.3) * .1 : 0; return new V3(x0 + px * (1 + j * .25), Y + py + (py > .1 ? j : 0), z); }));
-    const tube = BABYLON.MeshBuilder.CreateRibbon('bore', { pathArray:paths, sideOrientation:BABYLON.Mesh.DOUBLESIDE }, scene); tube.convertToFlatShadedMesh(); S(A(tube, 0, 0, 0, rockM)); }
-  A(box(1, .06, zm - ze + 1.5, wet), x0, Y + .05, (zm + ze) / 2 + .6);   // the drain water, running out to the canyon
-  for (let z = zm - 7, n = 0; z > ze + 3; z -= 8, n++) { [-1, 1].forEach(sd => A(box(.36, 4.1, .36, wood), x0 + sd * 2.45, Y + 2.05, z)); A(box(5.7, .4, .42, wood), x0, Y + 4.25, z);   // timber sets
-    if (n % 2 === 0) { A(cylT(.03, .03, .5, 4, iron), x0 + 1.6, Y + 3.8, z); A(sphere(.42, 8), x0 + 1.6, Y + 3.4, z, glowM('#ffcf7a')); } }
+  const off = m => { m.lookOff = true; return m; }, rockD = off(mat('#3b352f', { emit:'#211e1b' })), wood = off(mat('#7a5230', { emit:'#2a1c10' })), conc = off(mat('#9d998f', { emit:'#33312d' })), iron = off(mat('#2e3034', { spec:.5, emit:'#101114' })), wet = off(mat('#5fb4d8', { alpha:.7, spec:.8, emit:'#16384a' })), glowM = c => mat(c, { unlit:true });
+  const A = (m, x, y, z, mt) => { if (mt) m.material = mt; m.parent = root; m.position.set(x, y, z); m.isPickable = false; m.receiveShadows = false; return m; };
+  // manholes: dead ends first, spread well apart, and only where the street above is clear and flat
+  { const clear = (x, z) => { const h = canyonH(x, z); return h > Y + 9 && h > canyonWaterAt(x, z) + .5 && Math.abs(canyonH(x + 1.6, z) - h) < .5 && Math.abs(canyonH(x, z + 1.6) - h) < .5 && !COL.some(c => !c.hf && !c.off && inside(c, x, z, 3.4)); }, cand = [];
+    for (let j = 2; j <= J1; j += 2) for (let i = I0; i <= I1; i += 2) { if (!O(i, j) || (i >= 4 && i <= 6 && j >= 10 && j <= 12)) continue; const shut = [[1, 0], [-1, 0], [0, -1], [0, 1]].filter(([a, b]) => !O(i + a, j - b)); if (!shut.length) continue;   // [a, b]: b is towards +z
+      for (const [a, b] of shut) { const x = CX(i) + a * .75, z = CZ(j) + b * .75; if (clear(x, z) && clear(x + a * 2.4, z + b * 2.4)) { cand.push({ i, j, x, z, a, b, dead:shut.length === 3, d:dist[K(i, j)] }); break; } } }
+    const pick = []; while (pick.length < 9 && cand.length) { let best = null, bs = -1; for (const c of cand) { const near = pick.length ? Math.min(...pick.map(p => Math.hypot(p.x - c.x, p.z - c.z))) : c.d * 2; const sc = Math.min(near, 60) + (c.dead ? 12 : 0); if (sc > bs) { bs = sc; best = c; } } if (pick.length && bs < 22) break; pick.push(best); cand.splice(cand.indexOf(best), 1); }
+    pick.sort((p, q) => p.d - q.d).forEach((p, n) => { p.n = n; p.top = canyonH(p.x + p.a * 2.3, p.z + p.b * 2.3); p.got = !!(SAVE.secrets && SAVE.secrets['hatch' + n]); T.shafts.push(p); }); }
+  const shaftAt = (i, j) => T.shafts.find(p => p.i === i && p.j === j);
+  // ---- the rock: floors in one mesh, walls and roofs in another, a little rough so it reads as blasted, not built
+  { const fp = [], fi = [], wp = [], wi = [], hsh = (a, b, c) => { const v = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453; return v - Math.floor(v) - .5; };
+    const V = (arr, x, y, z, rough) => { if (rough) { const k = y > Y + .05 && y < Y + CH - .05 ? .5 : 0; x += hsh(x, y, z) * k; z += hsh(z, x, y) * k; } arr.push(x, y, z); return arr.length / 3 - 1; };
+    const quad = (arr, ind, a, b, c, d) => { ind.push(a, b, c, a, c, d); };
+    const wall = (x1, z1, x2, z2) => { const g = []; for (let v = 0; v <= 3; v++) { g.push([]); for (let u = 0; u <= 2; u++) g[v].push(V(wp, lerp(x1, x2, u / 2), Y + CH * v / 3, lerp(z1, z2, u / 2), true)); } for (let v = 0; v < 3; v++) for (let u = 0; u < 2; u++) quad(wp, wi, g[v][u], g[v][u + 1], g[v + 1][u + 1], g[v + 1][u]); };
+    const flat = (arr, ind, xa, xb, za, zb, y) => { if (xb - xa < .05 || zb - za < .05) return; quad(arr, ind, V(arr, xa, y, za), V(arr, xb, y, za), V(arr, xb, y, zb), V(arr, xa, y, zb)); };
+    for (let j = 0; j <= J1; j++) for (let i = I0; i <= I1; i++) { if (!O(i, j)) continue; const cx = CX(i), cz = CZ(j), xa = cx - 2.5, xb = cx + 2.5, za = cz - 2.5, zb = cz + 2.5, sh = shaftAt(i, j);
+      flat(fp, fi, xa, xb, za, zb, Y);
+      if (sh) { const h = 1.7; flat(wp, wi, xa, sh.x - h, za, zb, Y + CH); flat(wp, wi, sh.x + h, xb, za, zb, Y + CH); flat(wp, wi, sh.x - h, sh.x + h, za, sh.z - h, Y + CH); flat(wp, wi, sh.x - h, sh.x + h, sh.z + h, zb, Y + CH); } else flat(wp, wi, xa, xb, za, zb, Y + CH);
+      if (!O(i + 1, j)) wall(xb, za, xb, zb); if (!O(i - 1, j)) wall(xa, zb, xa, za); if (!O(i, j + 1)) wall(xb, za, xa, za); if (j > 0 && !O(i, j - 1)) wall(xa, zb, xb, zb); }
+    const mk = (name, p, ix, col, emit) => { const m = new BABYLON.Mesh(name, scene), vd = new BABYLON.VertexData(), n = []; BABYLON.VertexData.ComputeNormals(p, ix, n); vd.positions = p; vd.indices = ix; vd.normals = n; vd.applyToMesh(m); m.convertToFlatShadedMesh();
+      const mt = new BABYLON.StandardMaterial(name + 'M', scene); mt.diffuseColor = hex(col); mt.emissiveColor = hex(emit); mt.specularColor = C3.Black(); mt.backFaceCulling = false; mt.twoSidedLighting = true; mt.lookOff = true; LV.disposables.push(mt); A(m, 0, 0, 0, mt); m.isPickable = true; return m; };
+    mk('tunFloor', fp, fi, '#6a6258', '#2a2723'); mk('tunRock', wp, wi, '#4e473f', '#2c2824'); }
+  // ---- what's in the passages: timber sets, a lantern at every junction, and the water running out
+  { const mats = { post:[], beam:[], water:[], lamp:[] }, M4 = (sx, sy, sz, ry, x, y, z) => BABYLON.Matrix.Compose(new V3(sx, sy, sz), BABYLON.Quaternion.RotationYawPitchRoll(ry, 0, 0), new V3(x, y, z)), put = (k, m) => { for (let n = 0; n < 16; n++) mats[k].push(m.m[n]); };
+    for (let j = 0; j <= J1; j++) for (let i = I0; i <= I1; i++) { if (!O(i, j)) continue; const cx = CX(i), cz = CZ(j), k = K(i, j), room = i >= 4 && i <= 6 && j >= 10 && j <= 12;
+      if (par[k] >= 0) { const pi = par[k] % W + I0, pj = Math.floor(par[k] / W); put('water', M4(1, 1, 1, pi !== i ? Math.PI / 2 : 0, (cx + CX(pi)) / 2, Y + .05, (cz + CZ(pj)) / 2)); }
+      if (room) continue;
+      const alongZ = O(i, j - 1) && O(i, j + 1) && !O(i - 1, j) && !O(i + 1, j), alongX = O(i - 1, j) && O(i + 1, j) && !O(i, j - 1) && !O(i, j + 1);
+      if ((alongZ || alongX) && (i + j) % 2) { [-1, 1].forEach(sd => put('post', M4(1, 1, 1, 0, cx + (alongZ ? sd * 2.2 : 0), Y + CH / 2 - .1, cz + (alongX ? sd * 2.2 : 0)))); put('beam', M4(1, 1, 1, alongX ? Math.PI / 2 : 0, cx, Y + CH - .3, cz)); }
+      if (i % 2 === 0 && j % 2 === 0 && !shaftAt(i, j)) put('lamp', M4(1, 1, 1, 0, cx + 1.5, Y + CH - .9, cz + 1.5)); }
+    put('water', M4(1, 1, .6, 0, x0, Y + .05, zm - 1));
+    const inst = (m, k) => { if (!mats[k].length) { m.dispose(); return; } A(m, 0, 0, 0); m.thinInstanceSetBuffer('matrix', new Float32Array(mats[k]), 16, true); m.alwaysSelectAsActiveMesh = true; };
+    inst(box(.34, CH - .2, .34, wood), 'post'); inst(box(4.8, .36, .4, wood), 'beam'); inst(box(1, .06, 5.05, wet), 'water'); const lamp = sphere(.42, 8); lamp.material = glowM('#ffcf7a'); inst(lamp, 'lamp'); }
   // ---- the portal on the cliff: a concrete frame standing proud of the rock, and the water falling away below it
   [-1, 1].forEach(sd => { A(box(1.6, 6.9, 4.2, conc), x0 + sd * 3.65, Y + 2.45, zm - 1.3); addBox(x0 + sd * 3.65, zm - 1.3, .8, 2.1, Y + 5.9, Y - .2, { noClimb:true }); });
-  [-1, 1].forEach(sd => { A(box(2, 2, 4.2, conc), x0 + sd * 3, Y + 5.2, zm - 1.3).rotation.z = Math.PI / 4; });   // the corners of the frame, filled in round the arch
-  A(box(8.9, 1.9, 4.2, conc), x0, Y + 5.95, zm - 1.3); addBox(x0, zm - 1.3, 4.45, 2.1, Y + 6.9, Y + 5, { noClimb:true }); A(box(8.9, .5, 2.4, conc), x0, Y - .26, zm - .5);
+  A(box(8.9, 1.9, 4.2, conc), x0, Y + 5.95, zm - 1.3); addBox(x0, zm - 1.3, 4.45, 2.1, Y + 6.9, Y + 5, { noClimb:true }); A(box(8.9, .5, 2.4, conc), x0, Y - .26, zm - .5); A(box(5.8, .4, 4.2, conc), x0, Y + CH + .2, zm - 1.3);
   { const t = new BABYLON.DynamicTexture('tunSign', { width:512, height:96 }, scene, true), c = t.getContext(); c.fillStyle = '#8f8b81'; c.fillRect(0, 0, 512, 96); c.fillStyle = '#4a463f'; c.textAlign = 'center'; c.font = 'bold 32px Georgia, serif'; c.fillText('T.F.C.CO.  DRAIN TUNNEL', 256, 60); t.update();
     const m = new BABYLON.StandardMaterial('tunSignM', scene); m.diffuseTexture = t; m.specularColor = C3.Black(); m.emissiveColor = hex('#4a4842'); m.lookOff = true; LV.disposables.push(t, m); A(BABYLON.MeshBuilder.CreatePlane('tunSignP', { width:6.4, height:.95 }, scene), x0, Y + 6.05, zm + .82, m).rotation.y = Math.PI; }
   { const t = new BABYLON.DynamicTexture('outfall', { width:32, height:128 }, scene, false), c = t.getContext(), r = rng(9); c.clearRect(0, 0, 32, 128); for (let i = 0; i < 60; i++) { c.fillStyle = ['#ffffff', '#cfeefa', '#8fd0ea'][Math.floor(r() * 3)]; c.globalAlpha = .3 + r() * .5; c.fillRect(4 + r() * 24, r() * 128, 1 + r() * 3, 12 + r() * 36); } t.update(); t.hasAlpha = true; t.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE; t.vScale = 5;
     const m = new BABYLON.StandardMaterial('outfallM', scene); m.diffuseTexture = t; m.useAlphaFromDiffuseTexture = true; m.emissiveColor = hex('#7fb8d0'); m.specularColor = C3.Black(); m.backFaceCulling = false; m.lookOff = true; LV.disposables.push(t, m);
-    let zl = zm; for (let z = zm; z < zm + 40; z += .5) if (canyonH(x0, z) < Y - 34) { zl = z; break; }   // where the cliff is 34 below the lip: the water leans out that far
+    let zl = zm; for (let z = zm; z < zm + 40; z += .5) if (canyonH(x0, z) < Y - 34) { zl = z; break; }
     const len = Math.hypot(34, zl - zm), p = A(BABYLON.MeshBuilder.CreatePlane('outfallP', { width:1.5, height:len }, scene), x0, Y - 17, (zm + zl) / 2 + .7, m); p.rotation.x = -Math.atan2(zl - zm, 34); LV.anims.push(dt => { t.vOffset += dt * 1.6; }); }
-  // ---- the far end: a blasted-out chamber with a sump, the crew's things, and the shaft up to daylight
-  S(A(box(16, 1, 15.5, rockD), x0, Y - .5, ze - 6.6)); [-1, 1].forEach(sd => { S(A(box(1.2, 8.5, 16, rockM), x0 + sd * 7.4, Y + 3.5, ze - 6.5)); S(A(box(4.7, 8.5, 1.2, rockM), x0 + sd * 5.15, Y + 3.5, ze + .6)); });
-  S(A(box(16, 8.5, 1.2, rockM), x0, Y + 3.5, zb - .6)); S(A(box(5.7, 2.4, 1.2, rockM), x0, Y + 6, ze + .6));
-  S(A(box(9.4, 1, 16.4, rockD), x0 - 2.7, Y + 7.5, ze - 6.5)); S(A(box(2.2, 1, 16.4, rockD), x0 + 6.3, Y + 7.5, ze - 6.5)); S(A(box(3.2, 1, 7.9, rockD), sx, Y + 7.5, sz + 5.55)); S(A(box(3.2, 1, 3.9, rockD), sx, Y + 7.5, zb + .95));
-  A(cylT(8.5, 8.5, .08, 20, wet), x0 - 1.2, Y + .05, ze - 6.5);
-  { const t = new BABYLON.DynamicTexture('tunPlaque', { width:768, height:400 }, scene, true), c = t.getContext(); c.fillStyle = '#6a4a26'; c.fillRect(0, 0, 768, 400); c.strokeStyle = '#e0b870'; c.lineWidth = 8; c.strokeRect(14, 14, 740, 372); c.fillStyle = '#f2d9a0'; c.textAlign = 'center'; c.font = 'bold 50px Georgia, serif'; c.fillText('THE TWIN FALLS TUNNELS', 384, 84);
-    c.font = '30px Georgia, serif'; ['When the canals came, the fields drowned.', 'So in the 1920s the Twin Falls Canal Company', 'blasted drain tunnels through the lava rock:', '49 tunnels, about 21 miles, dug by 350 men', 'over 25 years. Most are still down here.'].forEach((l, i) => c.fillText(l, 384, 150 + i * 46)); t.update();
-    const m = new BABYLON.StandardMaterial('tunPlaqueM', scene); m.diffuseTexture = t; m.specularColor = C3.Black(); m.emissiveColor = hex('#2c2c2c'); m.lookOff = true; LV.disposables.push(t, m); A(box(7.3, 3.9, .2, iron), x0 - 2, Y + 3.3, zb + .12); A(BABYLON.MeshBuilder.CreatePlane('tunPlaqueP', { width:7, height:3.65 }, scene), x0 - 2, Y + 3.3, zb + .24, m).rotation.y = Math.PI; }
-  { const crate = off(mat('#a07a44', { emit:'#33250f' })), red = off(mat('#c23a2a', { emit:'#3a0f0a' })); [[-5.3, .6, -11.2, 1.2, .2], [-4, .5, -11.6, 1, -.3], [-5, 1.65, -11.3, .9, .5]].forEach(([u, y, v, sz2, r]) => { A(box(sz2, sz2, sz2, crate), x0 + u, Y + y, ze + v).rotation.y = r; }); A(box(.7, .3, .02, red), x0 - 5.3, Y + .7, ze - 10.58).rotation.y = .2;   // the powder boxes
-    const pick = A(cylT(.09, .09, 2, 6, wood), x0 - 6.2, Y + 1, ze - 4); pick.rotation.z = .3; const head = A(box(1.3, .12, .14, iron), x0 - 6.5, Y + 1.92, ze - 4); head.rotation.z = .3;
-    A(cylT(.34, .34, .5, 8, glowM('#ffd27a')), x0 - 3.2, Y + .5, ze - 11.4); A(cylT(.12, .44, .16, 8, iron), x0 - 3.2, Y + .83, ze - 11.4); A(cylT(.44, .44, .12, 8, iron), x0 - 3.2, Y + .16, ze - 11.4);
-    const cart = A(box(2.2, 1.1, 1.4, iron), x0 + 1.5, Y + 1, ze - 2.4); cart.rotation.y = .25; [[-.7, -.6], [.7, -.6], [-.7, .6], [.7, .6]].forEach(([u, v]) => { const w = A(cylT(.6, .6, .14, 12, rockD), x0 + 1.5 + u, Y + .32, ze - 2.4 + v); w.rotation.x = Math.PI / 2; }); A(box(1.9, .5, 1.1, rockD), x0 + 1.5, Y + 1.45, ze - 2.4).rotation.y = .25; }
-  // the shaft: round, lined, with iron rungs up one side
-  { const H = top - (Y + 7) + .3, sh = A(BABYLON.MeshBuilder.CreateCylinder('shaft', { diameter:3.3, height:H, tessellation:14, cap:BABYLON.Mesh.NO_CAP, sideOrientation:BABYLON.Mesh.BACKSIDE }, scene), sx, Y + 7 + H / 2, sz, conc); S(sh);
-    for (let y = Y + .5; y < top; y += .62) A(box(.08, .08, .95, iron), sx + 1.38, y, sz); [-1, 1].forEach(sd => A(box(.08, top - Y, .08, iron), sx + 1.4, (top + Y) / 2, sz + sd * .48));
-    addBox(sx + 1.55, sz, .22, .7, top + .04, Y, {});   // the ladder: climb it like any wall
-    // up top it's just an old iron lid, flush with the ground and tucked in behind the bins: nothing says what's under it. It swings open when he steps on it, or comes up the rungs
-    A(cylT(3.9, 3.9, .07, 20, conc), sx, top + .035, sz); const hinge = new BABYLON.TransformNode('lidHinge', scene); A(hinge, sx - 1.5, top + .1, sz); const lid = cylT(3, 3, .1, 18, off(mat('#4a3a2e', { spec:.3, emit:'#140f0b' }))); lid.parent = hinge; lid.position.set(1.5, 0, 0); lid.isPickable = false; for (let i = 0; i < 4; i++) { const b = box(2.5 - Math.abs(i - 1.5) * .5, .04, .1, iron); b.parent = lid; b.position.set(0, .06, -.9 + i * .6); b.isPickable = false; }
-    const bin = off(mat('#2f6a4a', { spec:.3, emit:'#0c1d14' })), binD = off(mat('#234f38', { emit:'#0a160f' })), pal = off(mat('#b08a56', { emit:'#2c2010' })), card = off(mat('#c2a070', { emit:'#30261a' }));
-    const dump = (x, z, r) => { const g = new BABYLON.TransformNode('bin', scene); A(g, x, top, z); g.rotation.y = r; const P2 = (m, u, y, v) => { m.parent = g; m.position.set(u, y, v); m.isPickable = false; return m; };
-      P2(box(2.3, 1.7, 3.8, bin), 0, .95, 0); P2(box(2.4, .14, 3.9, binD), 0, 1.86, 0).rotation.z = .05; P2(box(2.5, .18, .2, binD), 0, 1.3, 1.95); P2(box(2.5, .18, .2, binD), 0, 1.3, -1.95); [[-.9, -1.5], [.9, -1.5], [-.9, 1.5], [.9, 1.5]].forEach(([u, v]) => P2(cylT(.3, .3, .16, 8, iron), u, .15, v).rotation.z = Math.PI / 2);
-      addBox(x, z, 1.15, 1.9, top + 1.95, top, { rot:r || 0 }); };
-    dump(sx - 3.1, sz - .3, .06); dump(sx + .2, sz + 3.2, Math.PI / 2 - .05);
-    for (let i = 0; i < 4; i++) A(box(2.4, .16, 2.4, pal), sx - .1, top + .1 + i * .2, sz - 3).rotation.y = .1 + i * .07; addBox(sx - .1, sz - 3, 1.2, 1.2, top + .82, top, {});
-    A(box(1, .8, .8, card), sx - .5, top + 1.24, sz - 3.1).rotation.y = .5; A(box(.8, .6, .7, card), sx + 2.3, top + .3, sz + 1.6).rotation.y = -.3;
-    let open = 0, hint = false; LV.anims.push(dt => { const d = Math.hypot(P.x - sx, P.z - sz); if (d > 60) return; const want = d < 2 && P.y > top - 7 ? 1 : 0; open = lerp(open, want, Math.min(1, (dt || .016) * (want ? 9 : 2.5))); hinge.rotation.z = open * 1.75;
-      if (!hint && state === 'play' && d < 4.2 && d > 2 && Math.abs(P.y - top) < 1.5 && P.grounded) { hint = true; toast('Behind the bins, an old iron lid. Something is dripping, a long way under it...', 4); } }); }
-  HOLE.a = [x0, Y + 2.5, zf - 3]; HOLE.b = [2.85, 2.6, 9]; HOLE.c = [sx, top, sz]; HOLE.d = [1.2, 6, 1.2]; T.live = true;
-  LV.disposables.push({ dispose() { T.live = false; HOLE.b = [0, 0, 0]; HOLE.d = [0, 0, 0]; } });
-  let found = !!(SAVE.secrets && SAVE.secrets.tunnel), told = {};
-  LV.anims.push(() => { const d = Math.hypot(P.x - x0, P.z - (zm + zb) / 2); root.setEnabled(d < 420); if (d > 80 || state !== 'play' || !tunOn()) return;
-    if (Math.hypot(P.x - sx, P.z - sz) < 1.6 && P.vy < -15) P.vy = -15;   // down the shaft: a long drop, but not a hard one
-    const say = (k, msg, secs) => { if (!told[k]) { told[k] = true; toast(msg, secs || 4); } }, deep = P.y < Y + 3 && P.z < zm - 5;
-    if (deep && !found) { found = true; SAVE.secrets = SAVE.secrets || {}; SAVE.secrets.tunnel = true; persist(); sfx.present && sfx.present(); squatchy.cheer = 2; toast('You found one of the old Twin Falls drain tunnels! They were blasted through the lava rock in the 1920s to carry water off the flooded farmland.', 7); }
-    else if (deep && P.z < ze - 3 && P.grounded) { if (Math.hypot(P.x - (x0 - 2), P.z - zb) < 5) say('plaque', '49 tunnels, about 21 miles of them, dug by 350 men over 25 years.', 5); else if (Math.hypot(P.x - sx, P.z - sz) < 2.4) say('ladder', 'Iron rungs, going up and up. Push into them to climb to the hatch.', 4); } });
+  // ---- the powder room: where the crew kept their things, with the story of the tunnels on the wall
+  const rcx = CX(5), rcz = CZ(11), zs = rcz - 7.5, hasRoom = O(5, 11) && !O(5, 13);
+  if (hasRoom) { A(cylT(8, 8, .08, 20, wet), rcx, Y + .06, rcz);
+    { const t = new BABYLON.DynamicTexture('tunPlaque', { width:768, height:400 }, scene, true), c = t.getContext(); c.fillStyle = '#6a4a26'; c.fillRect(0, 0, 768, 400); c.strokeStyle = '#e0b870'; c.lineWidth = 8; c.strokeRect(14, 14, 740, 372); c.fillStyle = '#f2d9a0'; c.textAlign = 'center'; c.font = 'bold 50px Georgia, serif'; c.fillText('THE TWIN FALLS TUNNELS', 384, 84);
+      c.font = '30px Georgia, serif'; ['When the canals came, the fields drowned.', 'So in the 1920s the Twin Falls Canal Company', 'blasted drain tunnels through the lava rock:', '49 tunnels, about 21 miles, dug by 350 men', 'over 25 years. Most are still down here.'].forEach((l, i) => c.fillText(l, 384, 150 + i * 46)); t.update();
+      const m = new BABYLON.StandardMaterial('tunPlaqueM', scene); m.diffuseTexture = t; m.specularColor = C3.Black(); m.emissiveColor = hex('#2c2c2c'); m.lookOff = true; LV.disposables.push(t, m); A(box(4.75, 2.55, .2, iron), rcx, Y + 2.7, zs + .42); A(BABYLON.MeshBuilder.CreatePlane('tunPlaqueP', { width:4.5, height:2.35 }, scene), rcx, Y + 2.7, zs + .54, m).rotation.y = Math.PI; }
+    const crate = off(mat('#a07a44', { emit:'#33250f' })), red = off(mat('#c23a2a', { emit:'#3a0f0a' })); [[-3.9, .6, 1.3, 1.2, .2], [-2.9, .5, 1.1, 1, -.3], [-3.6, 1.65, 1.25, .9, .5]].forEach(([u, y, v, sz2, r]) => { A(box(sz2, sz2, sz2, crate), rcx + u, Y + y, zs + v).rotation.y = r; }); A(box(.7, .3, .02, red), rcx - 3.9, Y + .7, zs + 1.93).rotation.y = .2;
+    A(cylT(.34, .34, .5, 8, glowM('#ffd27a')), rcx + 3.3, Y + .5, zs + 1.1); A(cylT(.12, .44, .16, 8, iron), rcx + 3.3, Y + .83, zs + 1.1); A(cylT(.44, .44, .12, 8, iron), rcx + 3.3, Y + .16, zs + 1.1);
+    const cart = A(box(2.2, 1.1, 1.4, iron), rcx + 3.6, Y + 1, rcz + 3.4); cart.rotation.y = .25; [[-.7, -.6], [.7, -.6], [-.7, .6], [.7, .6]].forEach(([u, v]) => { A(cylT(.6, .6, .14, 12, rockD), rcx + 3.6 + u, Y + .32, rcz + 3.4 + v).rotation.x = Math.PI / 2; }); A(box(1.9, .5, 1.1, rockD), rcx + 3.6, Y + 1.45, rcz + 3.4).rotation.y = .25; }
+  // ---- the shafts: square, lined, iron rungs up one side, daylight falling down them; and up top just an old iron lid in the street
+  const lidM = off(mat('#4a3a2e', { spec:.3, emit:'#140f0b' })), beamM = mat('#6e6850', { unlit:true, alpha:.035 }), dark = mat('#050505', { unlit:true });
+  T.shafts.forEach(p => { const H = p.top - (Y + CH) + .1, sh = A(BABYLON.MeshBuilder.CreateCylinder('shaft', { diameter:3.4 * Math.SQRT2, height:H, tessellation:4, cap:BABYLON.Mesh.NO_CAP, sideOrientation:BABYLON.Mesh.BACKSIDE }, scene), p.x, Y + CH + H / 2, p.z, conc); sh.rotation.y = Math.PI / 4; sh.isPickable = true;
+    const lx = p.x + p.a * 1.55, lz = p.z + p.b * 1.55, wide = p.a ? [.08, .95] : [.95, .08]; for (let y = Y + .5; y < p.top; y += .62) A(box(wide[0], .08, wide[1], iron), lx - p.a * .17, y, lz - p.b * .17);
+    [-1, 1].forEach(sd => A(box(.08, p.top - Y, .08, iron), lx - p.a * .15 + (p.a ? 0 : sd * .48), (p.top + Y) / 2, lz - p.b * .15 + (p.a ? sd * .48 : 0)));
+    addBox(lx, lz, p.a ? .22 : .7, p.a ? .7 : .22, p.top + .04, Y, {});   // the ladder: climb it like any wall
+    A(cylT(2.2, 3, CH, 12, beamM), p.x, Y + CH / 2, p.z);
+    A(cylT(3.9, 3.9, .07, 20, conc), p.x, p.top + .035, p.z); A(cylT(3, 3, .02, 18, dark), p.x, p.top + .08, p.z);
+    p.hinge = new BABYLON.TransformNode('lidHinge', scene); A(p.hinge, p.x - 1.5, p.top + .12, p.z); const lid = cylT(3, 3, .1, 18, lidM); lid.parent = p.hinge; lid.position.set(1.5, 0, 0); lid.isPickable = false; for (let i = 0; i < 4; i++) { const b = box(2.5 - Math.abs(i - 1.5) * .5, .04, .1, iron); b.parent = lid; b.position.set(0, .06, -.9 + i * .6); b.isPickable = false; } p.open = 0; });
+  HOLE.a = [x0, Y + 2.42, zf - 3]; HOLE.b = [2.55, 2.42, 9]; HOLE.c = [0, 0, 0]; HOLE.d = [0, 0, 0]; T.live = true;
+  LV.disposables.push({ dispose() { T.live = false; T.open = null; T.shafts = []; HOLE.b = [0, 0, 0]; HOLE.d = [0, 0, 0]; } });
+  let found = !!(SAVE.secrets && SAVE.secrets.tunnel), told = {}, hint = false; const say = (k, msg, secs) => { if (!told[k]) { told[k] = true; toast(msg, secs || 4); } };
+  LV.anims.push(dt => { const d = Math.hypot(P.x - CX(1), P.z - CZ(10)); root.setEnabled(d < 480); if (d > 160) return;
+    for (const p of T.shafts) { const ds = Math.hypot(P.x - p.x, P.z - p.z); if (ds > 40) continue; const want = ds < 2 && P.y > p.top - 7 ? 1 : 0; p.open = lerp(p.open, want, Math.min(1, (dt || .016) * (want ? 9 : 2.5))); p.hinge.rotation.z = p.open * 1.75;
+      if (!hint && state === 'play' && ds < 4.2 && ds > 2 && Math.abs(P.y - p.top) < 1.5 && P.grounded) { hint = true; toast('An old iron lid in the ground. Something is dripping, a long way under it...', 4); } }
+    if (state !== 'play' || !tunOn()) return; const sh = tunShaft();
+    if (sh) { if (P.vy < -15) P.vy = -15;   // down a shaft: a long drop, but not a hard one
+      if (!sh.got) { sh.got = true; SAVE.secrets = SAVE.secrets || {}; SAVE.secrets['hatch' + sh.n] = true; persist(); const n = T.shafts.filter(o => o.got).length; if (found) toast(n >= T.shafts.length ? `That is every manhole into the tunnels: all ${n} found!` : `Manhole ${n} of ${T.shafts.length} found.`, 3.5); } }
+    const deepIn = P.y < Y + 3 && (P.z < zm - 6 || !!sh);
+    if (deepIn && !found) { found = true; SAVE.secrets = SAVE.secrets || {}; SAVE.secrets.tunnel = true; persist(); sfx.present && sfx.present(); squatchy.cheer = 2; toast('You found the old Twin Falls drain tunnels! They were blasted through the lava rock in the 1920s to carry water off the flooded farmland. Lost? The water always runs out to the canyon.', 9); }
+    else if (deepIn && P.grounded) { if (hasRoom && Math.hypot(P.x - rcx, P.z - zs) < 5) say('plaque', '49 tunnels, about 21 miles of them, dug by 350 men over 25 years.', 5); else if (sh) say('ladder', 'Iron rungs, going up to daylight. Push into them to climb out.', 4); else if (P.z < zm - 30) say('water', 'Which way now? Follow the water: it runs out to the canyon.', 5); } });
 }
 // a truck Squatchy can drive: open-topped, so you can see him at the wheel. It works like the moon buggy (a ride, P.mode 'deer'):
 // jump beside it to hop in, steer with the stick, Space to hop, Shift to get out. It drives over bridges, bumps off walls and cars, and if it ends up in the river it goes back to dry land
@@ -7073,7 +7104,7 @@ function buildCanyon() {
     { const pl = own(cylT(9 * CK, 9 * CK, .1, 36, mat('#5fa8c8', { alpha:.82, spec:.6 }))); at(pl, x, bot + .06, cz + CK); pl.isPickable = false; }
     { const cr = []; for (let z = cz - 40 * CK; z <= cz - 70; z += 3) cr.push([x + Math.sin(z * .2 / CK) * 1.5 * CK, z]); canyonRibbon(cr, 2.4, mat('#4a98c0', { spec:.6 }), .1); }   // the little creek that feeds it
     signBoard(x + 10 * CK, H(x + 10 * CK, cz - 15 * CK) + 2.2, cz - 15 * CK, 6, 2, Math.PI, [['PERRINE COULEE FALLS', 38], ['Walk behind the falls!', 24]], '#2f5a7a');
-    canyonLair(); canyonWallFinds(); canyonTunnel(); }
+    canyonLair(); canyonWallFinds(); }
   // Centennial Waterfront Park: lawn, a dock and the Paddle Shack, down at the river just west of the bridge
   { const [px, pz] = PARK, y = H(px, pz), wood = mat('#a8794a'), shack = mat('#2f8a7a');
     finish(at(box(6, 3.2, 4.4, shack), px - 6, y + 1.6, pz - 6)); finish(at(box(6.8, .4, 5.2, mat('#e8d8b0')), px - 6, y + 3.4, pz - 6)); addBox(px - 6, pz - 6, 3, 2.2, y + 3.6, y - 1, { block:true });
@@ -7160,6 +7191,7 @@ function buildCanyon() {
   canyonExtras({ H, PARK, trail, HOLES, floorZ });
   tip(-4, -29, 6, 'Welcome to the Snake River Canyon! The Canyon Rim Trail runs all along the south rim: west to Perrine Coulee Falls, east past Pillar Falls and the Knievel jump site to Shoshone Falls.');
   tip(CN_BR.a[0], CN_BR.a[1] - 5, 6, 'The Perrine Bridge: 486 feet above the river. BASE jumpers leap from the orange platform. Glide down, or swim the river below!');
+  canyonTunnel();   // last, once the town is standing: the manholes have to miss the buildings
 }
 // a kayak paddle: a slim shaft with grips and two spoon blades in line with it (the shaft runs along local x)
 function paddleMesh(par, col, half = 1.35) {
@@ -10301,7 +10333,7 @@ function updateCamera(dt, gp) {
     underwaterLook();
     return;
   }
-  const under = TUN.live && tunOn(); if (under) pitch = Math.min(pitch, Math.hypot(P.x - TUN.sx, P.z - TUN.sz) < 1.7 && P.y > TUN.y + 3 ? 1.2 : .42);   // down in the drain tunnel: look along it, not down through its roof (straight down the shaft while he's in it)
+  const under = TUN.live && tunOn(); if (under) pitch = Math.min(pitch, tunShaft() && P.y > TUN.y + 3 ? 1.2 : .42);   // down in the drain tunnel: look along it, not down through its roof (straight down the shaft while he's in it)
   const want = under ? Math.min(camDistWant, 6.5) : seaRide ? Math.max(camDistWant, LV.sea.a.kind === 'whale' ? 19 : 10) : flying ? Math.max(camDistWant, 11) : camDistWant;
   camTgt.x = lerp(camTgt.x, P.x, Math.min(1, dt * 14));
   camTgt.z = lerp(camTgt.z, P.z, Math.min(1, dt * 14));
@@ -10314,7 +10346,7 @@ function updateCamera(dt, gp) {
   const pos = camTgt.add(dir.scale(camDist));
   if (LV && P.diving) pos.y = clamp(pos.y, LV.bedY + .6, LV.waterY - .35);
   else pos.y = Math.max(pos.y, LV ? LV.waterY + .4 : -.2);
-  if (LV.hf && !LV.underground && LV.place.id !== 'cave' && LV.place.id !== 'grotto') pos.y = Math.max(pos.y, LV.hf(pos.x, pos.z) + 1.5);   // keep the camera above sculpted ground (not when he's indoors, under it, like in the cave)
+  if (LV.hf && !under && !LV.underground && LV.place.id !== 'cave' && LV.place.id !== 'grotto') pos.y = Math.max(pos.y, LV.hf(pos.x, pos.z) + 1.5);   // keep the camera above sculpted ground (not when he's indoors, under it, like in the cave)
   camera.position.copyFrom(pos); camera.setTarget(camTgt);
   fadeTrees(pos);
   underwaterLook();
