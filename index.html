@@ -6645,11 +6645,18 @@ function canyonTunnel() {
   { const H = top - (Y + 7) + .3, sh = A(BABYLON.MeshBuilder.CreateCylinder('shaft', { diameter:3.3, height:H, tessellation:14, cap:BABYLON.Mesh.NO_CAP, sideOrientation:BABYLON.Mesh.BACKSIDE }, scene), sx, Y + 7 + H / 2, sz, conc);
     for (let y = Y + .5; y < top; y += .62) A(box(.08, .08, .95, iron), sx + 1.38, y, sz); [-1, 1].forEach(sd => A(box(.08, top - Y, .08, iron), sx + 1.4, (top + Y) / 2, sz + sd * .48));
     addBox(sx + 1.55, sz, .22, .7, top + .04, Y, {});   // the ladder: climb it like any wall
-    A(BABYLON.MeshBuilder.CreateTorus('curb', { diameter:3.9, thickness:.62, tessellation:20 }, scene), sx, top + .12, sz, conc).scaling.y = .7;
-    const lid = A(cylT(3.3, 3.3, .14, 18, iron), sx - 3.4, top + .5, sz + 1.2); lid.rotation.z = .32; lid.rotation.y = .6; for (let i = 0; i < 4; i++) { const b = A(box(2.9, .05, .12, rockD), 0, .09, -1 + i * .66); b.parent = lid; }
-    const post = A(cylT(.14, .14, 2.6, 6, wood), sx + 3.4, top + 1.3, sz - 1.4); const t = new BABYLON.DynamicTexture('hatchSign', { width:256, height:160 }, scene, true), c = t.getContext(); c.fillStyle = '#f1e7cf'; c.fillRect(0, 0, 256, 160); c.fillStyle = '#5a3a1c'; c.textAlign = 'center'; c.font = 'bold 30px Georgia, serif'; c.fillText('OLD DRAIN', 128, 50); c.fillText('TUNNEL', 128, 88); c.font = '22px Georgia, serif'; c.fillText('mind the drop!', 128, 132); t.update();
-    const m = new BABYLON.StandardMaterial('hatchSignM', scene); m.diffuseTexture = t; m.specularColor = C3.Black(); m.emissiveColor = hex('#2a2824'); m.backFaceCulling = false; LV.disposables.push(t, m); A(box(1.9, 1.2, .1, wood), sx + 3.4, top + 2.2, sz - 1.4); A(BABYLON.MeshBuilder.CreatePlane('hatchSignP', { width:1.75, height:1.08 }, scene), sx + 3.4, top + 2.2, sz - 1.34, m).rotation.y = Math.PI; }
-  HOLE.a = [x0, Y + 2.5, zf - 3]; HOLE.b = [2.85, 2.6, 9]; HOLE.c = [sx, top, sz]; HOLE.d = [1.5, 6, 1.5]; T.live = true;
+    // up top it's just an old iron lid, flush with the ground and tucked in behind the bins: nothing says what's under it. It swings open when he steps on it, or comes up the rungs
+    A(cylT(3.9, 3.9, .07, 20, conc), sx, top + .035, sz); const hinge = new BABYLON.TransformNode('lidHinge', scene); A(hinge, sx - 1.5, top + .1, sz); const lid = cylT(3, 3, .1, 18, off(mat('#4a3a2e', { spec:.3, emit:'#140f0b' }))); lid.parent = hinge; lid.position.set(1.5, 0, 0); lid.isPickable = false; for (let i = 0; i < 4; i++) { const b = box(2.5 - Math.abs(i - 1.5) * .5, .04, .1, iron); b.parent = lid; b.position.set(0, .06, -.9 + i * .6); b.isPickable = false; }
+    const bin = off(mat('#2f6a4a', { spec:.3, emit:'#0c1d14' })), binD = off(mat('#234f38', { emit:'#0a160f' })), pal = off(mat('#b08a56', { emit:'#2c2010' })), card = off(mat('#c2a070', { emit:'#30261a' }));
+    const dump = (x, z, r) => { const g = new BABYLON.TransformNode('bin', scene); A(g, x, top, z); g.rotation.y = r; const P2 = (m, u, y, v) => { m.parent = g; m.position.set(u, y, v); m.isPickable = false; return m; };
+      P2(box(2.3, 1.7, 3.8, bin), 0, .95, 0); P2(box(2.4, .14, 3.9, binD), 0, 1.86, 0).rotation.z = .05; P2(box(2.5, .18, .2, binD), 0, 1.3, 1.95); P2(box(2.5, .18, .2, binD), 0, 1.3, -1.95); [[-.9, -1.5], [.9, -1.5], [-.9, 1.5], [.9, 1.5]].forEach(([u, v]) => P2(cylT(.3, .3, .16, 8, iron), u, .15, v).rotation.z = Math.PI / 2);
+      addBox(x, z, 1.15, 1.9, top + 1.95, top, { rot:r || 0 }); };
+    dump(sx - 3.1, sz - .3, .06); dump(sx + .2, sz + 3.2, Math.PI / 2 - .05);
+    for (let i = 0; i < 4; i++) A(box(2.4, .16, 2.4, pal), sx - .1, top + .1 + i * .2, sz - 3).rotation.y = .1 + i * .07; addBox(sx - .1, sz - 3, 1.2, 1.2, top + .82, top, {});
+    A(box(1, .8, .8, card), sx - .5, top + 1.24, sz - 3.1).rotation.y = .5; A(box(.8, .6, .7, card), sx + 2.3, top + .3, sz + 1.6).rotation.y = -.3;
+    let open = 0, hint = false; LV.anims.push(dt => { const d = Math.hypot(P.x - sx, P.z - sz); if (d > 60) return; const want = d < 2 && P.y > top - 7 ? 1 : 0; open = lerp(open, want, Math.min(1, (dt || .016) * (want ? 9 : 2.5))); hinge.rotation.z = open * 1.75;
+      if (!hint && state === 'play' && d < 4.2 && d > 2 && Math.abs(P.y - top) < 1.5 && P.grounded) { hint = true; toast('Behind the bins, an old iron lid. Something is dripping, a long way under it...', 4); } }); }
+  HOLE.a = [x0, Y + 2.5, zf - 3]; HOLE.b = [2.85, 2.6, 9]; HOLE.c = [sx, top, sz]; HOLE.d = [1.2, 6, 1.2]; T.live = true;
   LV.disposables.push({ dispose() { T.live = false; HOLE.b = [0, 0, 0]; HOLE.d = [0, 0, 0]; } });
   let found = !!(SAVE.secrets && SAVE.secrets.tunnel), told = {};
   LV.anims.push(() => { const d = Math.hypot(P.x - x0, P.z - (zm + zb) / 2); root.setEnabled(d < 420); if (d > 80 || state !== 'play' || !tunOn()) return;
