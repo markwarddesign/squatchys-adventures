@@ -6611,11 +6611,11 @@ function canyonTunnel() {
   const zm = T.zm, ze = T.ze, zb = T.zb, sx = T.sx, sz = T.sz, top = canyonH(sx + 2.2, sz);
   const root = new BABYLON.TransformNode('tunnel', scene); root.parent = LV.root;
   const off = m => { m.lookOff = true; return m; }, rockM = off(mat('#4e473f', { emit:'#2c2824' })), rockD = off(mat('#3b352f', { emit:'#211e1b' })), wood = off(mat('#7a5230', { emit:'#2a1c10' })), conc = off(mat('#9d998f', { emit:'#33312d' })), iron = off(mat('#2e3034', { spec:.5, emit:'#101114' })), wet = off(mat('#5fb4d8', { alpha:.7, spec:.8, emit:'#16384a' })), glowM = c => mat(c, { unlit:true });
-  const A = (m, x, y, z, mt) => { if (mt) m.material = mt; m.parent = root; m.position.set(x, y, z); m.isPickable = false; m.receiveShadows = false; return m; };
+  const A = (m, x, y, z, mt) => { if (mt) m.material = mt; m.parent = root; m.position.set(x, y, z); m.isPickable = false; m.receiveShadows = false; return m; }, S = m => { m.isPickable = true; return m; };
   // ---- the bore: rough rock, a little uneven all the way along
   { const prof = [[-2.8, 0], [-2.85, 1.6], [-2.8, 3], [-2.2, 4.1], [-1.1, 4.7], [0, 4.9], [1.1, 4.7], [2.2, 4.1], [2.8, 3], [2.85, 1.6], [2.8, 0], [-2.8, 0]], zs = []; for (let z = zm + .5; z > ze - .6; z -= 2) zs.push(z); zs.push(ze - .6);
     const paths = prof.map(([px, py], k) => zs.map((z, i) => { const j = (k > 0 && k < 10 && i > 0 && i < zs.length - 1) ? Math.sin(i * 2.7 + k * 1.9) * .16 + Math.sin(i * 1.1 + k * 4.3) * .1 : 0; return new V3(x0 + px * (1 + j * .25), Y + py + (py > .1 ? j : 0), z); }));
-    const tube = BABYLON.MeshBuilder.CreateRibbon('bore', { pathArray:paths, sideOrientation:BABYLON.Mesh.DOUBLESIDE }, scene); tube.convertToFlatShadedMesh(); A(tube, 0, 0, 0, rockM); }
+    const tube = BABYLON.MeshBuilder.CreateRibbon('bore', { pathArray:paths, sideOrientation:BABYLON.Mesh.DOUBLESIDE }, scene); tube.convertToFlatShadedMesh(); S(A(tube, 0, 0, 0, rockM)); }
   A(box(1, .06, zm - ze + 1.5, wet), x0, Y + .05, (zm + ze) / 2 + .6);   // the drain water, running out to the canyon
   for (let z = zm - 7, n = 0; z > ze + 3; z -= 8, n++) { [-1, 1].forEach(sd => A(box(.36, 4.1, .36, wood), x0 + sd * 2.45, Y + 2.05, z)); A(box(5.7, .4, .42, wood), x0, Y + 4.25, z);   // timber sets
     if (n % 2 === 0) { A(cylT(.03, .03, .5, 4, iron), x0 + 1.6, Y + 3.8, z); A(sphere(.42, 8), x0 + 1.6, Y + 3.4, z, glowM('#ffcf7a')); } }
@@ -6630,9 +6630,9 @@ function canyonTunnel() {
     let zl = zm; for (let z = zm; z < zm + 40; z += .5) if (canyonH(x0, z) < Y - 34) { zl = z; break; }   // where the cliff is 34 below the lip: the water leans out that far
     const len = Math.hypot(34, zl - zm), p = A(BABYLON.MeshBuilder.CreatePlane('outfallP', { width:1.5, height:len }, scene), x0, Y - 17, (zm + zl) / 2 + .7, m); p.rotation.x = -Math.atan2(zl - zm, 34); LV.anims.push(dt => { t.vOffset += dt * 1.6; }); }
   // ---- the far end: a blasted-out chamber with a sump, the crew's things, and the shaft up to daylight
-  A(box(16, 1, 15.5, rockD), x0, Y - .5, ze - 6.6); [-1, 1].forEach(sd => { A(box(1.2, 8.5, 16, rockM), x0 + sd * 7.4, Y + 3.5, ze - 6.5); A(box(4.7, 8.5, 1.2, rockM), x0 + sd * 5.15, Y + 3.5, ze + .6); });
-  A(box(16, 8.5, 1.2, rockM), x0, Y + 3.5, zb - .6); A(box(5.7, 2.4, 1.2, rockM), x0, Y + 6, ze + .6);
-  A(box(9.4, 1, 16.4, rockD), x0 - 2.7, Y + 7.5, ze - 6.5); A(box(2.2, 1, 16.4, rockD), x0 + 6.3, Y + 7.5, ze - 6.5); A(box(3.2, 1, 7.9, rockD), sx, Y + 7.5, sz + 5.55); A(box(3.2, 1, 3.9, rockD), sx, Y + 7.5, zb + .95);
+  S(A(box(16, 1, 15.5, rockD), x0, Y - .5, ze - 6.6)); [-1, 1].forEach(sd => { S(A(box(1.2, 8.5, 16, rockM), x0 + sd * 7.4, Y + 3.5, ze - 6.5)); S(A(box(4.7, 8.5, 1.2, rockM), x0 + sd * 5.15, Y + 3.5, ze + .6)); });
+  S(A(box(16, 8.5, 1.2, rockM), x0, Y + 3.5, zb - .6)); S(A(box(5.7, 2.4, 1.2, rockM), x0, Y + 6, ze + .6));
+  S(A(box(9.4, 1, 16.4, rockD), x0 - 2.7, Y + 7.5, ze - 6.5)); S(A(box(2.2, 1, 16.4, rockD), x0 + 6.3, Y + 7.5, ze - 6.5)); S(A(box(3.2, 1, 7.9, rockD), sx, Y + 7.5, sz + 5.55)); S(A(box(3.2, 1, 3.9, rockD), sx, Y + 7.5, zb + .95));
   A(cylT(8.5, 8.5, .08, 20, wet), x0 - 1.2, Y + .05, ze - 6.5);
   { const t = new BABYLON.DynamicTexture('tunPlaque', { width:768, height:400 }, scene, true), c = t.getContext(); c.fillStyle = '#6a4a26'; c.fillRect(0, 0, 768, 400); c.strokeStyle = '#e0b870'; c.lineWidth = 8; c.strokeRect(14, 14, 740, 372); c.fillStyle = '#f2d9a0'; c.textAlign = 'center'; c.font = 'bold 50px Georgia, serif'; c.fillText('THE TWIN FALLS TUNNELS', 384, 84);
     c.font = '30px Georgia, serif'; ['When the canals came, the fields drowned.', 'So in the 1920s the Twin Falls Canal Company', 'blasted drain tunnels through the lava rock:', '49 tunnels, about 21 miles, dug by 350 men', 'over 25 years. Most are still down here.'].forEach((l, i) => c.fillText(l, 384, 150 + i * 46)); t.update();
@@ -6642,7 +6642,7 @@ function canyonTunnel() {
     A(cylT(.34, .34, .5, 8, glowM('#ffd27a')), x0 - 3.2, Y + .5, ze - 11.4); A(cylT(.12, .44, .16, 8, iron), x0 - 3.2, Y + .83, ze - 11.4); A(cylT(.44, .44, .12, 8, iron), x0 - 3.2, Y + .16, ze - 11.4);
     const cart = A(box(2.2, 1.1, 1.4, iron), x0 + 1.5, Y + 1, ze - 2.4); cart.rotation.y = .25; [[-.7, -.6], [.7, -.6], [-.7, .6], [.7, .6]].forEach(([u, v]) => { const w = A(cylT(.6, .6, .14, 12, rockD), x0 + 1.5 + u, Y + .32, ze - 2.4 + v); w.rotation.x = Math.PI / 2; }); A(box(1.9, .5, 1.1, rockD), x0 + 1.5, Y + 1.45, ze - 2.4).rotation.y = .25; }
   // the shaft: round, lined, with iron rungs up one side
-  { const H = top - (Y + 7) + .3, sh = A(BABYLON.MeshBuilder.CreateCylinder('shaft', { diameter:3.3, height:H, tessellation:14, cap:BABYLON.Mesh.NO_CAP, sideOrientation:BABYLON.Mesh.BACKSIDE }, scene), sx, Y + 7 + H / 2, sz, conc);
+  { const H = top - (Y + 7) + .3, sh = A(BABYLON.MeshBuilder.CreateCylinder('shaft', { diameter:3.3, height:H, tessellation:14, cap:BABYLON.Mesh.NO_CAP, sideOrientation:BABYLON.Mesh.BACKSIDE }, scene), sx, Y + 7 + H / 2, sz, conc); S(sh);
     for (let y = Y + .5; y < top; y += .62) A(box(.08, .08, .95, iron), sx + 1.38, y, sz); [-1, 1].forEach(sd => A(box(.08, top - Y, .08, iron), sx + 1.4, (top + Y) / 2, sz + sd * .48));
     addBox(sx + 1.55, sz, .22, .7, top + .04, Y, {});   // the ladder: climb it like any wall
     // up top it's just an old iron lid, flush with the ground and tucked in behind the bins: nothing says what's under it. It swings open when he steps on it, or comes up the rungs
@@ -10301,10 +10301,11 @@ function updateCamera(dt, gp) {
     underwaterLook();
     return;
   }
-  const want = seaRide ? Math.max(camDistWant, LV.sea.a.kind === 'whale' ? 19 : 10) : flying ? Math.max(camDistWant, 11) : camDistWant;
+  const under = TUN.live && tunOn(); if (under) pitch = Math.min(pitch, Math.hypot(P.x - TUN.sx, P.z - TUN.sz) < 1.7 && P.y > TUN.y + 3 ? 1.2 : .42);   // down in the drain tunnel: look along it, not down through its roof (straight down the shaft while he's in it)
+  const want = under ? Math.min(camDistWant, 6.5) : seaRide ? Math.max(camDistWant, LV.sea.a.kind === 'whale' ? 19 : 10) : flying ? Math.max(camDistWant, 11) : camDistWant;
   camTgt.x = lerp(camTgt.x, P.x, Math.min(1, dt * 14));
   camTgt.z = lerp(camTgt.z, P.z, Math.min(1, dt * 14));
-  camTgt.y = lerp(camTgt.y, P.y + (P.mode === 'deer' ? 3 : 1.6), Math.min(1, dt * (P.grounded || flying ? 7 : 2.5)));
+  camTgt.y = lerp(camTgt.y, P.y + (P.mode === 'deer' ? 3 : 1.6), Math.min(1, dt * (P.grounded || flying ? 7 : under ? 12 : 2.5)));
   const dir = new V3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
   camRay.origin.copyFrom(camTgt); camRay.direction.copyFrom(dir); camRay.length = want;
   const hit = scene.pickWithRay(camRay, m => m.isPickable);
