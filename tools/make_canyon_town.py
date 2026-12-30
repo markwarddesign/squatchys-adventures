@@ -39,10 +39,10 @@ if __name__ == '__main__':
     else:
         q = (f'[out:json][timeout:120];(way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|service|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link)$"]({BB});'
              f'way["building"]({BB});relation["building"]({BB});way["amenity"="parking"]({BB});'
-             f'node["name"]["shop"]({BB});node["name"]["amenity"~"^(restaurant|fast_food|cafe|bank|fuel|cinema|pharmacy)$"]({BB});node["name"]["tourism"~"^(hotel|motel|information|attraction)$"]({BB}););out geom;')
+             f'node["highway"="traffic_signals"]({BB});node["name"]["shop"]({BB});node["name"]["amenity"~"^(restaurant|fast_food|cafe|bank|fuel|cinema|pharmacy)$"]({BB});node["name"]["tourism"~"^(hotel|motel|information|attraction)$"]({BB}););out geom;')
         osm = json.loads(urllib.request.urlopen(urllib.request.Request('https://overpass-api.de/api/interpreter', data=urllib.parse.urlencode({'data': q}).encode(),
                                                                        headers={'User-Agent': 'canyon-level-builder'}), timeout=180).read())
-    roads, blds, lots = [], [], []
+    roads, blds, lots, sigs = [], [], [], []
     BX0, BX1, BZ0, BZ1 = (0 - OC) * GAME_CELL + 6, (750 - OC) * GAME_CELL - 6, (OR - 230) * GAME_CELL + 6, OR * GAME_CELL - 6   # the level's ground
     inb = lambda p: BX0 < p[0] < BX1 and BZ0 < p[1] < BZ1
     shops = []
@@ -59,7 +59,10 @@ if __name__ == '__main__':
     for e in osm['elements']:
         t = e.get('tags', {}); g = e.get('geometry') or (ring(e) if e['type'] == 'relation' else None)
         if e['type'] == 'node':
-            if t.get('name'): shops.append((to_game(e), t['name'], t.get('shop') or t.get('amenity') or t.get('tourism')))
+            if t.get('highway') == 'traffic_signals':
+                q = to_game(e)
+                if inb(q) and all(math.hypot(q[0] - o[0], q[1] - o[1]) > 12 for o in sigs): sigs.append([round(q[0], 1), round(q[1], 1)])   # one set of lights per junction
+            elif t.get('name'): shops.append((to_game(e), t['name'], t.get('shop') or t.get('amenity') or t.get('tourism')))
             continue
         if not g: continue
         pts = [to_game(p) for p in g]
@@ -94,5 +97,5 @@ if __name__ == '__main__':
                 if not b.get('n'): b['n'] = name; b['k'] = kind if b['k'] in ('yes', 'retail', 'commercial') else b['k']
                 elif name != b['n'] and len(b.setdefault('ns', [])) < 5 and name not in b['ns']: b['ns'].append(name)
                 break
-    json.dump({'roads': roads, 'buildings': blds, 'lots': lots, 'source': 'OpenStreetMap contributors (ODbL)'}, open('assets/canyon_town.json', 'w'), separators=(',', ':'))
+    json.dump({'roads': roads, 'buildings': blds, 'lots': lots, 'signals': sigs, 'source': 'OpenStreetMap contributors (ODbL)'}, open('assets/canyon_town.json', 'w'), separators=(',', ':'))
     print('assets/canyon_town.json', len(roads), 'roads ·', len(blds), 'buildings ·', len(lots), 'car parks')
