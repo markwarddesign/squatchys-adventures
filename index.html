@@ -623,6 +623,45 @@ lkA=texture2D(lkNoise,lkW.xz/46.).r; lkB=texture2D(lkNoise,lkW.xz/5.7).g; lkC=te
 `; delete out.CUSTOM_FRAGMENT_BEFORE_FOG_WAT;
     return out; }
 }
+// ---- strand fur: one furry lump drawn many times with instancing, each copy pushed a little further out along the surface with fewer, thinner hairs
+// left on it. Hairs are little cells in the lump's own space, so they stay put as he moves; roots are dark, tips light, and they trail with his speed ----
+const FUR = { wind:new V3(0, 0, 0), layers:LK.low ? 10 : 16 };
+class FurPlugin extends BABYLON.MaterialPluginBase {
+  constructor(m) { super(m, 'Fur', 330, { FURK:false }); this._enable(true); }
+  prepareDefines(d) { d.FURK = true; }
+  getClassName() { return 'FurPlugin'; }
+  isCompatible(lang) { return lang === undefined || lang === BABYLON.ShaderLanguage.GLSL; }
+  getAttributes(a) { a.push('layer'); }
+  getSamplers(s) { s.push('furNoise'); }
+  getUniforms() { return { ubo:[{ name:'furScl', size:4, type:'vec4' }, { name:'furWind', size:4, type:'vec4' }, { name:'furDk', size:4, type:'vec4' }, { name:'furMd', size:4, type:'vec4' }, { name:'furLt', size:4, type:'vec4' }], vertex:'uniform vec4 furScl;\nuniform vec4 furWind;\n', fragment:'uniform vec4 furDk;\nuniform vec4 furMd;\nuniform vec4 furLt;\n' }; }
+  bindForSubMesh(ub, sc, en, sub) { const m = this._material, f = m.fur; ub.updateFloat4('furScl', f.scl[0], f.scl[1], f.scl[2], f.depth); ub.updateFloat4('furWind', FUR.wind.x, FUR.wind.y, FUR.wind.z, 0);
+    ub.updateFloat4('furDk', f.dk.r, f.dk.g, f.dk.b, 0); ub.updateFloat4('furMd', f.md.r, f.md.g, f.md.b, 0); ub.updateFloat4('furLt', f.lt.r, f.lt.g, f.lt.b, 0); sub.effect.setTexture('furNoise', lookNoise()); }
+  getCustomCode(type) { return type === 'vertex' ? { CUSTOM_VERTEX_DEFINITIONS:'\nattribute float layer;\nvarying float vFh;\nvarying vec3 vFb;\n',
+    CUSTOM_VERTEX_UPDATE_WORLDPOS:'\n{ vFh=layer; vFb=positionUpdated*furScl.xyz; vec3 fN=normalize(mat3(finalWorld)*(normalUpdated/(furScl.xyz*furScl.xyz))); worldPos.xyz+=fN*(layer*furScl.w-.022)+(vec3(0.,-.03,0.)+furWind.xyz)*layer*layer; }\n' }
+    : { CUSTOM_FRAGMENT_DEFINITIONS:'\nvarying float vFh;\nvarying vec3 vFb;\nuniform sampler2D furNoise;\nfloat furH(vec3 p){ p=fract(p*.3183099+vec3(.71,.113,.419)); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }\n',
+      CUSTOM_FRAGMENT_UPDATE_DIFFUSE:`
+{ vec3 q=mat3(.66,-.42,.62,.71,.62,-.33,-.24,.66,.71)*vFb*58.; q+=(texture2D(furNoise,vFb.xy*2.3).rgb-.5)*3.+(texture2D(furNoise,vFb.zy*2.1+.4).gbr-.5)*3.;
+  vec3 cell=floor(q), fr=fract(q)-.5; float hs=furH(cell); fr+=(vec3(hs,fract(hs*7.3),fract(hs*13.7))-.5)*.45; float len=.45+.55*hs, clump=texture2D(furNoise,vFb.xy*1.6+vFb.z).r; len*=.7+.45*clump;
+  if(vFh>0.){ if(vFh>len) discard; if(length(fr)>.66*(1.-vFh*.72/len)) discard; }
+  baseColor.rgb=mix(furDk.rgb,mix(furMd.rgb,furLt.rgb,hs*.6+clump*.35),smoothstep(0.,.8,vFh)*.85+.15); }
+` }; }
+}
+BABYLON.RegisterMaterialPlugin('Fur', m => m.name === 'sqStrand' ? new FurPlugin(m) : null);
+// a mask for strand fur: solid everywhere except where the face or chest art sits
+function furMask(name, W, H, art) {
+  const tex = new BABYLON.DynamicTexture(name, { width:W, height:H }, scene, true, BABYLON.Texture.TRILINEAR_SAMPLINGMODE, undefined, false), c = tex.getContext(); tex.hasAlpha = true; c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H); tex.update();
+  if (art) art.img.then(img => { if (!img) return; const d = c.getImageData(0, 0, W, H), px = d.data;
+    for (let py = 0; py < H; py++) { const lat = (py + .5) / H * Math.PI, sy = Math.cos(lat), rr = Math.sin(lat);
+      for (let pxx = 0; pxx < W; pxx++) { const a = (pxx + .5) / W * Math.PI * 2, x = rr * Math.cos(a), z = -rr * Math.sin(a); if (z <= 0) continue;
+        const ix = Math.floor((.5 - x * .5) * img.width), iy = Math.floor((.5 + sy * .5) * img.height); if (ix < 0 || iy < 0 || ix >= img.width || iy >= img.height) continue;
+        if (img.data[(iy * img.width + ix) * 4 + 3] > 10) px[(py * W + pxx) * 4 + 3] = 0; } }
+    c.putImageData(d, 0, 0); tex.update(); });
+  return tex;
+}
+function strandMat(mask, o, emit) {
+  const m = new BABYLON.StandardMaterial('sqStrand', scene); m.diffuseTexture = mask; m.useAlphaFromDiffuseTexture = true; m.transparencyMode = BABYLON.Material.MATERIAL_ALPHATEST; m.alphaCutOff = .5; m.specularColor = C3.Black(); m.emissiveColor = hex(emit);
+  m.strand = true; m.fur = { scl:[1, 1, 1], depth:.05, dk:hex(o.furDk).scale(.8), md:hex(o.fur), lt:hex(o.furLt) }; return m;
+}
 BABYLON.RegisterMaterialPlugin('Look', m => /^(PBR|Standard)/.test(m.getClassName()) ? new LookPlugin(m) : null);
 const wrapP = v => v - CURVE.P * Math.floor(v / CURVE.P + .5);
 function setCurve(on) { if (CURVE.on === on) return; CURVE.on = on; scene.skipFrustumClipping = on; glow.isEnabled = !on; scene.materials.forEach(m => m.markAsDirty(BABYLON.Constants.MATERIAL_AllDirtyFlag)); }
@@ -990,7 +1029,8 @@ function buildSquatch(o = {}) {
   const skinA = hex(o.tan), skinB = hex(o.tanDk).scale(.93), pad = (lo, hi, n) => clamp((n - lo) / (hi - lo), 0, 1) * .75;
   // four fur layers, outermost first
   const shag = o.shag || (o.bigFeet ? 1.25 : 1), furGap = o.bigFeet ? .009 : .008;
-  const fuzzSet = (name, W, H, art, len) => TOON ? (name.startsWith('fzh') ? headOpen : name.startsWith('fzb') ? bodyMat : furMat) : (o.bigFeet ? [1, .75, .5, .25, 0] : [1, .66, .33, 0]).map(t => fuzzMat(fuzzTex(name, W, H, o, art, len, t, shag), emit));
+  const STRAND = LK.ok && !TOON && o.bigFeet && !o.yeti;   // Squatchy's fur is real strands
+  const fuzzSet = (name, W, H, art, len) => STRAND ? [strandMat(furMask('fm' + name, W / 2, H / 2, art), o, emit)] : TOON ? (name.startsWith('fzh') ? headOpen : name.startsWith('fzb') ? bodyMat : furMat) : (o.bigFeet ? [1, .75, .5, .25, 0] : [1, .66, .33, 0]).map(t => fuzzMat(fuzzTex(name, W, H, o, art, len, t, shag), emit));
   const fuzzLimb = fuzzSet('fz' + o.fur, 512, 256, null, 1.3);
   const root = new BABYLON.TransformNode('squatch', scene);
   const model = new BABYLON.TransformNode('model', scene); model.parent = root;
@@ -1250,6 +1290,9 @@ function buildSquatch(o = {}) {
   }
   // the inner fur layers: copies of each fuzzy shell, a little smaller each time
   meshes.filter(m => m.fuzzSet).forEach(m => {
+    if (m.material.strand) { const N = FUR.layers, mats = new Float32Array(16 * N), lay = new Float32Array(N), I = BABYLON.Matrix.Identity(); for (let i = 0; i < N; i++) { I.copyToArray(mats, i * 16); lay[i] = i / (N - 1); }
+      const sm2 = strandMat(m.material.diffuseTexture, o, emit); sm2.fur.scl = [m.scaling.x, m.scaling.y, m.scaling.z]; m.material = sm2; m.fuzzSet = [sm2];
+      m.thinInstanceSetBuffer('matrix', mats, 16, true); m.thinInstanceRegisterAttribute('layer', 1); m.thinInstanceSetBuffer('layer', lay, 1, true); m.alwaysSelectAsActiveMesh = true; return; }
     m.refreshBoundingInfo(); const e = m.getBoundingInfo().boundingBox.extendSize;
     for (let j = 1; j < m.fuzzSet.length; j++) {
       const cl = m.clone('fur' + j); cl.parent = m.parent; cl.material = m.fuzzSet[j]; cl.isPickable = false;
@@ -9814,7 +9857,7 @@ engine.runRenderLoop(() => {
 function render(dt) {
   const t = LV.t, ride = riding();
   // Squatchy
-  { const on = !!(LV && LV.place && LV.place.id === 'space'); if (SPACESUIT[0].isEnabled() !== on) SPACESUIT.forEach(m => m.setEnabled(on)); setCurve(on && !!LV.round); setLook(!!(LV && LV.look)); LK.t += dt; if (LK.on && LK.sun && BABYLON.Vector3.Dot(LK.sun, SUN_DIR) < .9985) lookShade(); if (CURVE.on) { CURVE.x = camTgt.x; CURVE.z = camTgt.z; if (motes.isStarted()) { motes.stop(); motes.reset(); } if (flies.isStarted()) { flies.stop(); flies.reset(); } } }   // no air on the Moon: no floating dust or fireflies
+  { const on = !!(LV && LV.place && LV.place.id === 'space'); if (SPACESUIT[0].isEnabled() !== on) SPACESUIT.forEach(m => m.setEnabled(on)); setCurve(on && !!LV.round); setLook(!!(LV && LV.look)); LK.t += dt; FUR.wind.set(clamp(-P.vx * .0035, -.045, .045), clamp(-P.vy * .003, -.03, .04), clamp(-P.vz * .0035, -.045, .045)); if (LK.on && LK.sun && BABYLON.Vector3.Dot(LK.sun, SUN_DIR) < .9985) lookShade(); if (CURVE.on) { CURVE.x = camTgt.x; CURVE.z = camTgt.z; if (motes.isStarted()) { motes.stop(); motes.reset(); } if (flies.isStarted()) { flies.stop(); flies.reset(); } } }   // no air on the Moon: no floating dust or fireflies
   { const on = !!(LV && LV.scuba); if (SCUBA[0].isEnabled() !== on) { SCUBA.forEach(m => m.setEnabled(on)); document.body.classList.toggle('scuba', on); $('scubaHint').innerHTML = isTouch ? 'Hold <b>Dive</b> ↓ to go down · hold <b>Jump</b> ↑ to come up' : '<b>Shift</b> ↓ down · <b>Space</b> ↑ up · or look down / up and swim'; } }
   squatchy.root.position.set(P.x, P.y + (ride ? .12 : 0) + (P.mode === 'chute' ? Math.sin(t * 2) * .05 : 0), P.z);
   squatchy.root.rotation.y += angDiff(squatchy.root.rotation.y, P.face) * Math.min(1, dt * (ride ? 20 : 14));
