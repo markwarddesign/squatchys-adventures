@@ -6497,6 +6497,7 @@ function canyonLair() {
     cols.forEach((c, i) => { const b = sphere(.34, 6); b.material = glowM(c); b.parent = inner; b.isPickable = false; b.thinInstanceSetBuffer('matrix', new Float32Array(bufs[i]), 16, true); b.alwaysSelectAsActiveMesh = true; }); }
   { const t = new BABYLON.DynamicTexture('padSign', { width:512, height:128 }, scene, false), c = t.getContext(); c.fillStyle = '#1a1420'; c.fillRect(0, 0, 512, 128); c.textAlign = 'center'; c.font = 'bold 64px sans-serif'; c.shadowColor = '#ff5ad0'; c.shadowBlur = 18; c.fillStyle = '#ffb8ec'; c.fillText("SQUATCHY'S PAD", 256, 86); t.update();
     const m = new BABYLON.StandardMaterial('padSignM', scene); m.disableLighting = true; m.emissiveTexture = t; m.diffuseColor = C3.Black(); m.specularColor = C3.Black(); LV.disposables.push(t, m); L(box(9, 2.3, .2, dark), 0, 8.9, -12.5); L(BABYLON.MeshBuilder.CreatePlane('padSignP', { width:8.6, height:2.1 }, scene), 0, 8.9, -12.36, m).rotation.y = Math.PI; }
+  L(box(5.6, .14, .7, woodD), 9.2, 5.45, -12.3); LV.padGems = WALL_FINDS.map((w, i) => { const s = L(sphere(.46, 8), 6.9 + i * .66, 5.78, -12.3, glowM(w[2])); s.setEnabled(!!(SAVE.secrets && SAVE.secrets['wall' + i])); return s; });   // a keepsake for each secret found on the canyon walls
   // warm light from the fire on everything in the room
   let pl = null; if (!LOW_END) { pl = new BABYLON.PointLight('padFire', new V3(fx, F + 3.2, zc + 1), scene); pl.diffuse = hex('#ffb070'); pl.specular = C3.Black(); pl.range = 34; pl.intensity = 1.1; pl.includedOnlyMeshes = lit; LV.disposables.push(pl); }
   let found = !!(SAVE.secrets && SAVE.secrets.pad), told = {};
@@ -6507,6 +6508,78 @@ function canyonLair() {
     if (inRoom && !found) { found = true; SAVE.secrets = SAVE.secrets || {}; SAVE.secrets.pad = true; persist(); sfx.present && sfx.present(); squatchy.cheer = 2; toast('You found Squatchy\'s secret pad, hidden behind the falls! Bounce on the bed, try the trampoline, warm up by the fire.', 6); }
     else if (inRoom && P.grounded) { const say = (k, msg) => { if (!told[k]) { told[k] = true; toast(msg, 3.2); } };
       if (Math.hypot(du + 8.2, dv - 6.8) < 2.6) say('spring', 'Aaah. A hot spring, warmed deep down under the canyon.'); else if (du > 9 && dv < -4.5 && dv > -11) say('arcade', 'High score: SQUATCHY 999,990. Nobody else knows this place exists.'); else if (Math.abs(du) < 4 && dv < -6.5 && dv > -9) say('tv', 'Squatch Quest! He always plays as himself.'); } });
+}
+// things hidden on the canyon walls for a climber to find: each sits on a small rock ledge part-way up a cliff, with a glint that catches the eye from below
+const WALL_FINDS = [
+  ['The Eagle\'s Nest', 'Two speckled eggs... and one made of gold?!', '#f0c040'],
+  ['The Old Carvings', 'Somebody carved a very big footprint here, a very long time ago.', '#e0a070'],
+  ['The Crystal Pocket', 'A hollow in the rock, full of glowing crystals.', '#c8a0ff'],
+  ['The Climber\'s Stash', 'A lantern, a rope and a tin of trail mix. Somebody else climbs here!', '#ffd27a'],
+  ['The Lost Rocket', 'A piece of the 1974 canyon-jump rocket, still wedged in the cliff.', '#ff6a5a'],
+  ['The Stone Fish', 'A fish turned to stone. This canyon was once the bottom of a great lake.', '#9fd0c0'],
+  ['The Bat Roost', 'Shhh. They are sleeping.', '#8a7ac0'],
+  ['The Hanging Garden', 'A spring seeps out of the rock, and everything here is green.', '#7ee08a']];
+function canyonWallFinds() {
+  const root = new BABYLON.TransformNode('wallFinds', scene); root.parent = LV.root;
+  const rockM = mat('#3d3632', { emit:'#100d0c' }), rockD = mat('#2f2a27', { emit:'#0c0a09' }), rockL = mat('#8a7a68', { emit:'#2e2620' }), gold = mat('#f0c040', { spec:.9, emit:'#5a4200' }), dark = mat('#1d1f24'), steel = mat('#9aa0aa', { spec:.7 }), glowM = c => mat(c, { unlit:true });
+  const grad = (x, z) => { const e = 1.2, gx = canyonH(x + e, z) - canyonH(x - e, z), gz = canyonH(x, z + e) - canyonH(x, z - e), l = Math.hypot(gx, gz); return l < 1e-4 ? null : [gx / l, gz / l, l / (2 * e)]; };
+  const place = (x, dir, frac) => { for (let k = 0; k < 10; k++, x += 22) { const rv = canyonRiverAt(x), z0 = rv ? (dir < 0 ? rv.lo : rv.hi) : 0; let base = null, rim = -1e9;
+      for (let d = 1; d < 200; d++) { const z = z0 + dir * d, h = canyonH(x, z); if (base == null) { const g = grad(x, z); if (h > canyonWaterAt(x, z) + .4 && g && g[2] > 1.2) base = h; } else rim = Math.max(rim, h); }
+      if (base == null || rim - base < 22) continue; const ty = base + (rim - base) * frac;
+      for (let d = 1; d < 200; d += .5) { const z = z0 + dir * d, h = canyonH(x, z); if (h >= ty) { const g = grad(x, z); if (g && g[2] > 1.4 && g[2] < 7 && Math.abs(g[1]) > .6 && !inLair(x, z) && !COL.some(c => !c.hf && inside(c, x, z, 4))) return { x, z, y:h, ux:g[0], uz:g[1] }; break; } } }
+    return null; };
+  const tex = (w, h, draw) => { const t = new BABYLON.DynamicTexture('wf', { width:w, height:h }, scene, true), c = t.getContext(); c.clearRect(0, 0, w, h); draw(c); t.hasAlpha = true; t.update(); const m = new BABYLON.StandardMaterial('wfM', scene); m.diffuseTexture = t; m.useAlphaFromDiffuseTexture = true; m.specularColor = C3.Black(); m.emissiveColor = hex('#7a6a56'); m.backFaceCulling = false; LV.disposables.push(t, m); return m; };
+  const star = tex(64, 64, c => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.25, 'rgba(255,244,200,.55)'); g.addColorStop(1, 'rgba(255,240,180,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineWidth = 2; c.beginPath(); c.moveTo(32, 2); c.lineTo(32, 62); c.moveTo(2, 32); c.lineTo(62, 32); c.stroke(); });
+  star.disableLighting = true; star.emissiveTexture = star.diffuseTexture; star.opacityTexture = star.diffuseTexture; star.emissiveColor = C3.White(); star.alphaMode = BABYLON.Engine.ALPHA_ADD;
+  const BUILD = [
+    A => { const twig = mat('#6b4a2a'), twig2 = mat('#8a6a40'), egg = mat('#efe6cf'); A(cylT(1.9, 1.4, .42, 10, twig), 0, .21, -1.25); A(cylT(1.3, 1.3, .1, 10, mat('#3d2a17')), 0, .4, -1.25);
+      for (let i = 0; i < 9; i++) { const b = A(box(1.7, .07, .07, i % 2 ? twig : twig2), Math.cos(i * 2.4) * .25, .44 + (i % 3) * .04, -1.25 + Math.sin(i * 2.4) * .25); b.rotation.y = i * .7; b.rotation.z = (i % 3 - 1) * .12; }
+      [[-.3, -1.1], [.32, -1.35]].forEach(([x, z]) => A(sphere(.4, 8), x, .62, z, egg).scaling.y = 1.3); A(sphere(.46, 10), .02, .68, -1.5, gold).scaling.y = 1.3; A(box(.5, .04, .16, mat('#f4f1ea')), .9, .46, -.8).rotation.y = .6; },
+    A => { A(box(2.8, 2.1, .32, rockL), 0, 1.02, -.25).rotation.x = .16; const p = A(BABYLON.MeshBuilder.CreatePlane('wfp', { width:2.6, height:1.95 }, scene), 0, 1.03, -.43, tex(256, 192, c => { c.strokeStyle = c.fillStyle = '#f0d8b4'; c.lineWidth = 5; c.lineCap = 'round';
+        c.beginPath(); for (let a = 0; a < 15; a += .2) { const r = 2 + a * 2.1; c.lineTo(52 + Math.cos(a) * r, 54 + Math.sin(a) * r); } c.stroke();   // spiral
+        c.beginPath(); c.arc(205, 44, 14, 0, 7); c.stroke(); for (let i = 0; i < 8; i++) { c.beginPath(); c.moveTo(205 + Math.cos(i * .785) * 20, 44 + Math.sin(i * .785) * 20); c.lineTo(205 + Math.cos(i * .785) * 30, 44 + Math.sin(i * .785) * 30); c.stroke(); }   // sun
+        c.beginPath(); c.ellipse(128, 118, 24, 40, 0, 0, 7); c.fill(); [[-22, 0], [-10, -9], [3, -12], [15, -9], [25, -1]].forEach(([x, y], i) => { c.beginPath(); c.arc(128 + x, 66 + y, 8 - i * .8, 0, 7); c.fill(); });   // one very big footprint
+        c.lineWidth = 4; c.beginPath(); c.moveTo(186, 140); c.lineTo(226, 140); c.moveTo(190, 140); c.lineTo(186, 162); c.moveTo(200, 140); c.lineTo(202, 162); c.moveTo(214, 140); c.lineTo(212, 162); c.moveTo(224, 140); c.lineTo(228, 162); c.moveTo(226, 140); c.lineTo(236, 128); c.stroke(); c.beginPath(); c.arc(236, 118, 9, 1.2, 4.6); c.stroke();   // bighorn sheep
+        c.beginPath(); c.moveTo(30, 150); c.lineTo(44, 132); c.lineTo(58, 150); c.lineTo(72, 132); c.lineTo(86, 150); c.stroke(); })); p.rotation.x = .16; },
+    A => { A(sphere(2, 8), 0, .35, -.9, rockM).scaling.set(1, .6, .8); const cols = ['#8a4cf0', '#2fb4f0', '#e84ab0', '#6a5cf8']; for (let i = 0; i < 11; i++) { const a = i * 2.4, r = .2 + (i % 4) * .22, c = A(cylT(0, .3 + (i % 3) * .1, 1 + (i % 4) * .38, 5, glowM(cols[i % 4])), Math.cos(a) * r, .85 + (i % 2) * .12, -1 + Math.sin(a) * r * .7); c.rotation.x = Math.sin(a) * .5 - .25; c.rotation.z = -Math.cos(a) * .5; }
+      A(sphere(1.5, 8), 0, .55, -1, mat('#2a2233')).scaling.set(1, .45, .8); },
+    A => { A(cylT(.34, .34, .5, 8, glowM('#ffd27a')), -1, .5, -1.1); A(cylT(.12, .44, .16, 8, dark), -1, .83, -1.1); A(cylT(.44, .44, .12, 8, dark), -1, .2, -1.1); A(BABYLON.MeshBuilder.CreateTorus('wft', { diameter:.36, thickness:.04, tessellation:10 }, scene), -1, 1, -1.1, steel).rotation.x = Math.PI / 2;
+      const rope = mat('#c9a86a'); for (let i = 0; i < 3; i++) A(BABYLON.MeshBuilder.CreateTorus('wft', { diameter:.95 - i * .08, thickness:.15, tessellation:14 }, scene), .75, .12 + i * .13, -1.5, rope);
+      A(box(.85, .48, .58, mat('#3f6f8a', { spec:.5 })), .15, .24, -.6).rotation.y = .3; A(box(.9, .06, .62, mat('#5a8fb0', { spec:.5 })), .15, .5, -.6).rotation.y = .3; A(cylT(.06, .06, 2, 6, steel), 1.5, 1, -.5); A(box(.75, .42, .03, mat('#e04a3a')), 1.9, 1.75, -.5); },
+    A => { const wh = mat('#f4f4f4', { spec:.6 }), bl = mat('#2a4fb0', { spec:.5 }), rd = mat('#d8322a', { spec:.5 }), tilt = m => { m.rotation.z = Math.PI / 2 - .35; m.rotation.y = .5; return m; };
+      tilt(A(cylT(0, .95, 1.5, 14, wh), -.75, .95, -1.05)); tilt(A(cylT(.95, .95, 1.3, 14, bl), .35, .52, -1.6)); tilt(A(cylT(.97, .97, .22, 14, rd), -.12, .72, -1.36)); tilt(A(cylT(.97, .97, .16, 14, wh), .9, .3, -1.88));
+      const fin = A(box(.08, 1.1, .9, rd), .6, 1.1, -1.5); fin.rotation.y = .5; fin.rotation.x = -.4; A(sphere(.9, 6), 1.1, .15, -.7, mat('#1a1614')).scaling.y = .12; },
+    A => { A(box(2.9, 1.9, .3, rockL), 0, .72, -.5).rotation.x = .62; const p = A(BABYLON.MeshBuilder.CreatePlane('wfp', { width:2.7, height:1.7 }, scene), 0, .83, -.655, tex(256, 160, c => { c.strokeStyle = c.fillStyle = '#efe2c6'; c.lineCap = 'round'; c.lineWidth = 5;
+        c.beginPath(); c.moveTo(52, 80); c.lineTo(196, 80); c.stroke(); c.lineWidth = 3; for (let i = 0; i < 12; i++) { const x = 70 + i * 10.5, l = 30 * Math.sin((i + 1) / 13 * Math.PI) + 4; c.beginPath(); c.moveTo(x, 80 - l); c.quadraticCurveTo(x + 6, 80, x, 80 + l); c.stroke(); }
+        c.beginPath(); c.moveTo(196, 80); c.lineTo(234, 50); c.lineTo(224, 80); c.lineTo(234, 110); c.closePath(); c.stroke(); c.beginPath(); c.moveTo(64, 80); c.lineTo(34, 62); c.quadraticCurveTo(16, 80, 34, 98); c.closePath(); c.fill(); c.fillStyle = '#4a413a'; c.beginPath(); c.arc(38, 76, 4, 0, 7); c.fill(); })); p.rotation.x = .62; },
+    (A, an) => { [[0, 1.9, .34, 1.05, 0], [-1.5, .9, .4, .8, 1], [1.4, 1, .36, .9, 2]].forEach(([x, sx, sy, sz, r]) => { const o = A(BABYLON.MeshBuilder.CreateIcoSphere('wr', { radius:1, subdivisions:2, flat:true }, scene), x, 3.3, -.45, rockM); o.scaling.set(sx, sy, sz); o.rotation.y = r; }); const bm = mat('#2a2530'), wm = mat('#3a3340'), bats = [];
+      for (let i = 0; i < 5; i++) { const n = new BABYLON.TransformNode('bat', scene); A(n, -1.2 + i * .6, 2.72 - (i % 2) * .08, -.4 - (i % 3) * .3); const body = sphere(.36, 8); body.material = bm; body.parent = n; body.scaling.y = 1.5; body.isPickable = false;
+        const wings = [-1, 1].map(sd => { const w = box(.3, .5, .05, wm); w.parent = n; w.position.set(sd * .16, 0, 0); w.isPickable = false; return w; }); [-1, 1].forEach(sd => { const e = cylT(0, .1, .16, 4, bm); e.parent = n; e.position.set(sd * .09, -.3, 0); e.rotation.x = Math.PI; e.isPickable = false; }); bats.push({ n, wings, y:n.position.y, i }); }
+      an.push((t, near) => bats.forEach(b => { const k = near ? Math.sin(t * 16 + b.i * 2) : Math.sin(t * 1.2 + b.i) * .08; b.wings.forEach((w, j) => w.rotation.z = (j ? -1 : 1) * (near ? .9 + k * .7 : .12 + k)); b.n.position.y = b.y + (near ? Math.sin(t * 9 + b.i) * .05 : 0); b.n.rotation.z = Math.sin(t * 1.1 + b.i) * .06; })); },
+    (A, an) => { const moss = mat('#3d6b2e'), fern = mat('#2f7d3a'), fern2 = mat('#4a9a42'), wet = mat('#8fc8e8', { alpha:.5, spec:.8 }); A(sphere(3, 8), 0, .05, -1.1, moss).scaling.set(1, .22, .7);
+      for (let i = 0; i < 10; i++) { const a = i * 1.9, r = .5 + (i % 3) * .35, c = A(cylT(0, .5, 1 + (i % 3) * .3, 5, i % 2 ? fern : fern2), Math.cos(a) * r * 1.3, .65, -1.1 + Math.sin(a) * r * .6); c.rotation.x = Math.sin(a) * .7; c.rotation.z = -Math.cos(a) * .7; }
+      ['#ffe36a', '#ff8fc0', '#ffffff', '#ffb05a', '#ff8fc0', '#ffe36a'].forEach((c, i) => A(sphere(.2, 6), -1.4 + i * .55, .5 + (i % 2) * .12, -1.7 + (i % 3) * .3, glowM(c)));
+      const tr = A(box(.16, 3.4, .04, wet), .95, 1.75, -.12), drops = [0, 1, 2].map(i => A(sphere(.14, 6), .95, 0, -.2, wet)); A(cylT(1.1, 1.1, .06, 12, wet), .95, .1, -.75);
+      an.push(t => { tr.scaling.x = 1 + Math.sin(t * 7) * .15; drops.forEach((d, i) => { const k = (t * .9 + i / 3) % 1; d.position.y = 3.3 - k * 3.1; }); }); }];
+  const SITES = [[-446, -1, .55], [-252, 1, .5], [39, -1, .6], [136, 1, .45], [330, -1, .5], [620, 1, .55], [1010, -1, .5], [1500, 1, .6], [820, 1, .5], [1250, -1, .55], [1800, -1, .5], [-640, 1, .5]], finds = [];
+  SITES.forEach(([x, dir, frac]) => { const i = finds.length, s = i < BUILD.length && place(x, dir, frac); if (!s || finds.some(o => Math.hypot(o.s.x - s.x, o.s.z - s.z) < 90)) return; const g = new BABYLON.TransformNode('find' + i, scene), rot = Math.atan2(s.ux, s.uz); g.parent = root; g.position.set(s.x, s.y, s.z); g.rotation.y = rot;
+    const A = (m, x, y, z, mt) => { if (mt) m.material = mt; m.parent = g; m.position.set(x, y, z); m.isPickable = false; return m; }, an = [];
+    const ico = (r, sx, sy, sz, x, y, z, ry, m) => { const o = A(BABYLON.MeshBuilder.CreateIcoSphere('wr', { radius:r, subdivisions:2, flat:true }, scene), x, y, z, m || rockM); o.scaling.set(sx, sy, sz); o.rotation.y = ry; o.receiveShadows = true; return o; };
+    A(box(3.5, .3, 2.5, rockM), 0, -.16, -1.2);   // the flat he stands on, lost among the rocks round it
+    ico(1, 2.15, .42, 1.6, 0, -.36, -1.25, i * 1.1); ico(1, 1.1, .5, 1, -1.7, -.42, -1.5, i + .7, rockD); ico(1, 1, .46, .9, 1.75, -.4, -.9, i + 2.1, rockD); ico(1, 1.2, .4, .8, .3, -.44, -2.45, i + 3.3); ico(1, .8, .36, .7, -1.1, -.4, -2.3, i + 4.2, rockD);
+    ico(1, 1.7, 1.5, 1.1, 0, -1.5, -.3, i * .8, rockD); ico(1, 1.1, 1.1, .8, -1.2, -1.2, -.1, i + 1.5); ico(1, 1, 1.3, .8, 1.3, -1.3, -.15, i + 2.6);   // the buttress under it, running back into the cliff
+    const cx = s.x - s.ux * 1.2, cz = s.z - s.uz * 1.2; addBox(cx, cz, 1.95, 1.45, s.y, s.y - .6, { rot, ledge:true, noClimb:true });
+    BUILD[i](A, an);
+    const gl = BABYLON.MeshBuilder.CreatePlane('glint', { size:1 }, scene); gl.material = star; gl.parent = root; gl.position.set(cx, s.y + 2.1, cz); gl.billboardMode = BABYLON.Mesh.BILLBOARDMODE_ALL; gl.isPickable = false;
+    finds.push({ i, s, g, cx, cz, gl, an, got:!!(SAVE.secrets && SAVE.secrets['wall' + i]) }); });
+  LV.wallFinds = finds;
+  LV.anims.push(() => { const t = LV.t; for (const f of finds) { const d = Math.hypot(P.x - f.cx, P.z - f.cz), dy = P.y - f.s.y; f.g.setEnabled(d < 320);
+      if (f.got) { if (f.gl.isEnabled()) f.gl.setEnabled(false); } else { const k = Math.max(0, Math.sin(t * 1.7 + f.i * 1.3)) ** 8, sz = clamp(Math.hypot(d, dy) / 26, 1.2, 9) * k; f.gl.scaling.setAll(sz + .001); f.gl.rotation.z = t * .6; }
+      if (d < 60) f.an.forEach(a => a(t, d < 7 && Math.abs(dy) < 5));
+      if (!f.got && state === 'play' && d < 2.7 && Math.abs(dy) < 2.2 && !P.climbing) { f.got = true; SAVE.secrets = SAVE.secrets || {}; SAVE.secrets['wall' + f.i] = true; persist(); const n = finds.filter(o => o.got).length, W = WALL_FINDS[f.i]; squatchy.cheer = 2;
+        if (LV.padGems && LV.padGems[f.i]) LV.padGems[f.i].setEnabled(true);
+        if (n >= finds.length) { sfx.jingle && sfx.jingle(); toast(`${W[0]}! ${W[1]} That is every secret on the canyon walls: ${n} of ${finds.length}. Squatchy is a true canyon climber!`, 8); }
+        else { sfx.present && sfx.present(); toast(`Canyon wall secret ${n} of ${finds.length}: ${W[0]}! ${W[1]}`, 6); } } } });
 }
 // a truck Squatchy can drive: open-topped, so you can see him at the wheel. It works like the moon buggy (a ride, P.mode 'deer'):
 // jump beside it to hop in, steer with the stick, Space to hop, Shift to get out. It drives over bridges, bumps off walls and cars, and if it ends up in the river it goes back to dry land
@@ -6916,7 +6989,7 @@ function buildCanyon() {
     { const pl = own(cylT(9 * CK, 9 * CK, .1, 36, mat('#5fa8c8', { alpha:.82, spec:.6 }))); at(pl, x, bot + .06, cz + CK); pl.isPickable = false; }
     { const cr = []; for (let z = cz - 40 * CK; z <= cz - 70; z += 3) cr.push([x + Math.sin(z * .2 / CK) * 1.5 * CK, z]); canyonRibbon(cr, 2.4, mat('#4a98c0', { spec:.6 }), .1); }   // the little creek that feeds it
     signBoard(x + 10 * CK, H(x + 10 * CK, cz - 15 * CK) + 2.2, cz - 15 * CK, 6, 2, Math.PI, [['PERRINE COULEE FALLS', 38], ['Walk behind the falls!', 24]], '#2f5a7a');
-    canyonLair(); }
+    canyonLair(); canyonWallFinds(); }
   // Centennial Waterfront Park: lawn, a dock and the Paddle Shack, down at the river just west of the bridge
   { const [px, pz] = PARK, y = H(px, pz), wood = mat('#a8794a'), shack = mat('#2f8a7a');
     finish(at(box(6, 3.2, 4.4, shack), px - 6, y + 1.6, pz - 6)); finish(at(box(6.8, .4, 5.2, mat('#e8d8b0')), px - 6, y + 3.4, pz - 6)); addBox(px - 6, pz - 6, 3, 2.2, y + 3.6, y - 1, { block:true });
@@ -9321,6 +9394,8 @@ function stepSwim(dt, m) {
       P.jumpBuf = 0; P.burstT = .7; P.vx += fx * 4.5; P.vz += fz * 4.5; P.strokeT = (P.strokeT || 0) + .8;
       splashAt(P.x + fx * 1.1, P.z + fz * 1.1, { d:1.2, grow:2.2, a:.7, life:.7, drops:16 }); sfx.splash();
     }
+    if (LV.hfClimb && LV.hf && m.mag > .3 && (P.noClimb || 0) <= 0 && LV.hf(P.x + fx * 1.3, P.z + fz * 1.3) > LV.waterY + 1.6) { const g = hfGrad(P.x + fx * .9, P.z + fz * .9);   // swim into a cliff: grab the rock and climb out
+      if (g && g[2] > .9 && fx * g[0] + fz * g[1] > .3) { P.swimming = false; P.diving = false; P.y = Math.max(P.y, LV.waterY - .9); splashAt(P.x, P.z, { d:1.2, grow:2, drops:14 }); startClimb({ hfc:true, ux:g[0], uz:g[1], gap:.6 }); rockTip(); return; } }
     if (P.bumped && m.mag > .3 && !LV.current) {   // paddle into the bank: scramble out, or climb it if it's too tall to hop
       const hc = P.hitC;
       if (hc && canClimb(hc) && hc.top - LV.waterY > 2.1 && hc.bottom <= P.y + .5) { P.swimming = false; P.diving = false; P.y = Math.max(P.y, LV.waterY - .3); startClimb(hc); return; }
@@ -9429,15 +9504,19 @@ function stepVine(dt, m) {
 }
 // climbing the land itself (canyon walls): there's no box to hang on, so he follows the rock face of the height map.
 // His height is what the stick moves; each frame the rock at chest height is found straight in front of him and he's held just off it
+function rockTip() { if (SAVE.rockTold) return; SAVE.rockTold = true; persist(); toast(isTouch ? 'Rock climbing! Push the stick to climb any way you like. Jump while climbing up = a big reach. Jump on its own = leap off.' : 'Rock climbing! Arrows climb any way you like. Space while climbing up = a big reach. Space on its own = leap off. Shift lets go.', 6); }
 function hfGrad(x, z) { const e = 1.2, gx = LV.hf(x + e, z) - LV.hf(x - e, z), gz = LV.hf(x, z + e) - LV.hf(x, z - e), l = Math.hypot(gx, gz); return l < 1e-4 ? null : [gx / l, gz / l, l / (2 * e)]; }
 function stepClimbHF(dt, m, c) {
   const hf = LV.hf, CH = .95, drop = t => { P.climbing = false; P.noClimb = t; };
   if (P.mode !== 'walk' || keys.dive || input.diveHeld || input.gpDive) return drop(.4);   // Shift lets go
   let ux = c.ux, uz = c.uz;
   P.vx = P.vy = P.vz = 0; P.grounded = false; P.onC = null; P.coyote = 0; P.airT = 0;
-  if (P.jumpBuf > 0) { P.jumpBuf = 0; drop(.45); P.vx = -ux * 6.5; P.vz = -uz * 6.5; P.vy = 9.5; P.face = Math.atan2(-ux, -uz); sfx.jump(); return; }   // leap away from the rock
-  const up = clamp(m.sy, -1, 1), side = clamp(m.sx, -1, 1);
-  P.y += up * 3.2 * dt; P.climbS = (P.climbS || 0) + side * 3 * dt;
+  if (P.jumpBuf > 0) { P.jumpBuf = 0;
+    if (m.sy > .3) { if (!(P.lunge > 0)) { P.lunge = .3; sfx.grip(); } }   // Space while climbing up: a big reach for the next hold
+    else { drop(.45); P.vx = -ux * 6.5; P.vz = -uz * 6.5; P.vy = 9.5; P.face = Math.atan2(-ux, -uz); sfx.jump(); return; } }   // leap away from the rock
+  const up = clamp(m.sy, -1, 1), side = clamp(m.sx, -1, 1), lg = P.lunge > 0 ? 8 * dt : 0; if (P.lunge > 0) P.lunge -= dt;
+  for (const o of COL) if (o.ledge && !o.off && P.y < o.top - .1 && P.y + PH > o.bottom - .05 && inside(o, P.x, P.z, PR * .6)) { P.lunge = 0; P.mantle = { t:0, dur:.8, y0:P.y, T:o.top, x0:P.x, z0:P.z, x1:lerp(P.x, o.x, .55), z1:lerp(P.z, o.z, .55), face:P.face }; sfx.grip(); return; }   // a ledge on the wall: pull up onto it
+  P.y += up * 3.2 * dt + lg; P.climbS = (P.climbS || 0) + side * 3 * dt;
   if (up > 0) for (const o of COL) if (!o.off && !o.hf && o.bottom >= P.y - up * 3.2 * dt + PH - .05 && P.y + PH > o.bottom && inside(o, P.x, P.z, 0)) P.y = o.bottom - PH;   // bumped his head
   let x = P.x + uz * side * 3 * dt + ux * (c.gap || .5), z = P.z - ux * side * 3 * dt + uz * (c.gap || .5), t = 0; const cy = P.y + CH;
   for (let i = 0; i < 7; i++) { const h = hf(x + ux * t, z + uz * t) - cy, s = Math.max(.8, (hf(x + ux * (t + .4), z + uz * (t + .4)) - hf(x + ux * (t - .4), z + uz * (t - .4))) / .8); t = clamp(t - clamp(h / s, -1.2, 1.2), -5, 5); }
@@ -9450,7 +9529,7 @@ function stepClimbHF(dt, m, c) {
   const moving = Math.abs(up) + Math.abs(side); if (moving > .1) P.climbT += (up < -.1 ? -1 : 1) * moving * dt;
   P.climbDir = Math.abs(up) > .1 ? Math.sign(up) : Math.abs(side) > .1 ? 0 : (P.climbDir || 0); P.climbSide = side;
   const ax = x + ux * 1.3, az = z + uz * 1.3, ah = hf(ax, az);
-  if (ah - cy < 1.55 && (up > .1 || slope < 1)) { P.mantle = { t:0, dur:.8, y0:P.y, T:ah, x0:P.x, z0:P.z, x1:ax, z1:az, face:P.face }; sfx.grip(); return; }   // the rock eases off above: over the edge he goes
+  if (ah - cy < 1.55 && (up > .1 || slope < .8)) { P.mantle = { t:0, dur:.8, y0:P.y, T:ah, x0:P.x, z0:P.z, x1:ax, z1:az, face:P.face }; sfx.grip(); return; }   // the rock eases off above: over the edge he goes
   if (up < -.1) { const here = hf(P.x, P.z), below = hf(P.x - ux, P.z - uz);
     if (LV.swim && P.y <= LV.waterY - .4) return drop(.5);   // back into the water
     if (P.y - here < .35 && here - below < 1.3) { drop(.3); P.y = Math.max(P.y, here); } }   // feet on easy ground again
@@ -9650,14 +9729,14 @@ function step(dt, gp) {
   let hfHit = false;
   if (LV.hf && !P.swimming && !P.climbing) {   // sculpted land: cliffs and cave walls are solid, he can't walk up or into them
     const h0 = LV.hf(ox, oz), onLand = P.grounded && Math.abs(P.y - h0) < .35;
-    const wall = (x, z) => { const h = LV.hf(x, z), d = Math.hypot(x - ox, z - oz); if (onLand) return h - h0 > d * 1.6 + .01;
+    const wall = (x, z) => { const h = LV.hf(x, z), d = Math.hypot(x - ox, z - oz); if (onLand) return h - h0 > d * (LV.hfClimb ? 1.05 : 1.6) + .01;
       if (h > P.y + .45) return true; if (P.grounded || d < 1e-5 || h < P.y - .7) return false;   // standing on a bridge or rock: only a real wall stops him
       return h - LV.hf(x - (x - ox) / d * .4, z - (z - oz) / d * .4) > .64; };   // in the air: no landing on a steep face to hop up it
     if (wall(P.x, P.z)) { hfHit = true; if (!wall(P.x, oz)) { P.z = oz; P.vz = 0; } else if (!wall(ox, P.z)) { P.x = ox; P.vx = 0; } else { P.x = ox; P.z = oz; P.vx = P.vz = 0; } }
   }
   { const wl = Math.hypot(P.wishX, P.wishZ);   // keep pushing into a cliff to start climbing the rock itself
     if (LV.hfClimb && LV.climb && hfHit && wl > .3 && P.mode === 'walk' && P.noClimb <= 0 && !P.climbing) { const wx = P.wishX / wl, wz = P.wishZ / wl, g = hfGrad(P.x + wx * .7, P.z + wz * .7);
-      if (g && g[2] > 1.3 && wx * g[0] + wz * g[1] > .5) { P.hfPushT = (P.hfPushT || 0) + dt; if (P.hfPushT > (P.grounded ? .22 : .05)) { P.hfPushT = 0; startClimb({ hfc:true, ux:g[0], uz:g[1], gap:.5 }); } } else P.hfPushT = 0; }
+      if (g && g[2] > .9 && wx * g[0] + wz * g[1] > .3) { P.hfPushT = (P.hfPushT || 0) + dt; if (P.hfPushT > (P.grounded ? .16 : .04)) { P.hfPushT = 0; startClimb({ hfc:true, ux:g[0], uz:g[1], gap:.5 }); rockTip(); } } else P.hfPushT = 0; }
     else P.hfPushT = Math.max(0, (P.hfPushT || 0) - dt * .5); }
   P.wallHit = false; P.hitC = null;
   const bonked = pushOut(); P.bumped = P.wallHit || bonked;
