@@ -544,7 +544,16 @@ function lookMap(C, R, OC, OR, CELL, H, W) {
   if (!LK.ok) return; lookNoise();
   const d = new Float32Array(C * R * 4); for (let i = 0; i < C * R; i++) { d[i * 4] = H[i]; d[i * 4 + 1] = 1; d[i * 4 + 2] = W[i]; d[i * 4 + 3] = 1; }
   const t = new BABYLON.RawTexture(d, C, R, BABYLON.Engine.TEXTUREFORMAT_RGBA, scene, false, false, BABYLON.Texture.NEAREST_SAMPLINGMODE, BABYLON.Engine.TEXTURETYPE_FLOAT);
-  LK.map = t; LK.d = d; LK.H = H; LK.g = [OC, OR, 1 / CELL, C, R]; LV.look = true; LV.disposables.push({ dispose() { t.dispose(); if (LK.map === t) LK.map = null; } });
+  LK.map = t; LK.d = d; LK.H = H; LK.g = [OC, OR, 1 / CELL, C, R]; LV.look = true; lookShade(); LV.disposables.push({ dispose() { t.dispose(); if (LK.map === t) LK.map = null; } });
+}
+// canyon-scale sun shadows, worked out once (and again if the sun moves): walk from each cell towards the sun and see if the ground gets in the way
+function lookShade() {
+  const [OC, OR, inv, C, R] = LK.g, H = LK.H, d = LK.d, S = SUN_DIR, hl = Math.hypot(S.x, S.z) || 1e-3, dc = -S.x / hl, dr = S.z / hl, rise = -S.y / hl / inv;
+  LK.sun = S.clone();
+  for (let j = 0; j < R; j++) for (let i = 0; i < C; i++) { const o = j * C + i; let y = Math.max(H[o], d[o * 4 + 2]) + .6, s = 1;
+    if (S.y < -.05) for (let k = 1; k < 60; k++) { const a = Math.round(i + dc * k), b = Math.round(j + dr * k); if (a < 0 || b < 0 || a >= C || b >= R) break; y += rise; const over = H[b * C + a] - y; if (over > 0) { s = 0; break; } s = Math.min(s, clamp(-over / (k * .9 + 1.5), 0, 1)); if (y > 24) break; }
+    d[o * 4 + 1] = s; }
+  LK.map.update(d);
 }
 function setLook(on) { on = on && LK.ok && !!LK.map; if (LK.on === on) return; LK.on = on; scene.materials.forEach(m => m.markAsDirty(BABYLON.Constants.MATERIAL_AllDirtyFlag)); }
 const LOOK_GLSL = `
@@ -591,6 +600,11 @@ lkA=texture2D(lkNoise,lkW.xz/46.).r; lkB=texture2D(lkNoise,lkW.xz/5.7).g; lkC=te
   normalW=normalize(lkN0-(gr-lkN0*dot(gr,lkN0))); }
 #endif
 `; }
+    out.CUSTOM_FRAGMENT_BEFORE_FOG = `
+#ifdef LOOKS
+{ float lit=min(lkAt(vPositionW.xz).g,lkCloud(vPositionW.xz)); ${pbr ? 'finalColor.rgb*=mix(vec3(.36,.4,.52),vec3(1.),lit);' : 'color.rgb*=mix(vec3(.6,.64,.74),vec3(1.),lit);'} }
+#endif
+`;
     return out; }
 }
 BABYLON.RegisterMaterialPlugin('Look', m => /^(PBR|Standard)/.test(m.getClassName()) ? new LookPlugin(m) : null);
@@ -9784,7 +9798,7 @@ engine.runRenderLoop(() => {
 function render(dt) {
   const t = LV.t, ride = riding();
   // Squatchy
-  { const on = !!(LV && LV.place && LV.place.id === 'space'); if (SPACESUIT[0].isEnabled() !== on) SPACESUIT.forEach(m => m.setEnabled(on)); setCurve(on && !!LV.round); setLook(!!(LV && LV.look)); LK.t += dt; if (CURVE.on) { CURVE.x = camTgt.x; CURVE.z = camTgt.z; if (motes.isStarted()) { motes.stop(); motes.reset(); } if (flies.isStarted()) { flies.stop(); flies.reset(); } } }   // no air on the Moon: no floating dust or fireflies
+  { const on = !!(LV && LV.place && LV.place.id === 'space'); if (SPACESUIT[0].isEnabled() !== on) SPACESUIT.forEach(m => m.setEnabled(on)); setCurve(on && !!LV.round); setLook(!!(LV && LV.look)); LK.t += dt; if (LK.on && LK.sun && BABYLON.Vector3.Dot(LK.sun, SUN_DIR) < .9985) lookShade(); if (CURVE.on) { CURVE.x = camTgt.x; CURVE.z = camTgt.z; if (motes.isStarted()) { motes.stop(); motes.reset(); } if (flies.isStarted()) { flies.stop(); flies.reset(); } } }   // no air on the Moon: no floating dust or fireflies
   { const on = !!(LV && LV.scuba); if (SCUBA[0].isEnabled() !== on) { SCUBA.forEach(m => m.setEnabled(on)); document.body.classList.toggle('scuba', on); $('scubaHint').innerHTML = isTouch ? 'Hold <b>Dive</b> ↓ to go down · hold <b>Jump</b> ↑ to come up' : '<b>Shift</b> ↓ down · <b>Space</b> ↑ up · or look down / up and swim'; } }
   squatchy.root.position.set(P.x, P.y + (ride ? .12 : 0) + (P.mode === 'chute' ? Math.sin(t * 2) * .05 : 0), P.z);
   squatchy.root.rotation.y += angDiff(squatchy.root.rotation.y, P.face) * Math.min(1, dt * (ride ? 20 : 14));
