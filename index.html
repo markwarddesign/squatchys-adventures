@@ -7003,12 +7003,13 @@ function canyonLife(H) {
     HT.strip = () => { (HT.gear || []).forEach(n => n.dispose(false, false)); HT.gear = null; HT.wear = null; };
     HT.put = k => { HT.strip(); HT.gear = kit[k](squatchy); HT.gear.forEach(n => n.getChildMeshes().forEach(m => shadows.addShadowCaster(m))); HT.wear = k; };
     // two bits of forest magic: moon moss turns him invisible, and the old camera makes him as blurry as every photo ever taken of a bigfoot
-    HT.unpow = () => { if (!HT.pow) return; HT.pow = null; squatchy.root.getChildMeshes().forEach(m => { m.visibility = 1; }); toast('It wore off. You can be seen again!', 2.5); };
+    HT.unpow = () => { if (!HT.pow) return; if (HT.pow.pre) HT.pow.pre.forEach(mt => { mt.needDepthPrePass = false; }); HT.pow = null; squatchy.root.getChildMeshes().forEach(m => { m.visibility = 1; }); toast('It wore off. You can be seen again!', 2.5); };
     HT.power = k => { HT.pow = { k, t:k === 'ghost' ? 12 : 16 }; };
     HT.fx = () => { const p = HT.pow, R = squatchy.root, end = Math.min(1, p.t / 1.5), fl = p.t < 3 && Math.sin(p.t * 22) > 0 ? .35 : 0;
-      if (p.k === 'ghost') R.getChildMeshes().forEach(m => { m.visibility = (m.material && /^sq/.test(m.material.name) ? .035 : .14) + fl * .5; });
+      if (p.k === 'ghost') { if (!p.pre) { p.pre = new Set(); R.getChildMeshes().forEach(m => { const mt = m.material; if (mt && mt.name !== 'sqStrand' && !mt.needDepthPrePass) { mt.needDepthPrePass = true; p.pre.add(mt); } }); }   // a depth pre-pass, so he reads as one glassy figure and not a pile of overlapping parts
+        R.getChildMeshes().forEach(m => { m.visibility = m.material && m.material.name === 'sqStrand' ? 0 : .3 + fl * .5; }); }
       else { const j = Math.sin(performance.now() * .06), k = Math.sin(performance.now() * .043 + 1); R.getChildMeshes().forEach(m => { m.visibility = .5 + fl; }); R.scaling.x *= 1 + .5 * Math.abs(j) * end; R.scaling.z *= 1 + .4 * Math.abs(k) * end; R.position.x += j * .14 * end; R.position.z += k * .14 * end; } };
-    LV.disposables.push({ dispose() { HT.strip(); if (HT.pow) { HT.pow = null; squatchy.root.getChildMeshes().forEach(m => { m.visibility = 1; }); } } });
+    LV.disposables.push({ dispose() { HT.strip(); if (HT.pow) { if (HT.pow.pre) HT.pow.pre.forEach(mt => { mt.needDepthPrePass = false; }); HT.pow = null; squatchy.root.getChildMeshes().forEach(m => { m.visibility = 1; }); } } });
     // where to find them: left lying about near three of the manholes (set out once the tunnels are dug)
     const stands = []; let laid = false;
     LV.anims.push(dt => { if (!laid) { if (!TUN.live || !TUN.shafts.length) return; laid = true; const SH = TUN.shafts, ks = ['coat', 'bush', 'box', 'bush', 'coat', 'ghost', 'blur', 'ghost', 'blur'], moss = mat('#7af0d8', { unlit:true, emit:'#7af0d8', alpha:.8 }), chrome = mat('#c8ccd2', { spec:.9 }), glassM = mat('#3a6a9a', { spec:.9, emit:'#0a1a2a' });
