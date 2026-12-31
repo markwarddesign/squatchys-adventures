@@ -6753,9 +6753,10 @@ function canyonTunnel() {
     LV.ladders.push(addBox(p.x + p.a * 1.55, p.z + p.b * 1.55, p.a ? .22 : .7, p.a ? .7 : .22, p.top + .04, Y, { ladder:true }));
     A(cylT(2.2, 3, CH, 12, beamM), p.x, Y + CH / 2, p.z); put('pool', M4(p.x, Y + .07, p.z, 0, 0, 1.25, 1, 1.25));
     A(box(4.5, .8, 4.5, collarM), p.x, p.top - .32, p.z); const ring = A(BABYLON.MeshBuilder.CreateTorus('mhRing', { diameter:3.3, thickness:.3, tessellation:28 }, scene), p.x, p.top + .08, p.z, castM); ring.scaling.y = .4; A(cylT(3.05, 3.05, .02, 20, dark), p.x, p.top + .09, p.z);
-    p.hinge = new BABYLON.TransformNode('lidHinge', scene); A(p.hinge, p.x - 1.52, p.top + .13, p.z); const lid = cylT(3.02, 3.02, .1, 24, castM); lid.parent = p.hinge; lid.position.set(1.52, 0, 0); lid.isPickable = false;
+    p.piv = markDyn(new BABYLON.TransformNode('lidPivot', scene)); A(p.piv, p.x, p.top + .13, p.z);   // the hinge can swing round to the far side from whoever lifts the lid
+    p.hinge = new BABYLON.TransformNode('lidHinge', scene); p.hinge.parent = p.piv; p.hinge.position.set(-1.52, 0, 0); const lid = cylT(3.02, 3.02, .1, 24, castM); lid.parent = p.hinge; lid.position.set(1.52, 0, 0); lid.isPickable = false;
     const face = BABYLON.MeshBuilder.CreateDisc('mhFace', { radius:1.49, tessellation:28 }, scene); face.material = coverM; face.parent = lid; face.position.y = .056; face.rotation.x = Math.PI / 2; face.isPickable = false;
-    [-1, 1].forEach(sd => A(box(.3, .16, .34, castM), p.x - 1.62, p.top + .1, p.z + sd * .5)); p.open = 0; });
+    [-1, 1].forEach(sd => { const b = box(.3, .16, .34, castM); b.parent = p.piv; b.position.set(-1.62, -.03, sd * .5); b.isPickable = false; }); p.open = 0; });
   inst(box(.34, 3.5, .34, wood), 'post'); inst(box(4.3, .34, .4, wood), 'beam'); inst(box(1, .06, 5.05, wet), 'water'); inst(cylT(.3, .3, 5, 8, iron), 'pipe'); inst(box(.5, .12, .12, iron), 'clip');
   inst(box(.04, .9, .04, iron), 'cord'); inst(cylT(.5, .32, .14, 8, iron), 'cage'); { const l = sphere(.44, 8); l.material = glowM('#ffd58a'); inst(l, 'lamp'); }
   inst(box(.95, .07, .07, iron), 'rung'); inst(box(.3, .06, .08, iron), 'brkt');
@@ -6766,7 +6767,18 @@ function canyonTunnel() {
   LV.disposables.push({ dispose() { T.live = false; T.open = null; T.shafts = []; HOLE.b = [0, 0, 0]; HOLE.d = [0, 0, 0]; } });
   let found = !!(SAVE.secrets && SAVE.secrets.tunnel), told = {}, hint = false; const say = (k, msg, secs) => { if (!told[k]) { told[k] = true; toast(msg, secs || 4); } };
   LV.anims.push(dt => { const d = Math.hypot(P.x - CX(1), P.z - CZ(10)); root.setEnabled(d < 480); if (d > 160) return;
-    for (const p of T.shafts) { const ds = Math.hypot(P.x - p.x, P.z - p.z); if (ds > 40) continue; const want = ds < 2 && P.y > p.top - 7 ? 1 : 0; p.open = lerp(p.open, want, Math.min(1, (dt || .016) * (want ? 9 : 2.5))); p.hinge.rotation.z = p.open * 1.75;
+    // walking up to a closed lid: he bends down, heaves it open and hops in
+    if (T.act) { const a = T.act, p = a.p, dtt = dt || .016; a.t += dtt; const k1 = clamp(a.t / .4, 0, 1), k2 = clamp((a.t - .4) / .65, 0, 1), k3 = clamp((a.t - 1.2) / .42, 0, 1), sx = p.x + Math.cos(a.ang) * 2.0, sz = p.z + Math.sin(a.ang) * 2.0;
+      p.open = k2 * k2 * (3 - 2 * k2); p.hinge.rotation.z = p.open * 1.75; a.k1 = k1; a.k2 = k2; a.k3 = k3; if (k2 > 0 && !a.snd) { a.snd = true; sfx.crumble && sfx.crumble(); } if (k3 > 0 && !a.jmp) { a.jmp = true; sfx.jump && sfx.jump(); }
+      if (k3 <= 0) { P.x = lerp(a.x0, sx, k1); P.z = lerp(a.z0, sz, k1); P.y = a.y0; } else { P.x = lerp(sx, p.x, k3); P.z = lerp(sz, p.z, k3); P.y = a.y0 + Math.sin(k3 * Math.PI) * .8 - k3 * k3 * .6; }
+      P.face = Math.atan2(p.x - P.x || -Math.cos(a.ang), p.z - P.z || -Math.sin(a.ang)); if (k3 > .9) P.face = a.f1; else a.f1 = P.face; P.vx = P.vy = P.vz = 0;
+      if (a.t >= 1.62 || state !== 'act') { T.act = null; LV.poseFx = null; squatchy.root.rotation.x = 0; if (state === 'act') state = 'play'; P.grounded = false; P.vy = -3; p.armed = false; } }
+    for (const p of T.shafts) { const ds = Math.hypot(P.x - p.x, P.z - p.z); if (ds > 40) continue; if (T.act && T.act.p === p) continue; if (ds > 3.4) p.armed = true;
+      if (!T.act && p.armed && state === 'play' && ds < 2.5 && ds > 1.4 && P.grounded && Math.abs(P.y - p.top) < .8 && p.open < .15 && P.mode === 'walk' && !P.swimming && !P.climbing && !(LV.heat && LV.heat.caged)) {
+        const ang = Math.atan2(P.z - p.z, P.x - p.x); p.piv.rotation.y = -ang; T.act = { p, t:0, ang, x0:P.x, z0:P.z, y0:P.y }; state = 'act'; input.jumpPressed = false;
+        LV.poseFx = S => { const a = T.act; if (!a) return; const bend = a.k1 * (1 - a.k3), lift = a.k2; S.root.rotation.x = bend * (.62 - lift * .3); S.root.position.y -= bend * (.2 - lift * .12) * S.root.scaling.y; S.arms.forEach((arm, i) => { arm.rotation.x = -(.75 + lift * 1.25) * Math.max(bend, a.k3); arm.rotation.z = (i ? -1 : 1) * .12; }); };
+        continue; }
+      const want = ds < 1.7 && P.y > p.top - 7 && (P.y < p.top - .3 || ds < 1.35 || p.open > .5) ? 1 : 0; p.open = lerp(p.open, want, Math.min(1, (dt || .016) * (want ? 9 : 2.5))); p.hinge.rotation.z = p.open * 1.75;
       if (!hint && state === 'play' && ds < 4.2 && ds > 2 && Math.abs(P.y - p.top) < 1.5 && P.grounded) { hint = true; toast('An old iron lid in the ground. Something is dripping, a long way under it...', 4); } }
     if (state !== 'play' || !tunOn()) return; const sh = tunShaft();
     if (sh) { if (P.vy < -15) P.vy = -15;   // down a shaft: a long drop, but not a hard one
@@ -11025,7 +11037,7 @@ function render(dt) {
   const spd = state === 'play' && P.mode === 'walk' ? Math.hypot(P.vx, P.vz) / MAXV : 0;
   if (state === 'win') squatchy.cheer = .5;
   poseSquatch(squatchy, dt, t, P.swimming ? Math.max(.5, spd) : spd, !P.grounded && P.mode === 'walk' && !P.swimming, P.vy);
-  squatchy.root.scaling.setAll(squatchSize());
+  squatchy.root.scaling.setAll(squatchSize()); if (LV.poseFx) LV.poseFx(squatchy);
 
   // riding stands sideways on the board, like a real snowboarder, and leans into turns
   const sx = ride ? clamp(moveInput(null).sx || 0, -1, 1) : 0;
