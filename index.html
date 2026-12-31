@@ -1366,6 +1366,8 @@ function buildSquatch(o = {}) {
   if (TOON) { head.scaling.setAll(1.2); head.position.y += .06; }   // a bigger cartoon head
   return { root, model, torso, head, headMesh, headOpen, headShut, eyes, arms, legs, meshes, phase:0, blink:2 + Math.random() * 2, air:0, squash:0, cheer:0 };
 }
+// Squatchy starts the story as a little one and grows with every chapter he finishes
+const squatchSize = () => { try { return .64 + .36 * clamp(PLACES.filter(q => SAVE.done && SAVE.done[q.id]).length / PLACES.length, 0, 1); } catch (e) { return 1; } };
 // pose the rig: speed (0..1), airborne, t = time
 function poseSquatch(S, dt, t, speed, airborne, vy) {
   const e = x => Math.min(1, dt * x), ss = (a, b, x) => { const u = clamp((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
@@ -1381,28 +1383,33 @@ function poseSquatch(S, dt, t, speed, airborne, vy) {
   S.lookT = (S.lookT ?? 1) - dt; if (S.lookT < 0) { S.lookT = 1.5 + Math.random() * 3.5; S.lookTo = Math.random() < .35 ? 0 : (Math.random() - .5) * 1.3; }
   S.lookY = lerp(S.lookY || 0, (S.lookTo || 0) * idle + S.turn * .4 * moving, e(3.5));
   S.fidT = (S.fidT ?? 6 + Math.random() * 6) - dt * (idle > .9 ? 1 : 0); if (idle < .5) S.fid = 0;
-  if (S.fidT < 0) { S.fidT = 7 + Math.random() * 7; S.fid = 1.6; S.fidK = Math.random() < .5 ? 0 : 1; }
+  // Squatchy himself has more to do: scratch his head, scratch his back, a big stretch, a side bend, a few jumping jacks; and left alone long enough, he sits down
+  const me = typeof squatchy !== 'undefined' && S === squatchy && typeof P !== 'undefined' && P.mode === 'walk' && P.grounded && !P.climbing && !P.swimming && !P.mantle;
+  S.idleFor = idle > .9 && me && !(S.talk > 0) ? (S.idleFor || 0) + dt : 0; const sitting = S.idleFor > 24; S.sitK = lerp(S.sitK || 0, sitting ? 1 : 0, e(sitting ? 2.5 : 9)); const sit = S.sitK;
+  if (S.fidT < 0) { const kinds = me ? [0, 2, 1, 4, 3] : [0, 1]; S.fidN = ((S.fidN ?? -1) + 1 + (Math.random() < .3 ? 1 : 0)) % kinds.length; S.fidK = kinds[S.fidN]; S.fidD = [1.6, 1.8, 2.4, 2.6, 2.6][S.fidK]; S.fid = S.fidD; S.fidT = S.fidD + (me ? 2.5 + Math.random() * 3 : 7 + Math.random() * 7); if (sitting && S.fidK > 2) S.fid = 0; }
   if (S.fid > 0) S.fid -= dt;
-  const fu = S.fid > 0 ? Math.sin(clamp(1 - S.fid / 1.6, 0, 1) * Math.PI) : 0, scratch = S.fidK === 0 ? fu : 0, stretch = S.fidK === 1 ? fu : 0;
+  const fp = S.fid > 0 ? clamp(1 - S.fid / (S.fidD || 1.6), 0, 1) : 0, fu = S.fid > 0 ? Math.sin(fp * Math.PI) : 0, fe = S.fid > 0 ? clamp(Math.min(fp, 1 - fp) * 6, 0, 1) : 0, scratch = S.fidK === 0 ? fu : 0, stretch = S.fidK === 1 ? fu : 0;
+  const back = S.fidK === 2 ? fe : 0, jack = S.fidK === 3 ? fe : 0, jo = jack * (.5 - .5 * Math.cos(fp * Math.PI * 8)), bend = S.fidK === 4 ? fe * Math.sin(fp * Math.PI * 2) : 0, bendUp = S.fidK === 4 ? fe : 0;
   if (S.talk > 0) S.talk -= dt; const talk = S.talk > 0 ? 1 : 0;
   if (S.wave > 0) S.wave -= dt; const wv = S.wave > 0 ? Math.sin(clamp(S.wave / 1.6, 0, 1) * Math.PI) : 0;
   // legs: a real stride, knees lifting on the swing; tucked on the way up, reaching for the ground on the way down
-  S.legs[0].rotation.x = s1 * amp * .95 + rise * -.75 + fall * -.2; S.legs[1].rotation.x = -s1 * amp * .95 + rise * -.35 + fall * .3;
+  S.legs[0].rotation.x = s1 * amp * .95 + rise * -.75 + fall * -.2 - sit * 1.45; S.legs[1].rotation.x = -s1 * amp * .95 + rise * -.35 + fall * .3 - sit * 1.4;
+  S.legs.forEach((l, i) => { l.rotation.z = (i ? 1 : -1) * (jo * .5 + sit * .22); });
   S.legs.forEach((l, i) => { if (l.knee) l.knee.rotation.x = .08 + Math.max(0, Math.sin(ph + (i ? Math.PI : 0) + .9)) * (.75 + run * .7) * moving * w + rise * (i ? .9 : 1.3) + fall * .35 + Math.sin(S.squash * Math.PI) * .5; });
   // arms: swing against the legs, elbows tucked when running; up on a jump, out wide and flapping on a fall
   const armUp = Math.max(rise * .95, cheer), flap = fall * (.75 + Math.sin(t * 17) * .13);
   const wave = cheer ? Math.sin(t * 14) * .2 : 0;
   S.arms.forEach((a, i) => {
     const s = i ? 1 : -1, mine = i === 1;
-    a.rotation.x = (i ? s1 : -s1) * amp * (.65 + run * .45) + Math.sin(t * 1.1 + i * 2) * .05 * idle - talk * (.55 + Math.sin(t * 6 + i * 2.2) * .22) - (mine ? scratch * 2.25 + wv * 2.5 : 0) - stretch * .3;
-    a.rotation.z = s * (armUp * 1.25 + flap + wave * s + .04 * Math.sin(t * 2) + stretch * 2.1 + (mine ? wv * (.35 + Math.sin(t * 11) * .3) : 0) - (a.hand ? .4 * (1 - Math.max(armUp, flap, stretch)) : 0));   // arms hang a little closer to his sides
-    if (a.elbow) a.elbow.rotation.x = -(.18 + run * .95 * moving * w + sp * .25 * w + Math.max(0, (i ? s1 : -s1)) * .45 * moving + rise * .5 + fall * .25 + cheer * .3 + talk * .9 + (mine ? scratch * (1.75 + Math.sin(t * 16) * .12) + wv * .5 : 0));
+    a.rotation.x = (i ? s1 : -s1) * amp * (.65 + run * .45) + Math.sin(t * 1.1 + i * 2) * .05 * idle - talk * (.55 + Math.sin(t * 6 + i * 2.2) * .22) - (mine ? scratch * 2.25 + wv * 2.5 : 0) - stretch * .3 + (mine ? 0 : back * (.95 + Math.sin(t * 15) * .1)) - sit * .55 * (1 - scratch);
+    a.rotation.z = s * (armUp * 1.25 + flap + wave * s + .04 * Math.sin(t * 2) + stretch * 2.1 + jo * 2.5 + bendUp * (bend * s > 0 ? .3 : 2.4) + (mine ? wv * (.35 + Math.sin(t * 11) * .3) : 0) - (a.hand ? .4 * (1 - Math.max(armUp, flap, stretch, jo, bendUp)) : 0));   // arms hang a little closer to his sides
+    if (a.elbow) a.elbow.rotation.x = -(.18 + run * .95 * moving * w + sp * .25 * w + Math.max(0, (i ? s1 : -s1)) * .45 * moving + rise * .5 + fall * .25 + cheer * .3 + talk * .9 + (mine ? scratch * (1.75 + Math.sin(t * 16) * .12) + wv * .5 : back * (2.1 + Math.sin(t * 15) * .25)) + sit * .5);
   });
   // body: two bobs a stride, lean into speed and turns, rock the hips, settle when standing
   const lean = ((.04 + run * .17) * moving + S.accL * .2) * w;
-  S.model.position.y = (.5 - .5 * Math.cos(2 * ph)) * (.05 + run * .09) * moving * w + (cheer ? Math.abs(Math.sin(t * 7)) * .3 : 0) + stretch * .06;
-  S.model.rotation.x = lean + S.air * clamp(-vy * .012, -.14, .14) - stretch * .1;
-  S.model.rotation.z = (-S.turn * .24 * moving + s1 * .04 * moving * (1 - run * .5)) * w + Math.sin(t * .55) * .025 * idle;
+  S.model.position.y = (.5 - .5 * Math.cos(2 * ph)) * (.05 + run * .09) * moving * w + (cheer ? Math.abs(Math.sin(t * 7)) * .3 : 0) + stretch * .06 + jack * Math.abs(Math.sin(fp * Math.PI * 8)) * .32 - sit * .56;
+  S.model.rotation.x = lean + S.air * clamp(-vy * .012, -.14, .14) - stretch * .1 + back * .14 - sit * .14;
+  S.model.rotation.z = (-S.turn * .24 * moving + s1 * .04 * moving * (1 - run * .5)) * w + Math.sin(t * .55) * .025 * idle + bend * .32;
   S.torso.scaling.y = 1 + Math.sin(t * 2.2) * .018 * (1 - sp) + stretch * .05;
   S.head.rotation.z = Math.sin(t * 1.3) * .05 * idle - S.turn * .1 * moving + scratch * .18;
   S.head.rotation.x = -lean * .6 - rise * .2 + fall * .15 + (talk ? Math.sin(t * 7) * .07 : 0) - stretch * .3;
@@ -10235,7 +10242,7 @@ function climbGlidePose(dt, t) {
     } else {
     // hang just off the rock and bob up with every pull
     const lean = -.1, WALL = .6;
-    S.root.position.x -= fx * .15 * k; S.root.position.z -= fz * .15 * k; S.root.position.y += Math.sin(t * 2.2) * .012 * k;
+    { const off = .15 - (1 - S.root.scaling.x) * .6; S.root.position.x -= fx * off * k; S.root.position.z -= fz * off * k; } S.root.position.y += Math.sin(t * 2.2) * .012 * k;   // a smaller Squatchy hangs closer in, so his hands still reach the rock
     PIVOT.rotation.x += lean * k; PIVOT.rotation.y += P.lookDn * .3 * k;
     S.head.rotation.x = lerp(S.head.rotation.x, lerp(-.55, .45, P.lookDn), k); S.head.rotation.y = (P.lookDn * .9 + clamp(P.climbSide || 0, -1, 1) * .5 * (1 - P.lookDn)) * k;
     // hands and feet stay planted where they grip; as his body moves, each one in turn lets go and reaches for a new hold
@@ -10739,6 +10746,7 @@ function render(dt) {
   const spd = state === 'play' && P.mode === 'walk' ? Math.hypot(P.vx, P.vz) / MAXV : 0;
   if (state === 'win') squatchy.cheer = .5;
   poseSquatch(squatchy, dt, t, P.swimming ? Math.max(.5, spd) : spd, !P.grounded && P.mode === 'walk' && !P.swimming, P.vy);
+  squatchy.root.scaling.setAll(squatchSize());
 
   // riding stands sideways on the board, like a real snowboarder, and leans into turns
   const sx = ride ? clamp(moveInput(null).sx || 0, -1, 1) : 0;
