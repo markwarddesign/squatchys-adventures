@@ -6613,6 +6613,7 @@ function canyonLair() {
   const PU = -7.7, PV = -9.6; L(BABYLON.MeshBuilder.CreateTorus('padPipe', { diameter:2, thickness:.34, tessellation:14 }, scene), -8.12, LH + 1, PV, stone).rotation.z = Math.PI / 2; L(cylT(1.8, 1.8, .2, 14, mat('#070707', { unlit:true })), -8.2, LH + 1, PV).rotation.z = Math.PI / 2;
   // one low warm light for the whole lounge
   let pl = null; if (!LOW_END) { pl = new BABYLON.PointLight('padFire', new V3(fx, F + LH + 1.8, zc - 10), scene); pl.diffuse = hex('#ffa860'); pl.specular = C3.Black(); pl.range = 15; pl.intensity = .7; pl.includedOnlyMeshes = lit; LV.disposables.push(pl); }
+  caveDark(lit, [[fx, F + 5, zc + 12, '#9cc4d8', 1.2, 26], [fx - 12, F + 4, zc + 3, '#7dffb0', .7, 14]]);   // only a little daylight gets in past the falls
   let found = !!(SAVE.secrets && SAVE.secrets.pad), told = {}, pipe = null, pipeCool = 0;
   const go = (x, y, z, face) => { Object.assign(P, { x, y, z, vx:0, vy:0, vz:0, face, climbing:false, grounded:false }); camTgt.set(x, y + 1, z); yaw = face + Math.PI; };
   LV.anims.push(dt => { const du = P.x - fx, dv = P.z - zc, d = Math.hypot(du, dv), t = LV.t; pipeCool -= dt || .016;
@@ -7759,6 +7760,10 @@ function buildCanyon() {
 /* ---- Squatchy's big hideout behind Shoshone Falls: swim in through the thin patch at the foot of the middle veil. One whole wall is the back of
    the falls. Inside: a fire pit, a huge couch and Squatch TV, a hot tub, a loft bedroom up the stairs with a trampoline under it, a snack bar,
    arcade machines, a hammock, his trophy wall, glowing crystals and strings of lights ---- */
+// a cave is dark: its meshes take no sun or sky light, only their own faint glow and the lamps put in there
+function caveDark(ms, lamps) { ms.forEach(m => { sun.excludedMeshes.push(m); hemi.excludedMeshes.push(m); });
+  LV.disposables.push({ dispose() { const s = new Set(ms); sun.excludedMeshes = sun.excludedMeshes.filter(m => !s.has(m)); hemi.excludedMeshes = hemi.excludedMeshes.filter(m => !s.has(m)); } });
+  return (lamps || []).slice(0, LOW_END ? 2 : 4).map(([x, y, z, c, k, rg], i) => { const l = new BABYLON.PointLight('caveL' + i, new V3(x, y, z), scene); l.diffuse = hex(c); l.specular = C3.Black(); l.intensity = k; l.range = rg; l.includedOnlyMeshes = ms; LV.disposables.push(l); return l; }); }
 function canyonHideout(door) {
   const SX = door.x + 40, SZ = door.z, SY = 320, W = 22, D = 15, CEIL = 14, r = rng(4242), rr = (a, b) => a + r() * (b - a);
   const inn = new BABYLON.TransformNode('hideout', scene); inn.parent = LV.root; const out = new BABYLON.TransformNode('hideDoor', scene); out.parent = LV.root;
@@ -7779,7 +7784,7 @@ function canyonHideout(door) {
     for (let i = 0; i < 46; i++) { const sd = i % 3, b = sphere(rr(2, 4.5), 6), lx = sd === 2 ? W : rr(-W, W), ly = rr(0, CEIL), lz = sd === 0 ? -D : sd === 1 ? D : rr(-D, D); b.position.set(SX + lx, SY + ly, SZ + lz); b.scaling.y = rr(.6, 1.3); if (ly < 7.5 && ((sd === 0 && lx > -20 && lx < 22) || (sd === 1 && lx > -11) || sd === 2)) { b.dispose(); continue; } bits.push(b); }   // lumpy rock on the walls
     const m = BABYLON.Mesh.MergeMeshes(bits, true, true); m.material = rockLt; m.parent = inn; m.isPickable = false; }
   // ---- the way in: a cave right behind the falls, a long winding passage deep into the rock, then zigzag stairs carved in the stone up into the room
-  { const B = -12, CH = 5.6, RC = [[-62, -50, -6, 6], [-50, -40, -2, 2], [-44, -40, 2, 12], [-44, -28, 12, 16], [-32, -28, -4, 12], [-32, -18, -8, -4], [-22, -18, -4, 8]], WELL = [-22, -18, 8, 14.5];
+  { const c0 = inn.getChildMeshes().length, B = -12, CH = 5.6, RC = [[-62, -50, -6, 6], [-50, -40, -2, 2], [-44, -40, 2, 12], [-44, -28, 12, 16], [-32, -28, -4, 12], [-32, -18, -8, -4], [-22, -18, -4, 8]], WELL = [-22, -18, 8, 14.5];
     const caveM = mat('#4a423b', { emit:'#1c1815' }), floorM = mat('#5c5249', { emit:'#1a1613' }), stepM = mat('#8a7d6e', { emit:'#262019' }), stepD = mat('#75695b', { emit:'#221c16' });
     const walk = new Set(), key = (i, j) => i + ',' + j, cell = (x, z) => [Math.round((x + 62) / 2), Math.round((z + 8) / 2)];
     RC.forEach(([x0, x1, z0, z1]) => { put(box(x1 - x0, .4, z1 - z0, floorM), (x0 + x1) / 2, B - .2, (z0 + z1) / 2); solid((x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2, B, B - 1); put(box(x1 - x0 + 1, .6, z1 - z0 + 1, caveM), (x0 + x1) / 2, B + CH + .3, (z0 + z1) / 2).isPickable = true;
@@ -7807,6 +7812,8 @@ function canyonHideout(door) {
       put(box(2, 12.1, .5, caveM), -19, B + 5.8, 7.75).isPickable = true; solid(-19, 7.75, 1, .25, -.4, B - 1, { noClimb:true }); put(box(2, 8, .5, caveM), -21, B + 7.8, 7.75).isPickable = true; solid(-21, 7.75, 1, .25, -.4, B + 3.6, { noClimb:true });
       [[-21.7, 12, B + 4.6], [-18.3, 10.5, B + 7.6], [-21.7, 10.5, B + 10.4]].forEach(([x, z, y], k) => { const c = put(cylT(0, .5, 1, 6, mat(['#b48cff', '#6fe8ff', '#ffd86a'][k], { unlit:true })), x, y, z); c.rotation.z = x < -20 ? -1.2 : 1.2; });
       put(box(.14, 1, 4.1, stepD), -17.95, .5, 11.25); put(box(2.1, 1, .14, stepD), -19, .5, 13.4); solid(-17.95, 11.25, .1, 2.05, 1, 0); solid(-19, 13.4, 1.05, .1, 1, 0); }   // a rail round the stair hole in the room
+    { const lamps = caveDark(inn.getChildMeshes().slice(c0), [[SX - 57, SY + B + 3, SZ, '#a8dcf0', 1, 22], [SX - 20, SY + B + 7, SZ + 11.25, '#ffc880', .9, 17], [SX - 42, SY + B + 3.4, SZ + 10, '#6fe8ff', 1.1, 18], [SX - 29, SY + B + 3.4, SZ + 1, '#ff8ad8', 1, 18]]);
+      LV.anims.push(() => { if (LV.inHide && lamps[0]) lamps[0].intensity = 1 + Math.sin(LV.t * 5) * .08 + Math.sin(LV.t * 2.3) * .06; }); }
     label([['up to the hideout ↑', .55]], 3.2, .6, '#3d3833', '#ffe27a', -20, B + 4.2, 7.45, 0); }
   // the falls wall: you are looking at the back of Shoshone Falls, with the daylight coming through the water
   { put(box(.1, 11, 19, glow('#cfeef8')), -W - 1.3, 5.3, 0).isPickable = true;
