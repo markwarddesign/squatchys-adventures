@@ -262,6 +262,13 @@
   body.touch #quest:not(.open) li:not(:first-child) { display:none; }
   body.touch #quest:not(.open) b::after { content:' ▾'; color:#b09070; font-size:.85em; }
   body.touch #quest.open b::after { content:' ▴'; color:#b09070; font-size:.85em; }
+  /* everywhere: the list stays folded to one line (the next job) and opens on a tap, a click or Tab */
+  #quest { pointer-events:auto; cursor:pointer; }
+  #questN { display:block; font-style:normal; font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #questN u { text-decoration:none; color:#8a6a4a; font-weight:600; margin-left:8px; }
+  #quest.open { z-index:8; }
+  #quest.open #questN, #quest:not(.open) b, #quest:not(.open) ul { display:none; }
+  #quest:not(.open) { width:auto; max-width:min(300px, 46vw); padding:5px 12px; border-radius:14px; opacity:.88; }
   @media (max-height:520px) {
     body.touch #toast { top:auto; bottom:calc(10px + env(safe-area-inset-bottom)); max-width:max(280px, calc(100vw - 520px)); font-size:15px; padding:7px 14px; border-radius:14px; }
     #banner { top:30%; } #banner b { font-size:34px; } #banner span { font-size:14px; }
@@ -279,7 +286,7 @@
     body.touch .round { width:40px; height:40px; font-size:16px; } body.touch #camBtn { width:40px; padding:0; border-radius:50%; } body.touch #camBtn span { display:none; }
     body.touch #quest:not(.open) { max-width:170px; } body.touch #quest:not(.open) b { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     body.touch #quest:not(.open) li { display:none; } body.touch #quest:not(.open) { width:auto; max-width:62vw; } body.touch #quest:not(.open) b { margin:0; }
-    body.touch #quest { z-index:4; top:calc(62px + env(safe-area-inset-top)); bottom:auto; right:calc(10px + env(safe-area-inset-right)); width:min(250px, 62vw); padding:6px 10px; font-size:12px; border-radius:12px; }
+    body.touch #quest { z-index:4; top:calc(100px + env(safe-area-inset-top)); bottom:auto; right:calc(10px + env(safe-area-inset-right)); width:min(250px, 62vw); padding:6px 10px; font-size:12px; border-radius:12px; }
     body.touch #quest b { font-size:13px; }
     body.touch #toast { top:auto; bottom:calc(240px + env(safe-area-inset-bottom)); font-size:15px; padding:8px 14px; max-width:92vw; }
     #banner b { font-size:40px; }
@@ -305,7 +312,7 @@
 <div id="meter"><span id="meterL">Rocket</span><i></i><i></i><i></i></div>
 <div id="fade"></div>
 <div id="flash"></div>
-<div id="quest"><b id="questT"></b><ul id="questL"></ul></div>
+<div id="quest"><i id="questN"></i><b id="questT"></b><ul id="questL"></ul></div>
 <div id="talk"><div id="talkPic"></div><div class="tx"><b id="talkName"></b><p id="talkText"></p></div><span id="talkNext">tap ▶</span></div>
 
 <div id="stickHint">move</div>
@@ -6979,7 +6986,7 @@ function canyonLife(H) {
     const hideCops = () => { folk.forEach(c => { if (!c.cop) return; c.live = false; root(0, -999, 0, 0, 0, .001).copyToArray(pBuf.body, c.i * 16); ['legL', 'legR', 'armL', 'armR'].forEach(k => mR.copyToArray(pBuf[k], c.i * 16)); }); HT.hats.forEach(h => h.setEnabled(false)); };
     HT.calm = v => { HT.state = 'calm'; HT.v = v; HT.lost = 0; hideCops(); };
     // the meter at the top of the screen
-    const hud = document.createElement('div'); hud.style.cssText = 'position:fixed;left:50%;top:66px;transform:translateX(-50%);width:230px;height:26px;border-radius:14px;background:rgba(24,18,12,.6);border:2px solid #e8c36a;overflow:hidden;z-index:6;display:none;font:800 13px/22px system-ui,sans-serif;color:#fff;text-align:center;pointer-events:none;text-shadow:0 1px 2px #000';
+    const hud = document.createElement('div'); hud.style.cssText = 'position:fixed;left:50%;top:' + (innerWidth <= 700 && innerHeight > 520 ? 138 : innerWidth < 1000 ? 104 : 66) + 'px;transform:translateX(-50%);width:230px;height:26px;border-radius:14px;background:rgba(24,18,12,.6);border:2px solid #e8c36a;overflow:hidden;z-index:6;display:none;font:800 13px/22px system-ui,sans-serif;color:#fff;text-align:center;pointer-events:none;text-shadow:0 1px 2px #000';
     hud.innerHTML = '<i style="position:absolute;left:0;top:0;bottom:0;width:0;background:#e8a23a;transition:width .15s"></i><b style="position:relative"></b>'; document.body.appendChild(hud); const bar = hud.firstChild, lab = hud.lastChild; let shown = '';
     HT.draw = (hidden, seers) => { const on = state === 'play' && (HT.v > .02 || HT.state === 'hunt' || HT.wear || HT.chased || HT.inSpot), hunt = HT.state === 'hunt' || !!HT.chased;
       const txt = HT.chased && !HT.pow ? (hidden ? '🔬 Hiding from Squatch Watch...' : '🔬 Squatch Watch is after you!') : HT.pow ? (HT.pow.k === 'ghost' ? '👻 Invisible! ' : '📷 Too blurry to see! ') + Math.ceil(HT.pow.t) : hunt ? (hidden ? '🚨 Hiding... stay put' : '🚨 Police! Get out of sight') : HT.inSpot ? (HT.inSpot === 'bin' ? '🗑 Hidden in the dumpster' : '🌿 Hidden in the hedge') : hidden && HT.wear ? (HT.wear === 'bush' ? '🌳 Just a bush' : '📦 Just a box') : seers ? '😱 Spotted!' : HT.wear === 'coat' ? '🎩 In disguise' : HT.wear ? 'Hold still when they look' : '👀 They\'re talking about you', key = (on || HT.pow ? 1 : 0) + txt + (HT.chased ? 'c' : '') + (HT.wear || '') + Math.round(HT.v * 40) + hunt;
@@ -9718,7 +9725,9 @@ const tb = $('trickBtn');
 tb.addEventListener('pointerdown', e => { e.preventDefault(); initAudio(); input.trickPressed = true; input.trickHeld = true; tb.classList.add('on'); try { tb.setPointerCapture(e.pointerId); } catch (_) {} });
 ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => tb.addEventListener(t, () => { input.trickHeld = false; tb.classList.remove('on'); }));
 let questShut = 0;
-$('quest').addEventListener('pointerdown', e => { if (!isTouch) return; e.stopPropagation(); const q = $('quest'); q.classList.toggle('open'); clearTimeout(questShut); if (q.classList.contains('open')) questShut = setTimeout(() => q.classList.remove('open'), 6000); });   // a peek at the whole list, then it folds away again
+const questPeek = () => { const q = $('quest'); q.classList.toggle('open'); clearTimeout(questShut); if (q.classList.contains('open')) questShut = setTimeout(() => q.classList.remove('open'), 8000); };
+$('quest').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); questPeek(); });
+addEventListener('keydown', e => { if (e.code === 'Tab' && document.body.classList.contains('playing')) { e.preventDefault(); if (!e.repeat) questPeek(); } });   // a peek at the whole list, then it folds away again
 ['gesturestart', 'gesturechange', 'dblclick', 'contextmenu'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive:false }));
 function readGamepad() {
   const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(g => g) : null;
@@ -11156,6 +11165,8 @@ function renderQuest() {
   else { $('quest').style.display = 'none'; return; }
   const key = title + JSON.stringify(rows); if (key === lastQuest) return; lastQuest = key;
   $('quest').style.display = ''; $('questT').textContent = title;
+  const left = rows.filter(r => !r.done), nx = left.find(r => !r.side) || left[0];
+  $('questN').innerHTML = (nx ? nx.text : title + ' ✓') + (rows.length > 1 ? `<u>${rows.length - left.length}/${rows.length} ▾</u>` : '');
   $('questL').innerHTML = rows.map(r => `<li class="${r.done ? 'done' : ''} ${r.side ? 'side' : ''}">${r.text}</li>`).join('');
 }
 function hud(dt) {
