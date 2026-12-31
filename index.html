@@ -6971,12 +6971,13 @@ function canyonLife(H) {
   const SHIRT = ['#d6423a', '#2f6fb5', '#e8b13a', '#3f8f5a', '#f2f0e8', '#7a4fa8', '#c8323c', '#2a9aa8', '#d85a8a', '#4a4f58', '#9fc94a', '#f4d35e'].map(hex), PANTS = ['#2c3a5a', '#3a3a3c', '#6a5a44', '#1e2430', '#4f5f3a', '#7a6a58', '#28405f'].map(hex), SHOE = hex('#2a2422'), EYE = hex('#1a1614');
   const NCOP = 3, NCREW = 3, NPP = (LOW_END ? 12 : 30) + NCOP + NCREW;   // the last three are police officers, who only turn out when somebody rings them
   const torsoA = acc(), headA = acc(), hairA = acc(), legA = acc(), armA = acc();
-  tube(torsoA, 0, 0, .76, 1.08, .2, .15, .19, .14, WHITE, 10); tube(torsoA, 0, 0, 1.08, 1.33, .19, .14, .22, .145, WHITE, 10); ball(torsoA, 0, 1.33, 0, .22, .08, .145, WHITE, 10, 3, 0, Math.PI / 2);   // waist, chest, shoulders
-  ball(torsoA, 0, .76, 0, .2, .07, .15, WHITE, 10, 3, Math.PI / 2, Math.PI); [-1, 1].forEach(s => ball(torsoA, s * .245, 1.26, 0, .09, .12, .09, WHITE, 8, 4));   // the hem and the two sleeves
-  tube(headA, 0, 0, 1.35, 1.46, .065, .065, .065, .065, WHITE, 8); ball(headA, 0, 1.62, 0, .19, .2, .19, WHITE, 12, 8); [-1, 1].forEach(s => { ball(headA, s * .072, 1.64, .172, .026, .034, .014, EYE, 6, 4); ball(headA, s * .192, 1.61, 0, .026, .045, .036, WHITE, 6, 4); }); ball(headA, 0, 1.585, .186, .024, .02, .022, WHITE, 6, 4);
-  ball(hairA, 0, 1.64, -.014, .205, .215, .208, WHITE, 12, 5, 0, Math.PI * .46); ball(hairA, 0, 1.62, -.05, .2, .2, .185, WHITE, 12, 5, Math.PI * .2, Math.PI * .72);
-  tube(legA, 0, 0, -.74, 0, .08, .085, .1, .105, WHITE, 8); ball(legA, 0, 0, 0, .1, .05, .105, WHITE, 8, 3, 0, Math.PI / 2); bx(legA, -.085, .085, -.8, -.7, -.1, .2, SHOE, .012, .01, .06);
-  tube(armA, 0, 0, -.5, 0, .052, .052, .066, .066, WHITE, 8); ball(armA, 0, -.54, 0, .062, .07, .062, WHITE, 8, 4);
+  // chunky, friendly, toy-like people: a big round head with a proper face, a soft bean of a body, sturdy legs and real shoes
+  tube(torsoA, 0, 0, .7, .98, .235, .18, .215, .165, WHITE, 12); tube(torsoA, 0, 0, .98, 1.28, .215, .165, .25, .175, WHITE, 12); ball(torsoA, 0, 1.28, 0, .25, .1, .175, WHITE, 12, 4, 0, Math.PI / 2);   // hips, chest, shoulders
+  ball(torsoA, 0, .7, 0, .235, .06, .18, WHITE, 12, 3, Math.PI / 2, Math.PI); [-1, 1].forEach(s => ball(torsoA, s * .258, 1.235, 0, .1, .135, .1, WHITE, 8, 4));   // the hem and the two sleeves
+  tube(headA, 0, 0, 1.33, 1.42, .075, .075, .07, .07, WHITE, 8); ball(headA, 0, 1.6, 0, .235, .235, .225, WHITE, 14, 10); [-1, 1].forEach(s => { ball(headA, s * .088, 1.615, .198, .034, .047, .02, EYE, 8, 5); ball(headA, s * .232, 1.59, 0, .034, .055, .04, WHITE, 6, 4); }); ball(headA, 0, 1.562, .22, .027, .023, .025, WHITE, 6, 4); ball(headA, 0, 1.512, .204, .05, .011, .012, EYE, 8, 3);   // neck, head, eyes, ears, nose, a small smile
+  ball(hairA, 0, 1.625, -.02, .252, .25, .245, WHITE, 14, 6, 0, Math.PI * .44); ball(hairA, 0, 1.6, -.07, .249, .24, .2, WHITE, 14, 6, Math.PI * .18, Math.PI * .72); ball(hairA, .05, 1.795, .125, .14, .06, .1, WHITE, 8, 4);   // crown, back and sides, a swoop of fringe
+  tube(legA, 0, 0, -.7, 0, .085, .09, .115, .12, WHITE, 8); ball(legA, 0, 0, 0, .115, .06, .12, WHITE, 8, 3, 0, Math.PI / 2); ball(legA, 0, -.72, .05, .1, .075, .17, SHOE, 8, 5);
+  tube(armA, 0, 0, -.46, 0, .058, .058, .075, .075, WHITE, 8); ball(armA, 0, -.51, 0, .075, .085, .075, WHITE, 8, 5);
   const pMesh = { torso:mk('pTorso', torsoA, true), head:mk('pHead', headA, false), hair:mk('pHair', hairA, false), legL:mk('pLeg', legA, false), legR:mk('pLeg', legA, false), armL:mk('pArm', armA, false), armR:mk('pArm', armA, false) };
   const pBuf = { body:new Float32Array(NPP * 16), legL:new Float32Array(NPP * 16), legR:new Float32Array(NPP * 16), armL:new Float32Array(NPP * 16), armR:new Float32Array(NPP * 16) };
   const pCol = { shirt:new Float32Array(NPP * 4), skin:new Float32Array(NPP * 4), hair:new Float32Array(NPP * 4), pants:new Float32Array(NPP * 4) };
