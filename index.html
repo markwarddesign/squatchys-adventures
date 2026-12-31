@@ -6935,7 +6935,7 @@ function canyonLife(H) {
   // =============== people ===============
   const SKIN = ['#f1c9a5', '#e0ac7e', '#c68a5c', '#9a643c', '#6e4526', '#f6d7bd'].map(hex), HAIR = ['#2a1c14', '#4a3020', '#8a5a2c', '#c9a15a', '#18181a', '#9a9a98', '#7a2c18'].map(hex);
   const SHIRT = ['#d6423a', '#2f6fb5', '#e8b13a', '#3f8f5a', '#f2f0e8', '#7a4fa8', '#c8323c', '#2a9aa8', '#d85a8a', '#4a4f58', '#9fc94a', '#f4d35e'].map(hex), PANTS = ['#2c3a5a', '#3a3a3c', '#6a5a44', '#1e2430', '#4f5f3a', '#7a6a58', '#28405f'].map(hex), SHOE = hex('#2a2422'), EYE = hex('#1a1614');
-  const NPP = LOW_END ? 12 : 30;
+  const NCOP = 3, NPP = (LOW_END ? 12 : 30) + NCOP;   // the last three are police officers, who only turn out when somebody rings them
   const torsoA = acc(), headA = acc(), hairA = acc(), legA = acc(), armA = acc();
   tube(torsoA, 0, 0, .76, 1.08, .2, .15, .19, .14, WHITE, 10); tube(torsoA, 0, 0, 1.08, 1.33, .19, .14, .22, .145, WHITE, 10); ball(torsoA, 0, 1.33, 0, .22, .08, .145, WHITE, 10, 3, 0, Math.PI / 2);   // waist, chest, shoulders
   ball(torsoA, 0, .76, 0, .2, .07, .15, WHITE, 10, 3, Math.PI / 2, Math.PI); [-1, 1].forEach(s => ball(torsoA, s * .245, 1.26, 0, .09, .12, .09, WHITE, 8, 4));   // the hem and the two sleeves
@@ -6951,12 +6951,80 @@ function canyonLife(H) {
   const walkS = samples(walks, 14), folk = [];
   const setP = (buf, i, c) => { buf[i * 4] = c.r; buf[i * 4 + 1] = c.g; buf[i * 4 + 2] = c.b; buf[i * 4 + 3] = 1; };
   const place = (f, lo, hi) => { const q = pick(walkS, lo, hi); f.L = q[0]; f.s = q[1]; f.k = 0; f.dir = Math.random() < .5 ? 1 : -1; f.yaw = null; };
-  if (walkS.length) for (let i = 0; i < NPP; i++) { const kid = Math.random() < .16, f = { i, v:(kid ? 1.5 : 1.15) + Math.random() * .7, sc:kid ? .8 + Math.random() * .14 : 1.2 + Math.random() * .16, ph:Math.random() * 6, wave:0, stop:0 }; place(f, 10, 190); folk.push(f);
+  if (walkS.length) for (let i = 0; i < NPP; i++) { const kid = Math.random() < .16, cop = i >= NPP - NCOP, f = cop ? { i, cop, v:5.9 + (i - NPP + NCOP) * .25, sc:1.32, ph:Math.random() * 6, x:0, z:0, yaw:0, live:false } : { i, v:(kid ? 1.5 : 1.15) + Math.random() * .7, sc:kid ? .8 + Math.random() * .14 : 1.2 + Math.random() * .16, ph:Math.random() * 6, wave:0, stop:0 }; if (!cop) place(f, 10, 190); folk.push(f);
+    if (cop) { setP(pCol.shirt, i, hex('#1f2f52')); setP(pCol.skin, i, SKIN[i % SKIN.length]); setP(pCol.hair, i, hex('#18181a')); setP(pCol.pants, i, hex('#161c2c')); continue; }
     setP(pCol.shirt, i, SHIRT[Math.floor(Math.random() * SHIRT.length)]); setP(pCol.skin, i, SKIN[Math.floor(Math.random() * SKIN.length)]); setP(pCol.hair, i, HAIR[Math.floor(Math.random() * HAIR.length)]); setP(pCol.pants, i, PANTS[Math.floor(Math.random() * PANTS.length)]); }
   [[pMesh.torso, pBuf.body, pCol.shirt], [pMesh.head, pBuf.body, pCol.skin], [pMesh.hair, pBuf.body, pCol.hair], [pMesh.legL, pBuf.legL, pCol.pants], [pMesh.legR, pBuf.legR, pCol.pants], [pMesh.armL, pBuf.armL, pCol.skin], [pMesh.armR, pBuf.armR, pCol.skin]]
     .forEach(([m, b, c]) => { m.thinInstanceSetBuffer('matrix', b, 16, false); m.thinInstanceSetBuffer('color', c, 4, true); });
   const limb = (buf, i, px, py, pz, ang, roll) => { BABYLON.Matrix.RotationYawPitchRollToRef(0, ang, roll || 0, mL); mL.setTranslationFromFloats(px, py, pz); mL.multiplyToRef(mR, mT); mT.copyToArray(buf, i * 16); };
 
+  { const HT = LV.heat = { v:0, state:'calm', lost:0, last:[0, 0], sayT:0, wear:null, hats:[], gear:null, home:null }; LV.folk = folk;
+    const navy = mat('#1a2748', { spec:.3 }), gold = mat('#e8c040', { spec:.8, emit:'#3a2c00' });
+    for (let i = 0; i < NCOP; i++) { const n = new BABYLON.TransformNode('copHat', scene); n.parent = LV.root; [[cylT(.44, .46, .13, 14, navy), 0, .02, 0], [cylT(.5, .44, .1, 14, navy), 0, .13, 0], [box(.4, .03, .26, navy), 0, -.03, .26], [box(.1, .09, .03, gold), 0, .06, .235]].forEach(([m, x, y, z]) => { m.parent = n; m.position.set(x, y, z); m.isPickable = false; }); n.setEnabled(false); HT.hats.push(n); }
+    const hideCops = () => { folk.forEach(c => { if (!c.cop) return; c.live = false; root(0, -999, 0, 0, 0, .001).copyToArray(pBuf.body, c.i * 16); ['legL', 'legR', 'armL', 'armR'].forEach(k => mR.copyToArray(pBuf[k], c.i * 16)); }); HT.hats.forEach(h => h.setEnabled(false)); };
+    HT.calm = v => { HT.state = 'calm'; HT.v = v; HT.lost = 0; hideCops(); };
+    // the meter at the top of the screen
+    const hud = document.createElement('div'); hud.style.cssText = 'position:fixed;left:50%;top:66px;transform:translateX(-50%);width:230px;height:26px;border-radius:14px;background:rgba(24,18,12,.6);border:2px solid #e8c36a;overflow:hidden;z-index:6;display:none;font:800 13px/22px system-ui,sans-serif;color:#fff;text-align:center;pointer-events:none;text-shadow:0 1px 2px #000';
+    hud.innerHTML = '<i style="position:absolute;left:0;top:0;bottom:0;width:0;background:#e8a23a;transition:width .15s"></i><b style="position:relative"></b>'; document.body.appendChild(hud); const bar = hud.firstChild, lab = hud.lastChild; let shown = '';
+    HT.draw = (hidden, seers) => { const on = state === 'play' && (HT.v > .02 || HT.state === 'hunt' || HT.wear), hunt = HT.state === 'hunt';
+      const txt = HT.pow ? (HT.pow.k === 'ghost' ? '👻 Invisible! ' : '📷 Too blurry to see! ') + Math.ceil(HT.pow.t) : hunt ? (hidden ? '🚨 Hiding... stay put' : '🚨 Police! Get out of sight') : hidden && HT.wear ? (HT.wear === 'bush' ? '🌳 Just a bush' : '📦 Just a box') : seers ? '😱 Spotted!' : HT.wear === 'coat' ? '🎩 In disguise: walk, don\'t run' : HT.wear ? 'Hold still when they look' : '👀 They\'re talking about you', key = (on || HT.pow ? 1 : 0) + txt + Math.round(HT.v * 40) + hunt;
+      if (key === shown) return; shown = key; hud.style.display = on || (HT.pow && state === 'play') ? 'block' : 'none'; lab.textContent = txt; bar.style.width = (hunt ? 100 : HT.v * 100) + '%'; bar.style.background = hunt ? '#d8342a' : '#e8a23a'; };
+    LV.disposables.push({ dispose() { hud.remove(); } });
+    // things to sneak about in: a hat, coat and dark glasses; a bush; a cardboard box. He wears them over the top; they come off with HT.strip()
+    const tan = mat('#b89a6a'), brown = mat('#5a3d28'), dark = mat('#15161a', { spec:.6 }), leaf = mat('#3f7a34'), leaf2 = mat('#56963e'), card = mat('#b98c56'), tape = mat('#8a6a3c');
+    const tan2 = mat('#a3875a'), felt = mat('#4a3324'), band = mat('#1c1512'), brass = mat('#d8b04a', { spec:.9 }), lens = mat('#0c0d10', { spec:1 }), tash = mat('#2a1a10'), scarf = mat('#b8322c'), white = mat('#fbfbf6'), pupil = mat('#111111'), twig = mat('#5a4028'), pink = mat('#f08ab0'), yel = mat('#f6d85a');
+    const leaves = ['#2f6a2c', '#3f7f34', '#56963e', '#6aa848'].map(c => mat(c));
+    const cardT = (() => { const t = new BABYLON.DynamicTexture('cardT', { width:256, height:256 }, scene, true), c = t.getContext(); c.fillStyle = '#c29a62'; c.fillRect(0, 0, 256, 256); c.strokeStyle = 'rgba(120,86,44,.28)'; c.lineWidth = 1; for (let x = 0; x < 256; x += 5) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, 256); c.stroke(); }
+      c.fillStyle = '#b02a22'; c.font = '900 30px system-ui,sans-serif'; c.textAlign = 'center'; c.fillText('FRAGILE', 128, 196); c.lineWidth = 4; c.strokeStyle = '#b02a22'; c.strokeRect(46, 164, 164, 42);
+      c.fillStyle = '#3a2c1c'; [[70, 0], [186, 0]].forEach(([x]) => { c.beginPath(); c.moveTo(x, 232); c.lineTo(x - 14, 252); c.lineTo(x + 14, 252); c.fill(); c.fillRect(x - 5, 250, 10, 0); }); c.font = '700 13px system-ui,sans-serif'; c.fillText('THIS SIDE UP', 128, 248); c.fillText('DEFINITELY NOT A BIGFOOT', 128, 150); t.update(); const m = mat('#fffdfb'); m.diffuseTexture = t; return m; })();
+    const part = (par, list) => list.forEach(([m, x, y, z, rx, ry, rz]) => { m.parent = par; m.position.set(x, y, z); if (rx || ry || rz) m.rotation.set(rx || 0, ry || 0, rz || 0); m.isPickable = false; });
+    const eyes = (par, y, z) => [-1, 1].forEach(o => { const w = sphere(.2), p = sphere(.11); w.material = white; p.material = pupil; part(par, [[w, o * .17, y, z], [p, o * .17, y, z + .07]]); });
+    const kit = { coat:S => { const g = new BABYLON.TransformNode('gear', scene), h = new BABYLON.TransformNode('gearHat', scene); g.parent = S.model; h.parent = S.head;
+        // a long belted trench coat with a turned-up collar, lapels and buttons
+        part(g, [[cylT(1.02, 1.5, 1.02, 18, tan), 0, .72, 0], [cylT(.94, 1.02, .42, 18, tan), 0, 1.44, 0], [cylT(1.5, 1.56, .06, 18, tan2), 0, .2, 0], [cylT(1.12, 1.12, .12, 18, felt), 0, 1.18, 0], [box(.2, .16, .06, brass), 0, 1.18, .57],
+          [cylT(1.2, 1.0, .2, 14, tan2), 0, 1.56, -.1], [box(.34, .5, .05, tan2), -.2, 1.42, .5, 0, 0, .5], [box(.34, .5, .05, tan2), .2, 1.42, .5, 0, 0, -.5], [box(.05, 1.0, .03, tan2), 0, .68, .66, -.2],
+          [cylT(.98, 1.04, .14, 14, scarf), 0, 1.5, .02], [box(.16, .34, .05, scarf), .2, 1.3, .56, 0, 0, -.12]]);
+        [1.02, .8, .58].forEach((y, k) => [-1, 1].forEach(o => part(g, [[sphere(.09), o * .13, y, .6 + (1.02 - y) * .23]].map(q => { q[0].material = brass; return q; }))));
+        // a pinched fedora with a band, dark glasses and a false moustache
+        part(h, [[cylT(1.34, 1.38, .05, 22, felt), 0, .43, -.04], [cylT(.74, .9, .4, 18, felt), 0, .64, -.04], [cylT(.5, .74, .1, 18, felt), 0, .88, -.04], [cylT(.93, .93, .1, 18, band), 0, .5, -.04], [box(.1, .16, .04, brass), .4, .54, .22, 0, .9],
+          [cylT(.32, .32, .05, 14, lens), -.19, .06, .46, Math.PI / 2], [cylT(.32, .32, .05, 14, lens), .19, .06, .46, Math.PI / 2], [box(.12, .04, .04, lens), 0, .08, .47], [box(.04, .04, .4, lens), -.36, .08, .28], [box(.04, .04, .4, lens), .36, .08, .28],
+          [box(.26, .09, .06, tash), -.12, -.16, .5, 0, 0, .25], [box(.26, .09, .06, tash), .12, -.16, .5, 0, 0, -.25]]); return [g, h]; },
+      // a big leafy bush he wears like a poncho, with his eyes peering out of a gap
+      bush:S => { const g = new BABYLON.TransformNode('gear', scene); g.parent = S.model; const r = rng(12);
+        for (let i = 0; i < 40; i++) { const u = (i + .5) / 40, ph = Math.acos(1 - 1.7 * u), th = i * 2.399 + r() * .5, rad = .34 + r() * .2, b = BABYLON.MeshBuilder.CreateIcoSphere('bushB', { radius:rad, subdivisions:2, flat:false }, scene); if (ph < 1.25 && Math.abs(Math.atan2(Math.sin(th), Math.cos(th))) < .45 && ph > .55) { b.dispose(); continue; }
+          b.material = leaves[i % 4]; part(g, [[b, Math.sin(ph) * Math.sin(th) * .78, 1.3 + Math.cos(ph) * 1.05, Math.sin(ph) * Math.cos(th) * .78, r() * 6, r() * 6, r() * 6]]); b.scaling.set(1, .78 + r() * .3, 1); }
+        for (let i = 0; i < 9; i++) { const th = r() * 6.283, ph = .5 + r() * 1.3, fl = sphere(.11); fl.material = i % 2 ? pink : yel; part(g, [[fl, Math.sin(ph) * Math.sin(th) * 1.08, 1.3 + Math.cos(ph) * 1.34, Math.sin(ph) * Math.cos(th) * 1.08]]); }
+        [[-.3, .5], [.35, -.4], [0, 0]].forEach(([x, z], k) => { const lf = BABYLON.MeshBuilder.CreateIcoSphere('bushL', { radius:.16, subdivisions:1 }, scene); lf.material = leaves[3]; lf.scaling.set(1, .5, 1.6); part(g, [[cylT(.03, .05, .6, 6, twig), x, 2.62, z, .3 * z, 0, -.3 * x], [lf, x * 1.25, 2.92, z * 1.25]]); });
+        const hole = sphere(.62); hole.material = pupil; hole.scaling.set(1, .55, .5); part(g, [[hole, 0, 1.78, .52]]); eyes(g, 1.8, .7); return [g]; },
+      // a delivery box with the flaps up, a hand-hole to look out of, and his feet sticking out underneath
+      box:S => { const g = new BABYLON.TransformNode('gear', scene); g.parent = S.model;
+        part(g, [[box(1.5, 1.7, 1.5, cardT), 0, 1.25, 0], [box(1.52, .12, .3, tape), 0, .42, 0], [box(.3, 1.72, 1.52, tape), 0, 1.25, 0], [box(.74, .03, 1.46, card), -.58, 2.3, 0, 0, 0, .9], [box(.74, .03, 1.46, card), .58, 2.3, 0, 0, 0, -.9], [box(1.46, .03, .74, card), 0, 2.28, -.6, -.95], [box(1.46, .03, .74, card), 0, 2.28, .6, .95],
+          [box(.78, .26, .04, pupil), 0, 1.76, .75], [box(.5, .34, .02, white), -.38, .98, .76], [box(.4, .04, .025, pupil), -.38, 1.06, .765], [box(.4, .04, .025, pupil), -.38, .98, .765], [box(.26, .04, .025, pupil), -.44, .9, .765]]); eyes(g, 1.76, .74); return [g]; } };
+    HT.strip = () => { (HT.gear || []).forEach(n => n.dispose(false, false)); HT.gear = null; HT.wear = null; };
+    HT.put = k => { HT.strip(); HT.gear = kit[k](squatchy); HT.gear.forEach(n => n.getChildMeshes().forEach(m => shadows.addShadowCaster(m))); HT.wear = k; };
+    // two bits of forest magic: moon moss turns him invisible, and the old camera makes him as blurry as every photo ever taken of a bigfoot
+    HT.unpow = () => { if (!HT.pow) return; HT.pow = null; squatchy.root.getChildMeshes().forEach(m => { m.visibility = 1; }); toast('It wore off. You can be seen again!', 2.5); };
+    HT.power = k => { HT.pow = { k, t:k === 'ghost' ? 12 : 16 }; };
+    HT.fx = () => { const p = HT.pow, R = squatchy.root, end = Math.min(1, p.t / 1.5), fl = p.t < 3 && Math.sin(p.t * 22) > 0 ? .35 : 0;
+      if (p.k === 'ghost') R.getChildMeshes().forEach(m => { m.visibility = (m.material && /^sq/.test(m.material.name) ? .035 : .14) + fl * .5; });
+      else { const j = Math.sin(performance.now() * .06), k = Math.sin(performance.now() * .043 + 1); R.getChildMeshes().forEach(m => { m.visibility = .5 + fl; }); R.scaling.x *= 1 + .5 * Math.abs(j) * end; R.scaling.z *= 1 + .4 * Math.abs(k) * end; R.position.x += j * .14 * end; R.position.z += k * .14 * end; } };
+    LV.disposables.push({ dispose() { HT.strip(); if (HT.pow) { HT.pow = null; squatchy.root.getChildMeshes().forEach(m => { m.visibility = 1; }); } } });
+    // where to find them: left lying about near three of the manholes (set out once the tunnels are dug)
+    const stands = []; let laid = false;
+    LV.anims.push(dt => { if (!laid) { if (!TUN.live || !TUN.shafts.length) return; laid = true; const SH = TUN.shafts, ks = ['coat', 'bush', 'box', 'bush', 'coat', 'ghost', 'blur', 'ghost', 'blur'], moss = mat('#7af0d8', { unlit:true, emit:'#7af0d8', alpha:.8 }), chrome = mat('#c8ccd2', { spec:.9 }), glassM = mat('#3a6a9a', { spec:.9, emit:'#0a1a2a' });
+        [1, 3, 5, 6, 8, 0, 2, 4, 7].slice(0, Math.max(5, SH.length)).forEach((n, i) => { const p = SH[n % SH.length], k = ks[i], x = p.x - p.a * 3.6 + p.b * 1.2, z = p.z - p.b * 3.6 + p.a * 1.2, y = H(x, z), g = new BABYLON.TransformNode('stand', scene); g.parent = LV.root; g.position.set(x, y, z);
+          const add = (m, px, py, pz) => { m.parent = g; m.position.set(px, py, pz); m.isPickable = false; return m; };
+          if (k === 'coat') { add(cylT(.1, .1, 2, 8, brown), 0, 1, 0); add(cylT(.7, .7, .08, 12, brown), 0, .04, 0); add(cylT(.5, .8, 1.1, 12, tan), 0, 1.2, 0); add(cylT(.9, .9, .05, 14, brown), 0, 2.02, 0); add(cylT(.48, .54, .26, 12, brown), 0, 2.16, 0); }
+          else if (k === 'bush') { const r = rng(n + 3); for (let q = 0; q < 7; q++) { const b = add(BABYLON.MeshBuilder.CreateIcoSphere('standB', { radius:.5 + r() * .25, subdivisions:1, flat:true }, scene), (r() - .5) * .9, .45 + r() * .8, (r() - .5) * .9); b.material = q % 2 ? leaf : leaf2; } }
+          else if (k === 'ghost') { add(sphere(.84), 0, 1.0, 0).material = moss; add(sphere(1.4), 0, 1.0, 0).material = mat('#7af0d8', { unlit:true, emit:'#7af0d8', alpha:.18 }); add(cylT(.5, .7, .3, 10, mat('#5a5f58')), 0, .15, 0); }
+          else if (k === 'blur') { add(cylT(.08, .08, 1, 6, dark), 0, .5, 0); add(box(.62, .42, .3, dark), 0, 1.2, 0); add(cylT(.24, .28, .22, 12, chrome), 0, 1.2, .22).rotation.x = Math.PI / 2; add(cylT(.18, .18, .02, 12, glassM), 0, 1.2, .34).rotation.x = Math.PI / 2; add(box(.16, .1, .12, chrome), .16, 1.46, 0); }
+          else { add(box(1.4, 1.4, 1.4, card), 0, .7, 0).rotation.y = .3; add(box(1.42, .08, .3, tape), 0, 1.41, 0).rotation.y = .3; }
+          stands.push({ k, x, y, z, g, cool:0, pw:k === 'ghost' || k === 'blur' }); }); LV.stands = stands; return; }
+      if (state !== 'play') return; for (const st of stands) { if (st.cool > 0) { st.cool -= dt; if (st.cool <= 0) st.g.setEnabled(true); continue; }
+        if (st.pw) { st.g.rotation.y += dt * 1.2; if (!HT.pow && P.mode === 'walk' && !P.swimming && Math.hypot(P.x - st.x, P.z - st.z) < 1.7 && Math.abs(P.y - st.y) < 1.5) { HT.power(st.k); st.g.setEnabled(false); st.cool = 60; sfx.present && sfx.present(); squatchy.cheer = .8;
+            toast(st.k === 'ghost' ? 'Moon moss! You are invisible for 12 seconds. Nobody can see you, not even the police. Go!' : 'Click! The old camera makes you as blurry as every bigfoot photo ever taken. For 16 seconds nobody can tell what you are.', 5.5); } continue; }
+        if (!HT.wear && P.mode === 'walk' && !P.swimming && Math.hypot(P.x - st.x, P.z - st.z) < 1.7 && Math.abs(P.y - st.y) < 1.5) { HT.put(st.k); st.g.setEnabled(false); st.cool = 50; sfx.present && sfx.present(); squatchy.cheer = .8;
+          toast(st.k === 'coat' ? 'A hat, a long coat and dark glasses. Walk, don\'t run, and don\'t get too close: nobody will look twice.' : st.k === 'bush' ? 'A bush! Hold still when anyone looks your way and you are just a bush. Even the police walk right past.' : 'A cardboard box! Hold still when anyone looks your way. Nobody suspects a box.', 5.5); } } }); }
   let clock = 0;
   LV.anims.push(dt0 => { const dt = Math.min(dt0, .05); clock += dt;
     // ---- the traffic
@@ -6975,17 +7043,50 @@ function canyonLife(H) {
             if (fw > 0 && fw < d.hd * CS + .9 && lat < d.hw * CS + .35 && P.y - cy < .9 && P.y - cy > -1.6) { P.vx = tmp.dx * (c.v + 4); P.vz = tmp.dz * (c.v + 4); P.vy = 7; P.grounded = false; P.onC = null; c.v = 0; c.hitT = 1.6; sfx.bonk(); squatchy.squash = 1; toast('Beep beep! Mind the traffic!', 1.6); } } } } }
     if (Math.hypot(P.x - parkAt[0], P.z - parkAt[1]) > 24) { parkAt = [P.x, P.z]; park(); }
     for (const f of fleets) { f.paint.thinInstanceBufferUpdated('matrix'); f.trim.thinInstanceBufferUpdated('matrix'); }
-    // ---- the people
-    for (const f of folk) { const pa = walks[f.L]; on(pa, f, tmp); let x = tmp.x, z = tmp.z; const px = P.x - x, pz = P.z - z, pd = Math.hypot(px, pz), y = H(x, z), meet = pd < 5 && Math.abs(P.y - y) < 2.5;
-      f.wave = lerp(f.wave, meet ? 1 : 0, Math.min(1, dt * 6)); let want = Math.atan2(tmp.dx * f.dir, tmp.dz * f.dir), sp = f.v;
-      if (meet) { want = Math.atan2(px, pz); sp = 0; }
-      if (f.yaw == null) f.yaw = want; let dy = want - f.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); f.yaw += dy * Math.min(1, dt * 7);
+    // ---- the people. Nobody waves at a bigfoot: anyone who sees him screams and runs, and enough screaming brings the police
+    const HT = LV.heat, S0 = squatchy, pspd = Math.hypot(P.vx, P.vz) / MAXV, play = state === 'play';
+    const under = (TUN.live && tunOn()) || (P.swimming && P.diving) || (inLair(P.x, P.z) && P.y < 2), still = HT.wear && HT.wear !== 'coat' && pspd < .06 && P.grounded, hidden = under || still || !!HT.pow;
+    if (HT.pow) { if (play) HT.pow.t -= dt; if (HT.pow.t <= 0) HT.unpow(); else if (HT.pow.k === 'blur' && HT.sayT <= 0 && folk.some(f => !f.cop && Math.hypot(f.x0 - P.x, f.z0 - P.z) < 9)) { HT.sayT = 4; toast(['"What IS that? I can\'t make it out..."', '"Hold still, I can\'t get it in focus!"', '"Is that a bear? A guy in a suit? A smudge?"'][Math.floor(Math.random() * 3)], 2.2); } }
+    if (!HT.home && play && P.grounded) HT.home = [P.x, P.y, P.z];
+    HT.sayT = Math.max(0, HT.sayT - dt); let seers = 0, close = false;
+    for (const f of folk) { if (f.cop) continue; const pa = walks[f.L]; on(pa, f, tmp); let x = tmp.x, z = tmp.z; f.x0 = x; f.z0 = z; const px = P.x - x, pz = P.z - z, pd = Math.hypot(px, pz), y = H(x, z), fy = f.yaw ?? 0, facing = (px * Math.sin(fy) + pz * Math.cos(fy)) / (pd || 1);
+      // how far off he gets noticed: running in the open the furthest, creeping much less, dressed up hardly at all
+      const range = HT.wear === 'coat' ? (pspd > .7 ? 9 : 2.4) : HT.wear ? 8 : pspd < .5 ? 11 : 24;
+      const sees = play && !hidden && Math.abs(P.y - y) < 6 && pd < range && (facing > .1 || pd < 4.5 || f.scare > 0);
+      if (sees) { seers++; if (pd < 3) close = true; if (!(f.scare > 0) && !HT.wear) f.shout = true; if (!HT.wear || HT.wear === 'coat') f.scare = 3.5; }
+      f.scare = Math.max(0, (f.scare || 0) - dt); const scared = f.scare > 0, meet = !scared && HT.wear === 'coat' && pd < 5 && Math.abs(P.y - y) < 2.5;
+      f.wave = lerp(f.wave, meet || scared ? 1 : 0, Math.min(1, dt * 6)); let want = Math.atan2(tmp.dx * f.dir, tmp.dz * f.dir), sp = f.v;
+      if (scared) { f.dir = px * tmp.dx + pz * tmp.dz > 0 ? -1 : 1; sp = f.v * 3.3; want = Math.atan2(tmp.dx * f.dir, tmp.dz * f.dir); } else if (meet) { want = Math.atan2(px, pz); sp = 0; }
+      if (f.shout) { f.shout = false; if (HT.sayT <= 0) { HT.sayT = 2.6; toast(['"AAAH! A monster!"', '"It\'s BIGFOOT! Run!"', '"Somebody call the police!"', '"Eeek! What IS that?!"', '"Mommy, a hairy thing!"'][Math.floor(Math.random() * 5)], 1.8); sfx.bonk && sfx.bonk(); } }
+      if (f.yaw == null) f.yaw = want; let dy = want - f.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); f.yaw += dy * Math.min(1, dt * (scared ? 12 : 7));
       f.s += sp * f.dir * dt; f.ph += sp * dt * 3.3 / f.sc; if (f.s > pa.len - .5) { f.s = pa.len - .5; f.dir = -1; } else if (f.s < .5) { f.s = .5; f.dir = 1; }
       if (pd > 240) { place(f, 60, 200); continue; }
-      const go = sp > 0 ? 1 : 0, sw = Math.sin(f.ph) * .6 * go, bob = Math.abs(Math.cos(f.ph)) * .035 * go, S = f.sc;
-      root(x, y + .1 + (.8 + bob) * 0 + bob * S, z, f.yaw, 0, S).copyToArray(pBuf.body, f.i * 16);
+      const go = sp > 0 ? 1 : 0, sw = Math.sin(f.ph) * (scared ? .95 : .6) * go, bob = Math.abs(Math.cos(f.ph)) * .035 * go, S = f.sc, flail = scared ? f.wave : 0;
+      root(x, y + .1 + bob * S, z, f.yaw, scared ? .12 : 0, S).copyToArray(pBuf.body, f.i * 16);
       limb(pBuf.legL, f.i, -.1, .8, 0, sw); limb(pBuf.legR, f.i, .1, .8, 0, -sw);
-      limb(pBuf.armL, f.i, -.275, 1.27, 0, -sw * .8, -.07); limb(pBuf.armR, f.i, .275, 1.27, 0, lerp(sw * .8, -2.7 + Math.sin(clock * 9) * .3, f.wave), lerp(.07, Math.sin(clock * 9) * .25, f.wave)); }
+      limb(pBuf.armL, f.i, -.275, 1.27, 0, lerp(-sw * .8, -2.8 + Math.sin(clock * 15) * .35, flail), lerp(-.07, -.3, flail)); limb(pBuf.armR, f.i, .275, 1.27, 0, lerp(sw * .8, -2.7 + Math.sin(clock * (scared ? 15 : 9) + 1) * .3, f.wave), lerp(.07, scared ? .3 : Math.sin(clock * 9) * .25, f.wave)); }
+    // ---- how much trouble he's in
+    if (HT.wear && play && (P.swimming || (seers && (close || HT.wear === 'coat') && HT.wear === 'coat' && pspd > .7) || (close && HT.wear === 'coat'))) { HT.strip(); toast(P.swimming ? 'Splash! There goes the disguise.' : 'Your disguise is blown!', 2.5); }
+    else if (HT.wear && HT.wear !== 'coat' && seers && HT.sayT <= 0) { HT.sayT = 4; toast(HT.wear === 'bush' ? '"Did that bush just... move?"' : '"Huh. Was that box there before?"', 2.2); }
+    if (HT.state === 'calm') { HT.v = clamp(HT.v + (seers ? dt * (HT.wear ? .1 : .2 + .09 * Math.min(seers, 3)) : -dt * (hidden ? .3 : .06)), 0, 1);
+      if (HT.v >= 1 && play) { HT.state = 'hunt'; HT.lost = 0; HT.last = [P.x, P.z]; if (HT.wear === 'coat') HT.strip(); toast('Somebody called the police! Get out of sight: a manhole, the tunnels, or stand very still in a bush.', 5); sfx.present && sfx.present();
+        folk.forEach(c => { if (!c.cop) return; const q = pick(walkS, 38, 62); c.x = q[2]; c.z = q[3]; c.live = true; c.yaw = Math.atan2(P.x - c.x, P.z - c.z); c.stuck = 0; }); } }
+    else { let seen = false, caught = false;
+      for (const c of folk) { if (!c.cop || !c.live) continue; const y = yAt(c.x, c.z), px = P.x - c.x, pz = P.z - c.z, pd = Math.hypot(px, pz), sees = play && !hidden && pd < 46 && Math.abs(P.y - y) < 9;
+        if (sees) { seen = true; HT.last = [P.x, P.z]; if (pd < 1.5 && Math.abs(P.y - y) < 2 && P.mode === 'walk' && !P.climbing) caught = true; }
+        const tx = HT.last[0] - c.x, tz = HT.last[1] - c.z, td = Math.hypot(tx, tz); let moved = false;
+        if (td > 1.2) { const base = Math.atan2(tx, tz) + (c.turn || 0), st = c.v * dt;
+          for (const a of [0, .6, -.6, 1.2, -1.2, 1.9, -1.9]) { const hd = base + a, nx = c.x + Math.sin(hd) * st, nz = c.z + Math.cos(hd) * st, lx = c.x + Math.sin(hd) * 1.1, lz = c.z + Math.cos(hd) * 1.1, ny = yAt(lx, lz);
+            if (Math.abs(ny - y) > 1.1 || ny < canyonWaterAt(lx, lz) + .2 || COL.some(k => !k.hf && !k.off && k.top > y + .7 && (k.bottom == null || k.bottom < y + 1.6) && inside(k, lx, lz, .35))) continue;
+            c.x = nx; c.z = nz; let d = hd - c.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); c.yaw += d * Math.min(1, dt * 9); moved = true; c.turn = a ? lerp(c.turn || 0, a, .5) : (c.turn || 0) * .9; break; } }
+        c.ph += (moved ? c.v : 0) * dt * 3.3 / c.sc; const sw = Math.sin(c.ph) * (moved ? .95 : 0), S = c.sc, yy = yAt(c.x, c.z);
+        root(c.x, yy + .1 + Math.abs(Math.cos(c.ph)) * .04 * (moved ? 1 : 0), c.z, c.yaw, moved ? .1 : 0, S).copyToArray(pBuf.body, c.i * 16); limb(pBuf.legL, c.i, -.1, .8, 0, sw); limb(pBuf.legR, c.i, .1, .8, 0, -sw);
+        limb(pBuf.armL, c.i, -.275, 1.27, 0, -sw * .9, -.07); limb(pBuf.armR, c.i, .275, 1.27, 0, sees && pd < 14 ? -1.5 : sw * .9, .07);
+        const hat = HT.hats[c.i - (NPP - NCOP)]; hat.setEnabled(true); hat.position.set(c.x, yy + .1 + 1.79 * S, c.z); hat.rotation.y = c.yaw; }
+      HT.lost = seen ? 0 : HT.lost + dt; if (seen && HT.sayT <= 0) { HT.sayT = 5; toast(['"Stop right there!"', '"Dispatch, we have eyes on... a very hairy suspect."', '"Hey! Come back here!"'][Math.floor(Math.random() * 3)], 2); }
+      if (caught) { HT.calm(0); respawnFade(() => { const h = HT.home || [P.x, P.y, P.z]; P.x = h[0]; P.y = h[1] + .3; P.z = h[2]; P.vx = P.vy = P.vz = 0; P.climbing = false; toast('Nabbed! ...but nobody can stay cross with those big eyes. The officers let you go. Stay out of sight this time!', 5); }); }
+      else if (HT.lost > (hidden ? 3.5 : 9)) { HT.calm(.3); SAVE.escapes = (SAVE.escapes || 0) + 1; persist(); squatchy.cheer = 1.2; toast(under ? 'Gone! They never look underground.' : 'You lost them. Phew!', 3); } }
+    HT.draw(hidden, seers);
     pMesh.torso.thinInstanceBufferUpdated('matrix'); pMesh.head.thinInstanceBufferUpdated('matrix'); pMesh.hair.thinInstanceBufferUpdated('matrix'); pMesh.legL.thinInstanceBufferUpdated('matrix'); pMesh.legR.thinInstanceBufferUpdated('matrix'); pMesh.armL.thinInstanceBufferUpdated('matrix'); pMesh.armR.thinInstanceBufferUpdated('matrix');
   });
 }
@@ -10847,7 +10948,7 @@ function render(dt) {
   }
   GEAR.flame.scaling.setAll(P.boostT > 0 ? 1.4 + Math.sin(t * 40) * .3 : .45 + Math.sin(t * 30) * .1);
   P.boostT = Math.max(0, (P.boostT || 0) - dt);
-  squatchy.root.getChildMeshes().forEach(m => { m.visibility = P.hidden ? .55 : 1; });
+  if (LV.heat && LV.heat.pow) LV.heat.fx(); else squatchy.root.getChildMeshes().forEach(m => { m.visibility = P.hidden ? .55 : 1; });
   if (LV.th.lantern) lantern.position.set(P.x, P.y + 3, P.z);
   // blob shadow
   const g = support(P.x, P.z, P.y + .05);
