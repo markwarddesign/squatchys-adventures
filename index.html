@@ -6238,6 +6238,7 @@ function canyonGrid() {
       if (wet[i]) G[i] = Math.max(G[i], t); else if (raw[i] - Lv < 3) G[i] = lerp(t, raw[i], sstep(1.5, 3, raw[i] - Lv)); }
     G.soft = b; }
   if (CANYON_TOWN) canyonBeds(G, wet);
+  canyonBench(G, wet);
   CN_G = G; G.wet = wet; G.lvl = lvl; G.near = near; return G;
 }
 const cnCell = (x, z) => Math.round(clamp(CN.OR - z / CN.CELL, 0, CN.R - 1)) * CN.C + Math.round(clamp(x / CN.CELL + CN.OC, 0, CN.C - 1));
@@ -6279,6 +6280,17 @@ function canyonRimS(x) {
 // (assets/canyon_town.json, made by tools/make_canyon_town.py). Everything is half real size across, like the ground
 const CN_BR = (() => { const a = [54.8, -7], b = [101, 224.8], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); return { a, b, L, ux:dx / L, uz:dz / L, mx:(a[0] + b[0]) / 2, mz:(a[1] + b[1]) / 2, rot:Math.atan2(dx, dz), y:1, W:13 }; })();
 const brW = (lx, lz) => [CN_BR.mx + lz * CN_BR.ux + lx * CN_BR.uz, CN_BR.mz + lz * CN_BR.uz - lx * CN_BR.ux];   // from the bridge's own frame (across, along) to the world
+// the rim trail from the lookout, under the bridge's first span and round the burger bar: [x, z, height]. It is benched into the top of the canyon slope, so the ground
+// is cut to it (canyonBench) and the level lays its paving and stone wall along the same line (cnUB gives that line a metre at a time, with the canyon-side direction)
+const CN_UB = [[10, 8.1, -2], [24, 8.1, -2], [36, 8.1, -2.05], [43, 8.2, -2.8], [49, 7.6, -3.75], [54, 5.8, -3.9], [59, 4, -3.9], [64, 1.4, -3.9], [68.5, -3, -3.9], [71.5, -8.5, -3.6], [74, -13.5, -3.3], [78, -17.8, -3.1], [82.3, -22, -2.9], [84.3, -27, -2.5], [87, -31.5, -2.1], [89, -33, -2]];
+function cnUB() { if (cnUB.s) return cnUB.s; const Q = CN_UB, s = [], cr = (a, b, c, d, t) => .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+  for (let i = 0; i < Q.length - 1; i++) { const a = Q[Math.max(0, i - 1)], b = Q[i], c = Q[i + 1], d = Q[Math.min(Q.length - 1, i + 2)], n = Math.max(2, Math.ceil(Math.hypot(c[0] - b[0], c[1] - b[1]))); for (let k = 0; k < n; k++) s.push([0, 1, 2].map(j => cr(a[j], b[j], c[j], d[j], k / n))); }
+  s.push(Q[Q.length - 1].slice()); s.forEach((q, i) => { const a = s[Math.max(0, i - 1)], b = s[Math.min(s.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; q[3] = -(b[1] - a[1]) / l; q[4] = (b[0] - a[0]) / l; });
+  return cnUB.s = s; }
+function canyonBench(G, wet) { const { C, R } = CN, N = C * R, bd = new Float32Array(N).fill(1e9), by = new Float32Array(N), F = 5.5, O = 9.5;
+  cnUB().forEach(([x, z, y]) => { const c0 = Math.max(0, Math.floor((x - O) / CN.CELL + CN.OC)), c1 = Math.min(C - 1, Math.ceil((x + O) / CN.CELL + CN.OC)), r0 = Math.max(0, Math.floor(CN.OR - (z + O) / CN.CELL)), r1 = Math.min(R - 1, Math.ceil(CN.OR - (z - O) / CN.CELL));
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const d = Math.hypot(cnX(c) - x, cnZ(r) - z), j = r * C + c; if (d < bd[j]) { bd[j] = d; by[j] = y; } } });
+  for (let i = 0; i < N; i++) if (bd[i] < O && !wet[i]) G[i] = Math.min(G[i], lerp(by[i] - .12, G[i], sstep(F, O, bd[i]))); }
 const brD = (x, z) => { const B = CN_BR, u = clamp((x - B.a[0]) * B.ux + (z - B.a[1]) * B.uz, 0, B.L); return Math.hypot(x - B.a[0] - B.ux * u, z - B.a[1] - B.uz * u); };
 const ROAD_W = { trunk:7.5, primary:9, secondary:9, tertiary:6.5, residential:5, unclassified:5, service:3 };
 const roadW = r => r.k === 'service' ? (r.s === 'driveway' ? 2.2 : 3) : Math.max(ROAD_W[r.k] || 5, (r.l || 0) * 2.5);
@@ -6394,8 +6406,9 @@ function canyonTown(H, TM) {
   const WALL_H = ['#e8dcc4', '#d9c9a8', '#c9d2d6', '#b9a88c', '#e3d2b8', '#cfc0a6', '#d8dde0', '#bfae96', '#a9b6a4', '#c7b29a'].map(hex), ROOF_H = ['#5c4a40', '#4f5258', '#6e4a3c', '#454c54', '#6a5a4c', '#3f4448'].map(hex);
   const WALL_C = ['#e6dccb', '#d8cfc0', '#cfc6b6', '#e0d6c2', '#c8c2b8'].map(hex), GLASS = hex('#2c475f'), GLASS2 = hex('#557f9e'), TRIM_W = hex('#f3efe6'), DOORS = ['#8a2f2a', '#28405f', '#2f6a5a', '#5a4030', '#c9a13a', '#3a3f48'].map(hex), BRICK = hex('#8a5a48'), STOOP = hex('#b9b3a6'), drive = acc(), ROOF_C = hex('#8f9192'), POST = hex('#b4b8bc'), DOOR = hex('#5a4030'), STEEL_D = hex('#8d9296'), BOLL = hex('#e0b21c'), PLANT = hex('#6a5444'), LEAF = hex('#4f8a45');
   const lotC = T.lots.map(p => [p.reduce((s, q) => s + q[0], 0) / p.length, p.reduce((s, q) => s + q[1], 0) / p.length]);
-  const signs = [], accent = b => { const n = (b.n || '').toLowerCase(), hit = TOWN_BRAND.find(([k]) => n.includes(k)); return hit ? [hit[1], hit[2] || '#ffffff'] : [TOWN_KIND[b.k] || '#3a5a50', '#ffffff']; };
-  T.buildings.forEach((b, bi) => {
+  const signs = [], accent = b => { if (b.upn) return ['#1f9a9a', '#fff4d0']; const n = (b.n || '').toLowerCase(), hit = TOWN_BRAND.find(([k]) => n.includes(k)); return hit ? [hit[1], hit[2] || '#ffffff'] : [TOWN_KIND[b.k] || '#3a5a50', '#ffffff']; };
+  T.buildings.forEach((b, bi) => { if (b.n === 'In-N-Out Burger') { b.n = 'Up-N-Over Burger'; b.upn = 1; }   // the game's own burger bar stands where the real In-N-Out does
+
     let p = b.p; let ar = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; ar += p[i][0] * q[1] - q[0] * p[i][1]; } if (ar < 0) p = [...p].reverse(); ar = Math.abs(ar) / 2; if (ar < 5) return;
     const n = p.length, cx = p.reduce((s, q) => s + q[0], 0) / n, cz = p.reduce((s, q) => s + q[1], 0) / n, gs = p.map(([x, z]) => H(x, z)).concat(H(cx, cz)), gc = H(cx, cz), steep = Math.max(...gs) - Math.min(...gs) > 5, g1 = steep ? gc + .4 : Math.max(...gs), base = steep ? g1 - 6 : Math.min(...gs) - .3;   // on a slope it stands at its middle, on a deep footing
     const home = !!HOME[b.k], open = !!OPEN[b.k], h = (b.lv ? +b.lv * 2.9 + .8 : TOWN_H[b.k] ?? (ar > 900 ? 6.5 : ar > 220 ? 4.6 : ar > 60 ? 3.6 : 2.6)) * (.94 + rr(bi) * .12), top = g1 + h, A = chunk(cx);
@@ -6410,7 +6423,7 @@ function canyonTown(H, TM) {
       return; }
     const gable = home && b.k !== 'static_caravan' && b.k !== 'apartments' && ar < 320, shop = !home && !PLAIN[b.k] && (b.n || ar > 120), [ac, fg] = accent(b), acC = hex(ac);
     const vc = b.n === 'Twin Falls Visitor Center', VC_STONE = hex('#7d7163');   // the Visitor Center: stone piers, glass from floor to ceiling, and a wide flat roof
-    const wall = vc ? hex('#d9c8a6') : home ? WALL_H[Math.floor(rr(bi + .5) * WALL_H.length)] : WALL_C[Math.floor(rr(bi + .5) * WALL_C.length)], foot = vc ? VC_STONE.scale(.8) : wall.scale(.7), band = shop && !vc ? Math.min(1.1, h * .2) : 0, floors = Math.max(1, Math.round((h - band) / 3.1)), bigBox = ar > 700;
+    const wall = vc ? hex('#d9c8a6') : b.upn ? hex('#fbf6ec') : home ? WALL_H[Math.floor(rr(bi + .5) * WALL_H.length)] : WALL_C[Math.floor(rr(bi + .5) * WALL_C.length)], foot = vc ? VC_STONE.scale(.8) : wall.scale(.7), band = shop && !vc ? Math.min(1.1, h * .2) : 0, floors = Math.max(1, Math.round((h - band) / 3.1)), bigBox = ar > 700;
     // walls: a darker foot, the wall, and on shops a coloured band round the top; windows on every floor
     const obox = (lr, lu, sr, su, y0, y1, c) => { const q = [W(lr - sr, lu - su), W(lr + sr, lu - su), W(lr + sr, lu + su), W(lr - sr, lu + su)], ns = [[-fu[0], -fu[1]], [ru[0], ru[1]], [fu[0], fu[1]], [-ru[0], -ru[1]]];
       for (let i = 0; i < 4; i++) { const a = q[i], d = q[(i + 1) % 4]; quad(A, V(a[0], y0, a[1]), V(d[0], y0, d[1]), V(d[0], y1, d[1]), V(a[0], y1, a[1]), [ns[i][0], 0, ns[i][1]], c); } quad(A, V(q[0][0], y1, q[0][1]), V(q[1][0], y1, q[1][1]), V(q[2][0], y1, q[2][1]), V(q[3][0], y1, q[3][1]), [0, 1, 0], c.scale(1.08)); };
@@ -7473,10 +7486,10 @@ function buildCanyon() {
   const dense = (pts, st = 3) => { const o = []; for (let i = 0; i < pts.length - 1; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / st)); for (let k = 0; k < n; k++) o.push([lerp(ax, bx, k / n), lerp(az, bz, k / n)]); } o.push(pts[pts.length - 1]); return o; };
   const trailZ = x => { const i = clamp(Math.round((x - trail[0][0]) / (3 * CK)), 0, trail.length - 1); return trail[i][1]; };
   const inTown = (x, z) => x < 235 * CK && z < Math.min(-64 * CK, trailZ(x) - 26 * CK), inFarm = (x, z) => x >= 250 * CK && x < 720 * CK && z < trailZ(x) - 18 * CK && z < -40 * CK;
-  const LOTS = [[78, -38, 12, 7]], lotD = (x, z) => Math.min(...LOTS.map(([lx, lz, hw, hd]) => Math.max(Math.abs(x - lx) - hw, Math.abs(z - lz) - hd)));   // Up-N-Over's car park
+  const LOTS = [], lotD = (x, z) => Math.min(...LOTS.map(([lx, lz, hw, hd]) => Math.max(Math.abs(x - lx) - hw, Math.abs(z - lz) - hd)));   // (no hand-laid car parks now: Up-N-Over uses the real one)
   const PT = [[316, -15.5], [323, -17], [331, -15], [338, -12.5], [345, -8], [350, -2], [353, 5], [355, 10.5]].map(([x, z]) => [x * CK, z * CK]);   // the portage trail round Pillar Falls
   // by the Visitor Center the trail follows its real line (OpenStreetMap): along the rim north of the building, under the bridge deck, and on east
-  const REAL_TRAIL = [[-142, -65], [-124, -56], [-116, -50], [-103, -37], [-96, -29], [-81, -19], [-69, -14], [-59, -11], [-50, -9], [-28, -8], [-19, -2], [-1, 4], [9, 8], [18, 11], [41, 10], [47, 7.2], [54, 5.6], [62, 2.6], [68, -3], [72, -10], [75, -18], [78, -24], [84, -30], [89, -33], [96, -35], [102, -35], [116, -34], [121, -32], [132, -33], [153, -41], [168, -52], [174, -54], [192, -56], [200, -61]];
+  const REAL_TRAIL = [[-142, -65], [-124, -56], [-116, -50], [-103, -37], [-96, -29], [-81, -19], [-69, -14], [-59, -11], [-50, -9], [-28, -8], [-19, -2], [-1, 4], [9, 8], ...CN_UB.map(q => [q[0], q[1]]), [96, -35], [102, -35], [116, -34], [121, -32], [132, -33], [153, -41], [168, -52], [174, -54], [192, -56], [200, -61]];
   const trailP = [...trail.filter(p => p[0] < -152), ...REAL_TRAIL, ...trail.filter(p => p[0] > 209)];
   const pathD = (x, z) => Math.min(polyD(trailP, x, z), polyD(PT, x, z) - .6, lotD(x, z) - 1);
   const PARK = [-86 * CK, 1.8 * CK], green = (x, z, h) => h < canyonWaterAt(x, z) + 9 * CK && h > canyonWaterAt(x, z) + .3;
@@ -7635,30 +7648,25 @@ function buildCanyon() {
   {   // the Visitor Center itself is built with the rest of the town, on its real footprint; its sign stands by the car park
     signBoard(-5, H(-5, -23.5) + 1.5, -23.5, 9, 1.3, Math.PI, [['TWIN FALLS VISITOR CENTER', 40]], '#4a6a3a');
     // the overlook: a deck that reaches out past the rim on steel struts, railed on three sides, with two coin telescopes
-    const ox = 16.3, ov = canyonRimS(ox); if (ov) { const Y = ov.y + .7, z0 = ov.z - 3.5, z1 = ov.z + 7, zc = (z0 + z1) / 2, HW = 7, deck = mat('#b9ab8e'), fascia = mat('#6f6252'), steel = mat('#565c63', { spec:.4 }), brass = mat('#c9a24a', { spec:.7 });
+    const ox = 16.3, ov = canyonRimS(ox); if (ov) { const Y = -2.02, z0 = 10, z1 = ov.z + 7.5, zc = (z0 + z1) / 2, HW = 7, deck = mat('#b9ab8e'), fascia = mat('#6f6252'), steel = mat('#565c63', { spec:.4 }), brass = mat('#c9a24a', { spec:.7 });
       finish(at(box(2 * HW, .3, z1 - z0, deck), ox, Y - .15, zc)); finish(at(box(2 * HW + .2, .5, z1 - z0 + .2, fascia), ox, Y - .5, zc)); addBox(ox, zc, HW, (z1 - z0) / 2, Y, Y - .8);
       for (let i = -3; i <= 3; i++) finish(at(box(.06, .02, z1 - z0, fascia), ox + i * 2, Y + .011, zc));   // board joints
       [-5, 0, 5].forEach(dx => { const st = finish(at(box(.3, 9, .3, steel), ox + dx, Y - 4.2, ov.z + 3.2)); st.rotation.x = -.62; finish(at(box(.34, .5, z1 - ov.z, steel), ox + dx, Y - .95, (ov.z + z1) / 2)); });
       railX(ox - HW, ox + HW, z1 - .1, Y); [ox - HW, ox + HW].forEach(x => { const m = mat('#5a4a3a'), L = z1 - ov.z + 1.5, zm = z1 - L / 2; finish(at(box(.12, .12, L, m), x, Y + 1, zm)); for (let z = z1 - L; z <= z1; z += 2) finish(at(box(.12, 1, .12, m), x, Y + .5, z)); addBox(x, zm, .1, L / 2, Y + 1.1, Y, { block:true }); });
       { const m = mat('#5a4a3a'); finish(at(box(2 * HW, .1, .1, m), ox, Y + .55, z1 - .1)); }
       [-3.5, 3.5].forEach(dx => { finish(at(cylT(.14, .2, 1.1, 10, steel), ox + dx, Y + .55, z1 - .9)); const h = finish(at(box(.34, .3, .7, brass), ox + dx, Y + 1.22, z1 - .9)); h.rotation.x = .2; }); } }
-  // Up-N-Over Burger, across Blue Lakes Blvd: a drive-thru with a parachute on its sign
-  { const bx = 72, bz = -26, y = H(bx, bz), white = mat('#fbf6ec'), teal = mat('#1f9a9a'), orange = mat('#ff7a2f'), glass = mat('#3a5a78', { spec:.9 });
-    finish(at(box(14, 4, 9, white), bx, y + 2, bz)); finish(at(box(14.4, .9, 9.4, teal), bx, y + 4.3, bz)); finish(at(box(14.6, .35, 9.6, orange), bx, y + 3.75, bz));
-    for (let i = 0; i < 4; i++) finish(at(box(2.4, 2, .1, glass), bx - 4.5 + i * 3, y + 2.1, bz - 4.55));
-    addBox(bx, bz, 7.2, 4.7, y + 4.8, y - 1, { block:true });
-    finish(at(cylT(.4, .4, 9, 8, mat('#b8bcc0')), bx - 9, y + 4.5, bz - 6));
-    signBoard(bx - 9, y + 9.6, bz - 6, 7, 2.4, Math.PI, [['UP-N-OVER', 54], ['BURGERS · FRIES · SHAKES', 24]], '#1f9a9a', '#fff4d0');
-    { const ch = own(BABYLON.MeshBuilder.CreateSphere('chute', { diameter:4, slice:.5, segments:12 }, scene)); at(ch, bx - 9, y + 12.6, bz - 6); ch.scaling.y = .55; ch.material = orange; markDyn(ch); }
-    LV.burger = canyonBurger(bx + 4.5, bz - 4.75, y, white, teal, orange);
-    // picnic tables out front with orange umbrellas
-    for (const [px, pz] of [[bx - 3.5, bz - 9.5], [bx + 3.5, bz - 9.5]]) { const py = H(px, pz), wood = mat('#c98a4a', { tex:TX.wood });
-      const parts = [at(box(2.6, .12, 1.1, wood), px, py + .78, pz), at(box(2.6, .1, .35, wood), px, py + .45, pz - .85), at(box(2.6, .1, .35, wood), px, py + .45, pz + .85)];
-      [-1, 1].forEach(sd => parts.push(at(box(.12, .78, 1.9, wood), px + sd * 1.05, py + .39, pz)));
-      finish(merge(parts)); finish(at(cylT(.06, .06, 2.6, 8, mat('#b8bcc0')), px, py + 1.3, pz));
-      const um = own(BABYLON.MeshBuilder.CreateSphere('umb', { diameter:3.2, slice:.5, segments:10 }, scene)); at(um, px, py + 2.45, pz); um.scaling.y = .35; um.material = orange; markDyn(um); shadows.addShadowCaster(um);
-      addBox(px, pz, 1.3, .6, py + .84, py - 1); }
-    { const [lx, lz, hw, hd] = LOTS[0], ly = Math.max(H(lx - hw, lz - hd), H(lx + hw, lz - hd), H(lx - hw, lz + hd), H(lx + hw, lz + hd), H(lx, lz)) + .08; slab(lx, lz, hw * 2, hd * 2, ly, { bottom:ly - 3, cap:asph, side:mat('#8a7a68'), crisp:true }); } }
+  // Up-N-Over Burger stands where the real In-N-Out does, south of the Visitor Center (the town generator builds it on that footprint, in its own colours).
+  // Here: the walk-up window in its west wall, facing the car park, the parachute sign on the roof, and two picnic tables by the wall
+  { const A = [2.1, -75], B = [6, -64.2], l = Math.hypot(B[0] - A[0], B[1] - A[1]), ux = (B[0] - A[0]) / l, uz = (B[1] - A[1]) / l, ox = -uz, oz = ux, rot = Math.atan2(-ox, -oz), wx = (A[0] + B[0]) / 2 + ox * .08, wz = (A[1] + B[1]) / 2 + oz * .08, y = H(wx, wz);
+    const white = mat('#fbf6ec'), teal = mat('#1f9a9a'), orange = mat('#ff7a2f'), cx = 8, cz = -71;
+    finish(at(cylT(.3, .3, 6, 8, mat('#b8bcc0')), cx, y + 6.5, cz)); signBoard(cx, y + 9.6, cz, 7, 2.4, Math.PI + rot, [['UP-N-OVER', 54], ['BURGERS · FRIES · SHAKES', 24]], '#1f9a9a', '#fff4d0');
+    { const ch = own(BABYLON.MeshBuilder.CreateSphere('chute', { diameter:4, slice:.5, segments:12 }, scene)); at(ch, cx, y + 12.6, cz); ch.scaling.y = .55; ch.material = orange; markDyn(ch); }
+    LV.burger = canyonBurger(wx, wz, y, white, teal, orange, rot);
+    for (const k of [-1, 1]) { const px = wx + ux * k * 3.6 + ox * 1.1, pz = wz + uz * k * 3.6 + oz * 1.1, py = H(px, pz), wood = mat('#c98a4a', { tex:TX.wood });
+      const parts = [at(box(2.2, .12, 1, wood), 0, .78, 0), at(box(2.2, .1, .32, wood), 0, .45, -.8), at(box(2.2, .1, .32, wood), 0, .45, .8)]; [-1, 1].forEach(sd => parts.push(at(box(.12, .78, 1.7, wood), sd * .9, .39, 0)));
+      const tb = merge(parts); tb.position.set(px, py, pz); tb.rotation.y = rot + Math.PI / 2; finish(tb); finish(at(cylT(.06, .06, 2.6, 8, mat('#b8bcc0')), px, py + 1.3, pz));
+      const um = own(BABYLON.MeshBuilder.CreateSphere('umb', { diameter:2.8, slice:.5, segments:10 }, scene)); at(um, px, py + 2.45, pz); um.scaling.y = .35; um.material = orange; markDyn(um); shadows.addShadowCaster(um);
+      addCyl(px, pz, 1, py + .84, py - 1); } }
   // the Knievel jump site: the 1974 earth mound on the south rim with a tall steel launch ramp on top, aimed at the north rim
   { const kx = CN_KNIEVEL[0], e = canyonRimS(kx) || { z:-2 * CK, y:8.6 * CK }, z1 = e.z - 2, z0 = z1 - 17, y0 = H(kx, z0), RY = 6.5, top = y0 + RY;
     addBox(kx, (z0 + z1) / 2, 4, (z1 - z0) / 2, top, y0 - 1, { ramp:{ z0, y0, k:RY / (z1 - z0), lo:y0, hi:top } });
@@ -7677,15 +7685,23 @@ function buildCanyon() {
     signBoard(kx + 9, H(kx + 9, z0 - 4) + 2.6, z0 - 4, 7, 2.6, Math.PI - .4, [['SNAKE RIVER CANYON', 40], ['JUMP SITE', 40], ['September 8, 1974', 28]], '#8a2a2a');
     windsock(kx - 7, z1 - 3, H(kx - 7, z1 - 3), 1);
     LV.rocket = canyonRocket(kx, z0, y0, z1, top); }
-  canyonRibbon(dense(trailP, 3), 2.4, mat('#cfc7b4', { tex:TX.rock, tint:'#d8d0bc' }), .14);   // the paved trail itself
+  { const tm = mat('#cfc7b4', { tex:TX.rock, tint:'#d8d0bc' }), a = trailP.findIndex(p => p[0] === 10 && p[1] === 8.1), b = trailP.findIndex(p => p[0] === 89 && p[1] === -33); canyonRibbon(dense(trailP.slice(0, a + 1), 3), 2.4, tm, .14); canyonRibbon(dense(trailP.slice(b), 3), 2.4, tm, .14); }   // the paved trail itself, either side of the terrace under the bridge
   { const fm = mat('#c9c5ba'), rm = mat('#5a4a3a');   // the real footpaths round the Visitor Center, and a rail on the drop side where the trail ducks under the bridge
     (CANYON_TOWN && CANYON_TOWN.paths || []).forEach(q => { if (q.br || q.f === 'crossing' || q.n === 'Canyon Rim Trail' || !q.p.some(([x, z]) => Math.hypot(x - 10, z + 10) < 75) || q.p.some(([x, z]) => Math.hypot(x - 10, z + 10) > 130)) return; canyonRibbon(dense(q.p, 2), q.k === 'steps' ? 1.4 : 1.8, fm, .16); });
-    // under the bridge the trail is a level paved terrace built out from the slope, with a low basalt wall on the canyon side, and the approach span overhead
-    const TR = [[41, 10], [47, 7.2], [54, 5.6], [62, 2.6], [68, -3], [72, -10], [75, -18]], Y = -3.7, fill = mat('#5c554d', { tex:TX.rock }), pave = mat('#cfc7b4', { tex:TX.rock, tint:'#d8d0bc' }), basalt = mat('#4a443e', { tex:TX.rock }), capM = mat('#6a635b');
-    for (let i = 0; i < TR.length - 1; i++) { const [ax, az] = TR[i], [bx, bz] = TR[i + 1], l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l, rot = Math.atan2(ux, uz), cx = (ax + bx) / 2, cz = (az + bz) / 2, sg = ux > 0 ? 1 : -1, nx = -uz * sg, nz = ux * sg;   // (nx, nz): the canyon side
-      const put = (m, x, y, z) => { const b = finish(at(m, x, y, z)); b.rotation.y = rot; return b; };
-      put(box(4.2, 9, l + 1.2, fill), cx, Y - 4.56, cz); put(box(4.2, .12, l + 1.2, pave), cx, Y - .02, cz); addBox(cx, cz, 2.1, l / 2 + .6, Y + .04, Y - 9, { rot });
-      put(box(.55, .9, l + 1.3, basalt), cx + nx * 1.85, Y + .45, cz + nz * 1.85); put(box(.7, .1, l + 1.4, capM), cx + nx * 1.85, Y + .95, cz + nz * 1.85); addBox(cx + nx * 1.85, cz + nz * 1.85, .3, l / 2 + .65, Y + 1, Y - .2, { rot, block:true }); } }
+    // from the lookout, under the bridge and round the burger bar the trail is benched into the top of the slope (the ground is cut to it): one smooth run of paving with
+    // a low basalt wall and cap on the canyon side, standing on a stone footing wherever the slope falls away beneath it
+    { const S = cnUB(), n = S.length, pave = mat('#cfc7b4', { tex:TX.rock, tint:'#d8d0bc' }), basalt = mat('#4a443e', { tex:TX.rock }), capM = mat('#7a7268'), run = [0]; for (let i = 1; i < n; i++) run[i] = run[i - 1] + Math.hypot(S[i][0] - S[i - 1][0], S[i][1] - S[i - 1][1]);
+      const iw = S.findIndex(q => q[0] >= 23.6), k = i => clamp(Math.min(run[i] - run[iw], run[n - 1] - run[i]) / 1.6, 0, 1), bot = (i, o) => Math.min(-.4, window.canyonH(S[i][0] + S[i][3] * o, S[i][1] + S[i][4] * o) - S[i][2] - .8);
+      // sweep a cross-section along the trail: prof(i) lists its corners as [how far to the canyon side, how far above the paving]; every face has its own vertices, so edges stay crisp
+      const sweep = (prof, m, i0 = 0) => { const pos = [], idx = [], uv = [], F = prof(i0).length - 1;
+        for (let f = 0; f < F; f++) { const b = pos.length / 3; for (let i = i0; i < n; i++) { const q = prof(i), [x, z, y, nx, nz] = S[i], w = Math.hypot(q[f + 1][0] - q[f][0], q[f + 1][1] - q[f][1]); [f, f + 1].forEach(c => { pos.push(x + nx * q[c][0], y + q[c][1], z + nz * q[c][0]); uv.push(c === f ? 0 : w / 2.4, run[i] / 2.4); }); if (i > i0) { const v = b + (i - i0) * 2; idx.push(v - 2, v - 1, v, v - 1, v + 1, v); } } }
+        const me = new BABYLON.Mesh('bench', scene), vd = new BABYLON.VertexData(), nor = []; BABYLON.VertexData.ComputeNormals(pos, idx, nor); vd.positions = pos; vd.indices = idx; vd.normals = nor; vd.uvs = uv; vd.applyToMesh(me); me.material = m; me.receiveShadows = true; me.isPickable = false; own(me); markDyn(me); return me; };
+      sweep(() => [[2.3, 0], [-2.2, 0]], pave);
+      sweep(i => [[2.3, bot(i, 2.3)], [2.3, 0], [2.2, 0]], basalt); sweep(i => [[-2.2, 0], [-2.2, bot(i, -2.2)]], basalt);   // the footing under each edge
+      sweep(i => [[2.3, -.02], [2.3, .85 * k(i)], [1.68, .85 * k(i)], [1.68, 0]], basalt, iw);
+      sweep(i => [[2.38, .8 * k(i)], [2.38, .97 * k(i)], [1.6, .97 * k(i)], [1.6, .8 * k(i)]], capM, iw);
+      for (let i = 1; i < n; i++) { const a = S[i - 1], b = S[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), rot = Math.atan2(b[0] - a[0], b[1] - a[1]), x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2, y = (a[2] + b[2]) / 2, nx = (a[3] + b[3]) / 2, nz = (a[4] + b[4]) / 2;
+        addBox(x, z, 2.3, l / 2 + .12, y + .02, y - 9, { rot }); if (i > iw && k(i) > .4) addBox(x + nx * 1.98, z + nz * 1.98, .36, l / 2 + .12, y + .97, y - .3, { rot, block:true }); } } }
   // trail signs and benches along the Canyon Rim Trail
   [[-150 * CK, 'Perrine Coulee Falls ◀ · Bridge ▶'], [120 * CK, '◀ Perrine Bridge · Pillar Falls ▶'], [380 * CK, '◀ Pillar Falls · Knievel Site ▶'], [600 * CK, '◀ Knievel Site · Shoshone Falls ▶']].forEach(([x, t]) => {
     const i = trail.findIndex(p => p[0] >= x); if (i < 0) return; const [tx, tz] = trail[i]; signBoard(tx, H(tx, tz - 2) + 2, tz - 2, 6.4, 1.3, Math.PI, [['CANYON RIM TRAIL', 30], [t, 22]], '#6a4a2a'); });
@@ -8037,13 +8053,13 @@ function canyonKayak(x0, z0, f0) {
   W.home = [x0, z0]; return W;
 }
 // Up-N-Over Burger's walk-up window: step up to it and Squatchy gets a burger and munches it down in a few bites. The menu is a pun on BASE jumping
-function canyonBurger(x, z, y, white, teal, orange) {
-  const W = { x, z, cool:0, eat:0, n:0 };
-  finish(at(box(3.2, .14, 1.1, mat('#d8d8d8', { spec:.6 })), x, y + 1.15, z - .3));   // the counter
-  finish(at(box(3.6, .22, 1.6, orange), x, y + 3.05, z - .55)); finish(at(box(3.6, .12, .1, teal), x, y + 2.9, z - 1.35));   // the awning
-  finish(at(box(2.6, 1.6, .06, mat('#2a3440', { spec:.8 })), x, y + 2.05, z + .05));   // the open window
-  signBoard(x, y + 3.75, z - .5, 3.4, .8, Math.PI, [['ORDER HERE', 40]], '#ff7a2f', '#ffffff');
-  signBoard(x - 3.2, y + 1.7, z - .7, 2.2, 2.4, Math.PI, [['MENU', 30], ['Up-N-Over', 20], ['Double Drop', 20], ['Base Jump Fries', 20], ['Huckleberry', 20], ['Shake', 20]], '#1f9a9a', '#fff4d0');
+function canyonBurger(x, z, y, white, teal, orange, rot = 0) {
+  const W = { x, z, cool:0, eat:0, n:0 }, rc = Math.cos(rot), rs = Math.sin(rot), L = (lx, lz) => [x + lx * rc + lz * rs, z - lx * rs + lz * rc], put = (m, lx, ly, lz) => { const [qx, qz] = L(lx, lz); at(m, qx, y + ly, qz); m.rotation.y = rot; return finish(m); };   // built facing -z, then turned to face out of its wall
+  put(box(3.2, .14, 1.1, mat('#d8d8d8', { spec:.6 })), 0, 1.15, -.3);   // the counter
+  put(box(3.6, .22, 1.6, orange), 0, 3.05, -.55); put(box(3.6, .12, .1, teal), 0, 2.9, -1.35);   // the awning
+  put(box(2.6, 1.6, .06, mat('#2a3440', { spec:.8 })), 0, 2.05, -.06);   // the open window
+  { const [qx, qz] = L(0, -.5); signBoard(qx, y + 3.75, qz, 3.4, .8, Math.PI + rot, [['ORDER HERE', 40]], '#ff7a2f', '#ffffff'); }
+  { const [qx, qz] = L(-3, -.25); signBoard(qx, y + 1.7, qz, 2.2, 2.4, Math.PI + rot, [['MENU', 30], ['Up-N-Over', 20], ['Double Drop', 20], ['Base Jump Fries', 20], ['Huckleberry', 20], ['Shake', 20]], '#1f9a9a', '#fff4d0'); }
   // the burger in Squatchy's paws: bun, patty, cheese, lettuce, bun
   const bg = new BABYLON.TransformNode('burgerHeld', scene); bg.parent = squatchy.root; bg.position.set(0, 1.45, .55); bg.setEnabled(false); LV.disposables.push(bg);   // it hangs on Squatchy, not the level, so it has to be cleared when the level goes
   const lay = (h, r, col, yy) => { const m = cylT(r, r, h, 14, mat(col)); m.parent = bg; m.position.y = yy; m.isPickable = false; own(m); return m; };
@@ -8052,7 +8068,7 @@ function canyonBurger(x, z, y, white, teal, orange) {
   const ORDERS = ['One Up-N-Over, Squatch Style: extra pickles, hold the onions!', 'A Double Drop with cheese and a huckleberry shake!', 'Base Jump Fries, well done, and an Up-N-Over to go!', 'The secret menu: a Bigfoot Burger. It\'s just a really big burger.'];
   LV.anims.push(dt => {
     W.cool = Math.max(0, W.cool - dt);
-    const d = Math.hypot(P.x - x, P.z - (z - 1.6));
+    const [sx, sz] = L(0, -1.6), d = Math.hypot(P.x - sx, P.z - sz);
     if (W.eat > 0) { W.eat -= dt; const bites = Math.floor((3.2 - W.eat) / .8); bg.scaling.setAll(1.25 * Math.max(.15, 1 - bites * .25)); bg.position.y = 1.45 + Math.sin(LV.t * 9) * .02;
       if (W.lastBite !== bites) { W.lastBite = bites; sfx.berry && sfx.berry(); }
       squatchy.arms.forEach(a => { a.rotation.x = -1.3 - Math.max(0, Math.sin(LV.t * 4.5)) * .25; a.rotation.z = 0; if (a.elbow) a.elbow.rotation.x = -.9; });   // both paws up to the mouth, a bite every so often
@@ -10786,7 +10802,7 @@ function swimPose(dt, t) {
     S.legs.forEach((l, i) => { const f = Math.sin(t * 13 + i * Math.PI); l.rotation.x = f * .3; knee(l, .2 + Math.max(0, f) * .45); });   // flutter kick
   } else {
     // treading water: hands scull in circles, legs pedal underneath
-    S.arms.forEach((a, i) => { const ph = t * 4.5 + i * Math.PI; a.rotation.x = -1.05 + Math.sin(ph) * .25; a.rotation.z = (i ? 1 : -1) * (.75 + Math.cos(ph) * .25); elbow(a, .9 + Math.sin(ph + 1) * .25); });
+    S.arms.forEach((a, i) => { const ph = t * 3.6 + i * Math.PI; a.rotation.x = -1.2 + Math.sin(ph) * .22; a.rotation.z = (i ? 1 : -1) * (.32 + Math.cos(ph) * .3); elbow(a, 1.05 + Math.sin(ph + 1) * .3); });   // hands out in front of his chest, sweeping apart and together just under the surface
     S.legs.forEach((l, i) => { const ph = t * 4 + i * Math.PI; l.rotation.x = -.35 + Math.sin(ph) * .4; knee(l, .9 + Math.cos(ph) * .55); });
   }
   // ripples round him, and a splash each time a hand comes down
@@ -11213,6 +11229,12 @@ function render(dt) {
   squatchy.model.setEnabled(camMode !== 'eye' || state === 'win');
   if (P.mode === 'fall') squatchy.arms.forEach((a, i) => { a.rotation.z = (i ? 1 : -1) * 1.5; });
   swimPose(dt, t);
+  // wading: standing in water past his knees he lifts his elbows clear and swings them wide, pushing through it, and kicks up a little splash
+  { const sz = squatchy.root.scaling.y, d = LV.swim && LV.waterY != null && P.grounded && !P.swimming && !P.climbing && P.mode === 'walk' && state === 'play' ? (LV.waterY - P.y) / sz : 0, k = P.wadeK = lerp(P.wadeK || 0, clamp((d - .3) / .45, 0, 1), Math.min(1, dt * 7));
+    if (k > .02) { const mv = Math.hypot(P.vx, P.vz) / MAXV; P.wadeT = (P.wadeT || 0) + dt * (1.6 + mv * 7);
+      squatchy.arms.forEach((a, i) => { const s = i ? 1 : -1, ph = P.wadeT + i * Math.PI, sw = Math.sin(ph) * (.2 + mv * .5);
+        a.rotation.x = lerp(a.rotation.x, -.55 + sw, k); a.rotation.z = lerp(a.rotation.z, s * (.95 + Math.cos(ph) * .12), k); if (a.elbow) a.elbow.rotation.x = lerp(a.elbow.rotation.x, -(1.25 + Math.sin(ph + .6) * .25), k); });
+      if (mv > .2) { P.wadeS = (P.wadeS || 0) - dt; if (P.wadeS <= 0) { P.wadeS = .32; splashAt(P.x + Math.sin(P.face) * .3, P.z + Math.cos(P.face) * .3, { d:.7, grow:1.3, drops:5 }); } } } }
   climbGlidePose(dt, t);
   if (P.mode === 'chute') squatchy.arms.forEach((a, i) => { a.rotation.z = (i ? 1 : -1) * 2.4; });
   // belly slide: flat on his tummy, arms out in front like a superhero, feet kicking; snow sprays up behind
