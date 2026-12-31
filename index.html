@@ -6639,11 +6639,11 @@ function canyonTunnel() {
   const blockM = texM('tunBlock', 512, 512, blocks, { two:true }), shaftM = texM('tunShaft', 512, 512, blocks, { two:true, us:2, vs:5 });
   const flagM = texM('tunFlag', 256, 256, (c, w, h) => { const r = rng(31); c.fillStyle = '#2a2622'; c.fillRect(0, 0, w, h); for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const g = 100 + r() * 30; c.fillStyle = `rgb(${g + 6 | 0},${g | 0},${g - 10 | 0})`; c.fillRect(i * 64 + 2, j * 64 + 2, 60, 60); if (r() < .3) { c.fillStyle = 'rgba(20,34,40,.3)'; c.beginPath(); c.ellipse(i * 64 + 32, j * 64 + 32, 14 + r() * 14, 8 + r() * 10, r() * 3, 0, 7); c.fill(); } } }, { two:true, glow:.5 });
   // manholes: dead ends first, spread well apart, and only where the street above is clear and flat
-  { const clear = (x, z) => { const h = canyonH(x, z); return h > Y + 9 && h > canyonWaterAt(x, z) + .5 && Math.abs(canyonH(x + 1.6, z) - h) < .5 && Math.abs(canyonH(x, z + 1.6) - h) < .5 && !COL.some(c => !c.hf && !c.off && inside(c, x, z, 3.4)); }, cand = [];
+  { const clear = (x, z) => { const h = canyonH(x, z); return h > Y + 9 && h > canyonWaterAt(x, z) + .5 && [[2.4, 0], [-2.4, 0], [0, 2.4], [0, -2.4], [2.3, 2.3], [-2.3, -2.3], [2.3, -2.3], [-2.3, 2.3]].every(([u, v]) => Math.abs(canyonH(x + u, z + v) - h) < .22) && !COL.some(c => !c.hf && !c.off && inside(c, x, z, 3.4)); }, cand = [];
     for (let j = 2; j <= J1; j += 2) for (let i = I0; i <= I1; i += 2) { if (!O(i, j) || (i >= 4 && i <= 6 && j >= 10 && j <= 12)) continue; const shut = [[1, 0], [-1, 0], [0, -1], [0, 1]].filter(([a, b]) => !O(i + a, j - b)); if (!shut.length) continue;   // [a, b]: b is towards +z
       for (const [a, b] of shut) { const x = CX(i) + a * .75, z = CZ(j) + b * .75; if (clear(x, z) && clear(x + a * 2.4, z + b * 2.4)) { cand.push({ i, j, x, z, a, b, dead:shut.length === 3, d:dist[K(i, j)] }); break; } } }
     const pick = []; while (pick.length < 9 && cand.length) { let best = null, bs = -1; for (const c of cand) { const near = pick.length ? Math.min(...pick.map(p => Math.hypot(p.x - c.x, p.z - c.z))) : c.d * 2; const sc = Math.min(near, 60) + (c.dead ? 12 : 0); if (sc > bs) { bs = sc; best = c; } } if (pick.length && bs < 22) break; pick.push(best); cand.splice(cand.indexOf(best), 1); }
-    pick.sort((p, q) => p.d - q.d).forEach((p, n) => { p.n = n; p.top = canyonH(p.x + p.a * 2.3, p.z + p.b * 2.3); p.got = !!(SAVE.secrets && SAVE.secrets['hatch' + n]); T.shafts.push(p); }); }
+    pick.sort((p, q) => p.d - q.d).forEach((p, n) => { p.n = n; p.top = Math.max(canyonH(p.x, p.z), ...[[-2.2, -2.2], [2.2, -2.2], [-2.2, 2.2], [2.2, 2.2]].map(([u, v]) => canyonH(p.x + u, p.z + v))); p.got = !!(SAVE.secrets && SAVE.secrets['hatch' + n]); T.shafts.push(p); }); }
   const shaftAt = (i, j) => T.shafts.find(p => p.i === i && p.j === j);
   // ---- the lining: dressed basalt blocks to shoulder height, leaning in to a flat roof; flagged floors. (Straight-sided under a shaft, so the shaft has room.)
   { const fp = [], fi = [], fu = [], wp = [], wi = [], wu = [], rp = [], ri = [], HS = [0, 1.45, 2.9, CH], hsh = (a, b, c) => { const v = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453; return v - Math.floor(v) - .5; };
@@ -6708,7 +6708,7 @@ function canyonTunnel() {
     [-1, 1].forEach(sd => A(box(.09, p.top - Y - .05, .09, iron), lx + tx * sd * .5, (p.top + Y) / 2, lz + tz * sd * .5));
     LV.ladders.push(addBox(p.x + p.a * 1.55, p.z + p.b * 1.55, p.a ? .22 : .7, p.a ? .7 : .22, p.top + .04, Y, { ladder:true }));
     A(cylT(2.2, 3, CH, 12, beamM), p.x, Y + CH / 2, p.z); put('pool', M4(p.x, Y + .07, p.z, 0, 0, 1.25, 1, 1.25));
-    A(box(4.5, .1, 4.5, collarM), p.x, p.top + .03, p.z); const ring = A(BABYLON.MeshBuilder.CreateTorus('mhRing', { diameter:3.3, thickness:.3, tessellation:28 }, scene), p.x, p.top + .08, p.z, castM); ring.scaling.y = .4; A(cylT(3.05, 3.05, .02, 20, dark), p.x, p.top + .09, p.z);
+    A(box(4.5, .8, 4.5, collarM), p.x, p.top - .32, p.z); const ring = A(BABYLON.MeshBuilder.CreateTorus('mhRing', { diameter:3.3, thickness:.3, tessellation:28 }, scene), p.x, p.top + .08, p.z, castM); ring.scaling.y = .4; A(cylT(3.05, 3.05, .02, 20, dark), p.x, p.top + .09, p.z);
     p.hinge = new BABYLON.TransformNode('lidHinge', scene); A(p.hinge, p.x - 1.52, p.top + .13, p.z); const lid = cylT(3.02, 3.02, .1, 24, castM); lid.parent = p.hinge; lid.position.set(1.52, 0, 0); lid.isPickable = false;
     const face = BABYLON.MeshBuilder.CreateDisc('mhFace', { radius:1.49, tessellation:28 }, scene); face.material = coverM; face.parent = lid; face.position.y = .056; face.rotation.x = Math.PI / 2; face.isPickable = false;
     [-1, 1].forEach(sd => A(box(.3, .16, .34, castM), p.x - 1.62, p.top + .1, p.z + sd * .5)); p.open = 0; });
@@ -6970,6 +6970,7 @@ function canyonLife(H) {
 // a strip of something (road, trail, deck) laid over the ground along a line of points
 function canyonRibbon(pts, w, m, lift = .06) {
   const pos = [], idx = [], uv = []; let run = 0;
+  const canyonH = (x, z) => { const h = window.canyonH(x, z), dz = z - CN_PCF[1]; return h < 6 && Math.abs(x - CN_PCF[0]) < 23 && dz < -24.5 && dz > -71 ? clamp(7.35 - (dz + 36) / 24, 6.8, 8.8) + .1 : h; };   // over Squatchy's pad the ground is its rock roof, not the cave floor under it
   pts.forEach(([x, z], i) => { const [ax, az] = pts[Math.max(0, i - 1)], [bx, bz] = pts[Math.min(pts.length - 1, i + 1)], dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz) || 1, nx = -dz / l * w / 2, nz = dx / l * w / 2;
     if (i) run += Math.hypot(x - pts[i - 1][0], z - pts[i - 1][1]);
     pos.push(x + nx, canyonH(x + nx, z + nz) + lift, z + nz, x - nx, canyonH(x - nx, z - nz) + lift, z - nz); uv.push(0, run / w, 1, run / w);
@@ -7151,6 +7152,8 @@ function buildCanyon() {
       tip(px + 4, rv.lo - 3, 4.5, 'Hop in the kayak! Paddle upriver under the Perrine Bridge. At Pillar Falls, carry it round on the portage trail, then paddle on to Shoshone Falls.'); } }
   // the Pillar Falls portage: a dirt path on the south bank, round the rapids and over the rocks, from the pool below to the water above
   { const pts = []; for (let i = 0; i < PT.length - 1; i++) for (let k = 0; k < 4; k++) pts.push([lerp(PT[i][0], PT[i + 1][0], k / 4), lerp(PT[i][1], PT[i + 1][1], k / 4)]); pts.push(PT[PT.length - 1]);
+    for (let i = 1; i < pts.length - 1; i++) { const [x, z] = pts[i]; let bz = z, bh = H(x, z); for (let d = -9; d <= 9; d++) { const h = H(x, z + d); if (h > canyonWaterAt(x, z + d) + .35 && h < bh - .6) { bh = h; bz = z + d; } } pts[i] = [x, bz]; }   // keep to the low ground: round the boulders, not straight up and over them
+    for (let n = 0; n < 2; n++) for (let i = 1; i < pts.length - 1; i++) pts[i] = [pts[i][0], (pts[i - 1][1] + pts[i][1] * 2 + pts[i + 1][1]) / 4];
     canyonRibbon(pts, 1.8, mat('#b8946a'), .1);
     [[PT[0], '◀ PORTAGE ▶', 'Carry your kayak round'], [PT[PT.length - 1], 'PUT IN HERE', 'Paddle on to Shoshone Falls']].forEach(([[x, z], a, b], i) => signBoard(x + (i ? 2 : -2.4), H(x, z) + 1.9, z - 2.2, 4.2, 1.6, Math.PI, [[a, 34], [b, 22]], '#6a4a2a')); }
   // US-93 coming up Blue Lakes Blvd and onto the bridge
@@ -7333,9 +7336,9 @@ function canyonExtras({ H, PARK, trail, HOLES, floorZ }) {
       const yawOf = l => Math.atan2(l.b[0] - l.a[0], l.b[2] - l.a[2]);
       const done = () => { LV.mount = null; P.mode = 'walk'; Z.state = 'idle'; Z.cool = 4; trolley.setEnabled(false); squatchy.model.rotation.set(0, 0, 0); const [x, y, z] = A[4]; put(x - 1.5, y + .1, z, -Math.PI / 2); P.grounded = false; P.vy = 2; squatchy.cheer = 2;
         SAVE.zips = (SAVE.zips || 0) + 1; persist(); toast(`Zipped the Snake! ${Math.round(lines.reduce((a, l) => a + l.L, 0) * FT / 10) * 10} feet of zip line${SAVE.zips > 1 ? ` · ride #${SAVE.zips}` : ''}`, 4); };
-      Z.board = () => { Z.state = 'wait'; Z.i = 0; Z.t = 0; Z.s = 0; Z.v = 0; LV.mount = { kind:'zip', seat:0, hip:.83, back:0, top:0, trot:0, ph:0, wander:Z, pose:Z.pose, own:true };
-        P.mode = 'deer'; const [x, y, z] = A[0]; put(x, y + .05, z, yawOf(lines[0])); sfx.jump && sfx.jump();
-        toast('The shuttle drops you at the top of Line 1. Clipping in...', 2.6); };
+      Z.board = (from) => { Z.state = 'wait'; Z.i = from || 0; Z.t = from == null ? 0 : 1.2; Z.s = 0; Z.v = 0; LV.mount = { kind:'zip', seat:0, hip:.83, back:0, top:0, trot:0, ph:0, wander:Z, pose:Z.pose, own:true };
+        P.mode = 'deer'; const [x, y, z] = A[Z.i]; put(x, y + .05, z, yawOf(lines[Z.i])); sfx.jump && sfx.jump();
+        toast(from == null ? 'The shuttle drops you at the top of Line 1. Clipping in...' : `Clipping in to Line ${Z.i + 1}. Hold on!`, 2.6); };
       Z.leave = () => {};   // no unclipping in mid-air!
       Z.step = (dt) => { Z.t += dt; P.vx = P.vz = P.vy = 0; P.grounded = true; P.spd = 0; P.jumpBuf = 0;
         const l = lines[Z.i];
@@ -7353,7 +7356,9 @@ function canyonExtras({ H, PARK, trail, HOLES, floorZ }) {
         if (zip && Z.v > 12) squatchy.cheer = Math.max(squatchy.cheer || 0, .3); };
       LV.anims.push(dt => { Z.cool = Math.max(0, Z.cool - dt);
         if (Z.state !== 'idle') { if (P.mode !== 'deer' || LV.mount?.wander !== Z) { Z.state = 'idle'; trolley.setEnabled(false); } return; }
-        if (state === 'play' && Z.cool <= 0 && P.mode === 'walk' && P.grounded && !P.climbing && Math.hypot(P.x - kx, P.z - (kz + 1.3)) < 2) Z.board(); });
+        if (state === 'play' && Z.cool <= 0 && P.mode === 'walk' && P.grounded && !P.climbing && Math.hypot(P.x - kx, P.z - (kz + 1.3)) < 3.2) Z.board();
+        else if (state === 'play' && Z.cool <= 0 && P.mode === 'walk' && P.grounded && !P.climbing) for (let i = 0; i < 4; i++) if (Math.abs(P.x - A[i][0]) < 2.3 && Math.abs(P.z - A[i][2]) < 2.3 && Math.abs(P.y - A[i][1]) < 1.2) { Z.board(i); break; } });   // or climb up to any launch platform and step on
+      LV.zipA = A; LV.zipKiosk = [kx, kz];
       LV.zip = Z; LV.zipLines = lines; } }
   // ---- rainbow trout: they leap out of the river near Squatchy, wherever he is along it
   { const trout = mat('#8a9a6a', { spec:.7 }), pink = mat('#ef7a90', { spec:.5 }), belly = mat('#efe8da'), fish = [];
@@ -10220,15 +10225,17 @@ function climbGlidePose(dt, t) {
     S.head.rotation.x = lerp(S.head.rotation.x, lerp(-.55, .45, P.lookDn), k); S.head.rotation.y = (P.lookDn * .9 + clamp(P.climbSide || 0, -1, 1) * .5 * (1 - P.lookDn)) * k;
     // hands and feet stay planted where they grip; as his body moves, each one in turn lets go and reaches for a new hold
     const shY = P.y + 1.32, hipY = P.y + .82, cs = P.climbS || 0, upDir = P.climbing ? clamp(moveInput(null).sy, -1, 1) : 0, sideDir = P.climbing ? clamp(P.climbSide || 0, -1, 1) : 0;
-    if (!P.holds || P.holds.c !== P.climbC) P.holds = { c:P.climbC, h:[{ y:shY + .6, s:cs - .66, t:1 }, { y:shY + .1, s:cs + .66, t:1 }], f:[{ y:hipY - .3, t:1 }, { y:hipY - .62, t:1 }] };
+    // on a ladder: hands in on the rails, hand over hand from rung to rung, feet stepping square on the rungs below
+    const lad = !!(P.climbC && P.climbC.ladder), HW = lad ? .38 : .66, rung = y => lad ? Math.round((y - P.climbC.bottom - .45) / .42) * .42 + P.climbC.bottom + .45 : y;
+    if (!P.holds || P.holds.c !== P.climbC) P.holds = { c:P.climbC, h:[{ y:rung(shY + .6), s:cs - HW, t:1 }, { y:rung(shY + .1), s:cs + HW, t:1 }], f:[{ y:rung(hipY - .3), t:1 }, { y:rung(hipY - .62), t:1 }] };
     const H = P.holds, move = (g, dur) => { g.t = Math.min(1, g.t + dt / dur); const e = ez(g.t); g.y = lerp(g.fy, g.ty, e); if (g.ts != null) g.s = lerp(g.fs, g.ts, e); return Math.sin(g.t * Math.PI); };
     const dys = [0, 0];
     S.arms.forEach((a, i) => {
       const o = i ? 1 : -1, g = H.h[i], other = H.h[1 - i]; let lift = 0;
-      if (g.t < 1) { lift = move(g, .17); if (g.t >= 1 && P.climbing) sfx.grip(); }
+      if (g.t < 1) { lift = move(g, lad ? .22 : .17); if (g.t >= 1 && P.climbing) sfx.grip(); }
       else if (P.climbing) {
-        const dy = g.y - shY, dx = g.s - cs - o * .66;
-        if ((dy < -.3 || dy > .78 || Math.abs(dx) > .3) && other.t >= 1) { g.fy = g.y; g.fs = g.s; g.ty = shY + (upDir < -.1 ? -.26 - .3 : upDir > .1 ? .76 + .3 : .35); g.ts = cs + o * .66 + sideDir * .34; g.t = 0; }
+        const dy = g.y - shY, dx = g.s - cs - o * HW;
+        if ((dy < (lad ? -.1 : -.3) || dy > (lad ? .62 : .78) || Math.abs(dx) > .3) && other.t >= 1) { g.fy = g.y; g.fs = g.s; g.ty = lad ? rung(shY + (upDir < -.1 ? -.05 : upDir > .1 ? .75 : .35)) : shY + (upDir < -.1 ? -.26 - .3 : upDir > .1 ? .76 + .3 : .35); g.ts = cs + o * HW + (lad ? 0 : sideDir * .34); g.t = 0; }
       }
       const ty = clamp(g.y - shY, -.45, .8), latOut = clamp(o * (g.s - cs) - .22, -.12, .75); dys[i] = ty;
       // the arm works in an upright plane swung out sideways to point at the hold, so the hand lands exactly on it
@@ -10238,14 +10245,15 @@ function climbGlidePose(dt, t) {
       a.rotation.x = lerp(a.rotation.x, th, k); a.rotation.z = lerp(a.rotation.z, o * -.78, k); a.rotation.y = o * Math.atan2(latOut, fwd) * k; elbow(a, bend * k);
       if (a.fingers) a.fingers.rotation.x = lerp(.55, -Math.PI - (th + lean - bend) + (lift > .05 ? -.4 * lift : .32), k);   // fingers flat up the wall, hooked on when they grip
     });
-    PIVOT.rotation.z += (dys[0] - dys[1]) * .1 * k; PIVOT.rotation.y += (dys[1] - dys[0]) * .12 * k;   // he twists toward whichever hand is reaching
+    PIVOT.rotation.z += (dys[0] - dys[1]) * (lad ? .16 : .1) * k; PIVOT.rotation.y += (dys[1] - dys[0]) * (lad ? .05 : .12) * k;   // he twists toward whichever hand is reaching
     S.legs.forEach((l, i) => {
       const o = i ? 1 : -1, g = H.f[i], other = H.f[1 - i];
       if (g.t < 1) move(g, .13);
-      else if (P.climbing) { const rel = g.y - hipY; if ((rel < -.7 || rel > -.18) && other.t >= .6) { g.fy = g.y; g.ty = hipY + (upDir < -.1 ? -.7 - .25 : -.22 + (upDir > .1 ? .3 : 0)); g.ts = null; g.t = 0; } }
+      else if (P.climbing) { const rel = g.y - hipY; if ((rel < -.7 || rel > -.18) && other.t >= .6) { g.fy = g.y; g.ty = rung(hipY + (lad ? (upDir < -.1 ? -.75 : -.3) : upDir < -.1 ? -.7 - .25 : -.22 + (upDir > .1 ? .3 : 0))); g.ts = null; g.t = 0; } }
       const u = clamp((g.y - hipY + .76) / .5, 0, 1);   // 1 = knee hitched right up and out to the side, 0 = leg pushed out straight
       // legs turned out like a frog, so his big feet sit flat along the rock instead of poking into it
-      l.rotation.y = o * 1.15 * k; l.rotation.x = lerp(l.rotation.x, -lerp(.28, 1.3, u), k); l.rotation.z = o * .12 * k; knee(l, lerp(.4, 1.65, u) * k);
+      if (lad) { l.rotation.y = o * .3 * k; l.rotation.x = lerp(l.rotation.x, -lerp(.15, 1.25, u), k); l.rotation.z = o * .05 * k; knee(l, lerp(.2, 1.7, u) * k); }   // knees straight ahead, one foot a rung above the other
+      else { l.rotation.y = o * 1.15 * k; l.rotation.x = lerp(l.rotation.x, -lerp(.28, 1.3, u), k); l.rotation.z = o * .12 * k; knee(l, lerp(.4, 1.65, u) * k); }
     });
     }
   } else S.arms.forEach(a => { if (P.glideK <= .05) a.scaling.setAll(1); if (a.fingers) a.fingers.rotation.x = P.glideK > .05 ? 1.3 : P.swimming ? .15 : .4; });
