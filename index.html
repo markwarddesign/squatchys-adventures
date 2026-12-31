@@ -267,6 +267,21 @@
   #questN { display:block; font-style:normal; font-size:13px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #questN u { text-decoration:none; color:#8a6a4a; font-weight:600; margin-left:8px; }
   #quest.open { z-index:8; }
+  #brief { position:fixed; inset:0; z-index:30; display:none; align-items:center; justify-content:center; background:rgba(14,10,6,.55); padding:14px; }
+  #brief.on { display:flex; }
+  #brief .bc { width:min(520px, 100%); max-height:100%; overflow:auto; background:linear-gradient(180deg, #fff8ea, #f3e6cc); border:3px solid #7a4a26; border-radius:22px; padding:18px 22px 14px; color:#3b2a1e; box-shadow:0 8px 0 rgba(0,0,0,.25); font-family:Fredoka, sans-serif; animation:bannerIn .45s cubic-bezier(.2,1.4,.4,1) both; }
+  #brief small { display:block; font-weight:700; font-size:12px; letter-spacing:4px; text-transform:uppercase; color:#b0703a; }
+  #brief b { display:block; font-size:30px; line-height:1.1; color:#2f7a3a; margin:2px 0 8px; }
+  #brief p { margin:0 0 10px; font-size:16px; line-height:1.4; font-weight:500; }
+  #brief h4 { margin:0 0 4px; font-size:13px; letter-spacing:2px; text-transform:uppercase; color:#7a4a26; }
+  #brief ul { list-style:none; margin:0 0 10px; padding:0; font-size:15px; line-height:1.35; font-weight:600; }
+  #brief li { padding-left:22px; position:relative; margin:2px 0; } #brief li::before { content:'○'; position:absolute; left:2px; color:#b09070; }
+  #brief li.done { color:#8a9a80; text-decoration:line-through; } #brief li.done::before { content:'✓'; color:#3f9a4a; }
+  #brief p.tip { font-size:13px; color:#6a5a4a; font-weight:500; }
+  #brief .row { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  #brief button { font:700 18px Fredoka, sans-serif; color:#fff; background:#3f9a4a; border:0; border-radius:14px; padding:9px 22px; box-shadow:0 4px 0 #2a6a32; cursor:pointer; }
+  #brief i { font-style:normal; font-size:12px; color:#8a7a6a; }
+  @media (max-height:520px) { #brief .bc { padding:10px 16px 8px; } #brief b { font-size:22px; margin-bottom:4px; } #brief p { font-size:13px; margin-bottom:6px; } #brief ul { font-size:12px; columns:2; column-gap:18px; margin-bottom:6px; } #brief button { font-size:15px; padding:6px 16px; } }
   #quest.open #questN, #quest:not(.open) b, #quest:not(.open) ul { display:none; }
   #quest:not(.open) { width:auto; max-width:min(300px, 46vw); padding:5px 12px; border-radius:14px; opacity:.88; }
   @media (max-height:520px) {
@@ -5851,7 +5866,7 @@ function signBoard(x, y, z, w, h, rot, lines, bg = '#2f6a8a', fg = '#ffffff') {
   const t = new BABYLON.DynamicTexture('signT', { width:512, height:Math.round(512 * h / w) }, scene, false), c = t.getContext(), H = t.getSize().height;
   c.fillStyle = bg; c.fillRect(0, 0, 512, H); c.strokeStyle = fg; c.lineWidth = 8; c.strokeRect(10, 10, 492, H - 20);
   c.fillStyle = fg; c.textAlign = 'center';
-  lines.forEach(([txt, size], i) => { c.font = `700 ${size}px Fredoka, sans-serif`; c.fillText(txt, 256, H / (lines.length + 1) * (i + 1) + size * .35); });
+  lines.forEach(([txt, size], i) => { size = Math.min(size, (H - 36) / lines.length * .78); do { c.font = `700 ${size}px Fredoka, sans-serif`; size -= 2; } while (c.measureText(txt).width > 440 && size > 10); size += 2; c.fillText(txt, 256, H / (lines.length + 1) * (i + 1) + size * .35); });
   t.update();
   const sm = new BABYLON.StandardMaterial('signM', scene); sm.emissiveTexture = t; sm.disableLighting = true; sm.fogEnabled = false; LV.disposables.push(sm, t);   // painted signs stay crisp and readable in any light
   [0, Math.PI].forEach(f => { const p = own(BABYLON.MeshBuilder.CreatePlane('sign', { width:w, height:h }, scene)), a = rot + f; at(p, x - Math.sin(a) * .08, y, z - Math.cos(a) * .08); p.rotation.y = a; p.material = sm; });
@@ -7069,6 +7084,11 @@ function canyonLife(H) {
     LV.quest = [{ id:'posters', text:'Tear down the WANTED posters', need:Math.max(1, posters.length), n:0 }, { id:'cast', text:'Steal your footprint cast back from the Squatch Watch van', need:1, n:0 }, { id:'burger', text:'Sneak a burger home to your pad behind the falls', need:1, n:0 },
       { id:'slip', text:'Give the police or Squatch Watch the slip', need:3, n:0 }, { id:'hedge', text:'Hide in different hedges and dumpsters', need:Math.min(6, Math.max(1, hedges.length)), n:0 }, { id:'cams', text:'Sneak up behind the trail cameras and switch them off', need:Math.max(1, cams.length), n:0 }, { id:'holes', text:'Find every manhole into the tunnels', need:9, n:0 }];
     SV.c = SV.c || {}; const holes = () => Object.keys(SAVE.secrets || {}).filter(k => /^hatch\d/.test(k)).length;
+    { const RP = []; for (const r of CANYON_TOWN.roads) { const hw = roadW(r) / 2; denseLine(r.p, 3).forEach(([x, z]) => { if (Math.hypot(x + 4, z + 29) < 100) RP.push([x, z, hw]); }); }
+      const offRoad = (x, z) => { let m = 1e9; for (const q of RP) { const e = Math.hypot(q[0] - x, q[1] - z) - q[2]; if (e < m) m = e; } return m; };
+      let best = null; for (let a = 0; a < 6.283; a += .1) for (let d = 16; d <= 76; d += 5) { const x = -4 + Math.sin(a) * d, z = -29 + Math.cos(a) * d, y = yAt(x, z); if (!free(x, z, 3) || y <= canyonWaterAt(x, z) + .5 || [[3, 0], [-3, 0], [0, 3], [0, -3]].some(([u, v]) => Math.abs(yAt(x + u, z + v) - y) > .45)) continue;
+        let m = 1e9; for (const q of walkS) { const e = Math.hypot(q[2] - x, q[3] - z); if (e < m) m = e; } const rd = offRoad(x, z); if (rd < 7 || CANYON_TOWN.lots.some(l => inPoly(x, z, l))) continue; const sc = Math.min(m, rd, 26) - d * .12; if (m > 9 && (!best || sc > best.sc)) best = { x, z, y, sc }; }
+      if (best) { hedges.push({ x:best.x, z:best.z, home:true }); LV.cp = { x:best.x, y:best.y + .1, z:best.z, face:Math.atan2(-4 - best.x, -29 - best.z) }; HT.home = [best.x, best.y, best.z]; } }
     const T = id => LV.quest.find(q => q.id === id), sync = () => { T('posters').n = Math.min(T('posters').need, posters.filter((p, i) => SV.p[i]).length); T('cast').n = SV.cast ? 1 : 0; T('burger').n = SV.burger ? 1 : 0; T('slip').n = Math.min(3, SV.slip || 0); T('hedge').n = Math.min(T('hedge').need, cnt(SV.h)); T('cams').n = Math.min(T('cams').need, cams.filter((c, i) => SV.c[i]).length); if (TUN.shafts.length) T('holes').need = TUN.shafts.length; T('holes').n = Math.min(T('holes').need, holes()); LV.quest.forEach(q => { q.done = q.n >= q.need; }); LV.questDirty = true; }; sync();
     const tick = id => { const was = T(id).done, all0 = LV.quest.every(q => q.done); sync(); persist(); const t = T(id); if (t.done && !was) { sfx.check && sfx.check(); squatchy.cheer = 1; }
       if (!all0 && LV.quest.every(q => q.done)) { SV.legend = true; persist(); toast('Every job done! Nobody in Twin Falls can prove a thing. You are the Legend of the Canyon! 🏆', 7); sfx.present && sfx.present(); squatchy.cheer = 3; } };
@@ -7105,7 +7125,7 @@ function canyonLife(H) {
       const walk = P.mode === 'walk' && !P.swimming && !P.climbing;
       posters.forEach((p, i) => { if (SV.p[i] || !walk || Math.hypot(P.x - p.x, P.z - p.z) > 1.7 || Math.abs(P.y - p.y) > 2) return; SV.p[i] = 1; p.pl.forEach(m => m.setEnabled(false)); p.beam.setEnabled(false); sfx.cone && sfx.cone(); toast(`Rrrip! One less WANTED poster. (${cnt(SV.p)} of ${posters.length})`, 2.4); tick('posters'); });
       let inH = null; for (const h of hedges) if (walk && P.grounded && Math.hypot(P.x - h.x, P.z - h.z) < (h.bin ? 1.05 : 1.25) && Math.abs(P.y - h.y) < 1.5) inH = h;
-      if (inH && !HT.inSpot) { const i = hedges.indexOf(inH); sfx.berry && sfx.berry(); if (!SV.h[i]) { SV.h[i] = 1; tick('hedge'); if (sayH <= 0) { sayH = 6; toast(inH.bin ? 'In the dumpster! Smelly, but nobody looks in here. Wait for them to pass.' : cnt(SV.h) === 1 ? 'A hedge! Nobody can see you in here, not even the police. Wait for them to pass.' : 'Rustle rustle. Safe in the hedge.', 3.2); } } }
+      if (inH && !HT.inSpot) { const i = hedges.indexOf(inH); sfx.berry && sfx.berry(); if (inH.home) { if (sayH <= 0 && LV.time > 4) { sayH = 6; toast('Back in your own thicket. Nobody ever looks here.', 2.6); } } else if (!SV.h[i]) { SV.h[i] = 1; tick('hedge'); if (sayH <= 0) { sayH = 6; toast(inH.bin ? 'In the dumpster! Smelly, but nobody looks in here. Wait for them to pass.' : cnt(SV.h) === 1 ? 'A hedge! Nobody can see you in here, not even the police. Wait for them to pass.' : 'Rustle rustle. Safe in the hedge.', 3.2); } } }
       HT.inSpot = inH ? (inH.bin ? 'bin' : 'hedge') : null; if (inH && !inH.bin) inH.g.rotation.z = Math.sin(performance.now() * .02) * .012 * Math.min(1, Math.hypot(P.vx, P.vz));
       holeT -= dt; if (holeT <= 0) { holeT = 1; if (T('holes').n !== Math.min(T('holes').need, holes()) || T('holes').need !== (TUN.shafts.length || 9)) tick('holes'); }
       const seen0 = !(TUN.live && tunOn()) && !HT.pow && !HT.inSpot && !(HT.wear && HT.wear !== 'coat' && Math.hypot(P.vx, P.vz) < .4);
@@ -7118,6 +7138,42 @@ function canyonLife(H) {
       const B = LV.burger; if (B && !SV.burger) { if (!held) held = squatchy.root.getChildren().find(n => n.name === 'burgerHeld'); if (B.n > (B.seen || 0)) { B.seen = B.n; HT.carry = 'wait'; }
         if (HT.carry === 'wait' && B.eat <= 0) { HT.carry = true; toast('...and one to take home. Get it back to your pad behind the falls. Careful: everyone can smell it!', 5); }
         if (HT.carry === true && held) { held.setEnabled(true); held.scaling.setAll(1.1); if (inLair(P.x, P.z) && P.y < CN_LAIR_Y + 6) { HT.carry = false; held.setEnabled(false); SV.burger = 1; toast('Home, with a hot burger and nobody the wiser. Delicious!', 4); tick('burger'); } } } }); }
+  { const HT = LV.heat; const cg = markDyn(new BABYLON.TransformNode('cage', scene)); cg.parent = LV.root; cg.setEnabled(false);
+    const steel = mat('#9aa0a8', { spec:.7 }), dk = mat('#41454c', { spec:.4 }), brass = mat('#d9a93a', { spec:.8, emit:'#4a3408' }), R = 1.3, CH = 2.8;
+    const add = (m, x, y, z, mt, par) => { m.material = mt; m.parent = par || cg; m.position.set(x, y, z); m.isPickable = false; shadows.addShadowCaster(m); return m; };
+    [[0, R, 2 * R + .16, .16], [0, -R, 2 * R + .16, .16], [R, 0, .16, 2 * R + .16], [-R, 0, .16, 2 * R + .16]].forEach(([x, z, w, d]) => { add(box(w, .16, d, dk), x, .08, z, dk); add(box(w, .16, d, dk), x, CH, z, dk); });
+    for (let k = 0; k < 4; k++) for (let i = -3; i <= 3; i++) { if (k === 0 && Math.abs(i) <= 1) continue; const u = i / 3 * R; add(cylT(.07, .07, CH, 8, steel), k < 2 ? u : (k === 2 ? R : -R), CH / 2, k < 2 ? (k === 0 ? R : -R) : u, steel); }
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => add(cylT(.16, .16, CH + .1, 8, dk), a * R, CH / 2, b * R, dk));
+    add(box(2 * R + .1, .08, 2 * R + .1, dk), 0, CH + .1, 0, dk); { const ring = BABYLON.MeshBuilder.CreateTorus('cageRing', { diameter:.6, thickness:.09, tessellation:16 }, scene); add(ring, 0, CH + .42, 0, steel); ring.rotation.x = Math.PI / 2; }
+    for (let i = -2; i <= 2; i++) add(box(.05, .05, 2 * R, steel), i / 2.4 * R, CH - .5, 0, steel);   // a few cross bars up top
+    const door = new BABYLON.TransformNode('cageDoor', scene); door.parent = cg; door.position.set(-R / 3 - .06, 0, R);
+    const DW = 2 * R / 3 + .12; add(box(DW, .1, .1, dk), DW / 2, .3, 0, dk, door); add(box(DW, .1, .1, dk), DW / 2, CH - .3, 0, dk, door); add(box(DW, .08, .08, dk), DW / 2, CH / 2, 0, dk, door);
+    [0, .5, 1].forEach(u => add(cylT(.07, .07, CH - .6, 8, steel), u * DW, CH / 2, 0, steel, door));
+    const lock = new BABYLON.TransformNode('cageLock', scene); lock.parent = door; lock.position.set(DW - .05, CH / 2 - .05, .12); add(box(.3, .26, .12, brass), 0, -.1, 0, brass, lock); { const sh = BABYLON.MeshBuilder.CreateTorus('cageShackle', { diameter:.22, thickness:.05, tessellation:14 }, scene); add(sh, 0, .08, 0, steel, lock); sh.rotation.x = Math.PI / 2; }
+    // the lock-pick bar on screen
+    const ui = document.createElement('div'); ui.style.cssText = 'position:fixed;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(340px,86vw);z-index:9;display:none;font:700 14px Fredoka,sans-serif;color:#fff;text-align:center;text-shadow:0 1px 3px #000;cursor:pointer;touch-action:none';
+    ui.innerHTML = '<div id="cgT" style="margin-bottom:6px"></div><div style="position:relative;height:26px;border-radius:13px;background:rgba(24,18,12,.75);border:2px solid #e8c36a;overflow:hidden"><div id="cgG" style="position:absolute;top:0;bottom:0;background:#4fbf5f"></div><div id="cgM" style="position:absolute;top:-2px;bottom:-2px;width:6px;margin-left:-3px;background:#fff;border-radius:3px;box-shadow:0 0 6px #fff"></div></div><div id="cgC" style="margin-top:5px;font-size:13px;font-weight:600"></div>';
+    document.body.appendChild(ui); LV.disposables.push({ dispose() { ui.remove(); } });
+    const el = id => ui.querySelector('#' + id); let C = null, tap = false; ui.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); tap = true; });
+    const zone = () => { C.w = [.26, .2, .15][C.pins] || .15; C.g0 = .08 + Math.random() * (.84 - C.w); C.sp = [1.05, 1.5, 2][C.pins] || 2; el('cgG').style.left = C.g0 * 100 + '%'; el('cgG').style.width = C.w * 100 + '%'; el('cgT').textContent = `Pick the lock! Press Jump when the pin is in the green  (${C.pins}/3)`; };
+    HT.cageHim = who => { if (C || state !== 'play') return; if (HT.wear) HT.strip(); if (HT.pow) HT.unpow(); if (HT.carry) { HT.carry = false; }
+      C = HT.caged = { x:P.x, y:P.y, z:P.z, t:0, left:32, pins:0, m:0, dir:1, drop:9, out:0, who }; P.vx = P.vy = P.vz = 0; P.climbing = false; cg.position.set(C.x, C.y + C.drop, C.z); cg.rotation.y = P.face; door.rotation.y = 0; lock.setEnabled(true); cg.setEnabled(true);
+      toast(who + ' dropped a cage on you! They have gone to fetch the truck. Pick the lock before it gets here!', 4.5); sfx.spotted && sfx.spotted(); ui.style.display = ''; zone(); };
+    const free1 = why => { const c = C; C = HT.caged = null; ui.style.display = 'none'; return c; };
+    LV.anims.push(dt => { if (!C) return; dt = dt || .016;
+      if (C.drop > 0) { C.drop = Math.max(0, C.drop - dt * 26); cg.position.y = C.y + C.drop; if (C.drop === 0) { sfx.bonk && sfx.bonk(); } }
+      if (C.out > 0) { C.out += dt; door.rotation.y = -Math.min(2, C.out * 5); if (C.out > 6 || Math.hypot(P.x - C.x, P.z - C.z) > 14) { cg.setEnabled(false); free1(); } return; }
+      if (state !== 'play') { tap = false; return; }
+      const dx = P.x - C.x, dz = P.z - C.z, d = Math.hypot(dx, dz), lim = R - .55; if (d > lim) { P.x = C.x + dx / d * lim; P.z = C.z + dz / d * lim; P.vx *= .3; P.vz *= .3; } if (P.y > C.y + .4) { P.y = C.y + .4; if (P.vy > 0) P.vy = 0; }
+      C.left -= dt; C.m += C.dir * C.sp * dt; if (C.m > 1) { C.m = 1; C.dir = -1; } else if (C.m < 0) { C.m = 0; C.dir = 1; } el('cgM').style.left = C.m * 100 + '%'; el('cgC').textContent = `🚚 The truck gets here in ${Math.max(0, Math.ceil(C.left))}`;
+      lock.rotation.z = Math.sin(performance.now() * .02) * .12 * (C.shake = Math.max(0, (C.shake || 0) - dt * 2));
+      if (input.jumpPressed || tap) { input.jumpPressed = false; tap = false;
+        if (C.m >= C.g0 && C.m <= C.g0 + C.w) { C.pins++; C.shake = 1; sfx.check && sfx.check(); if (C.pins >= 3) { C.out = .001; lock.setEnabled(false); ui.style.display = 'none'; sfx.present && sfx.present(); squatchy.cheer = 1; SAVE.escapes = (SAVE.escapes || 0) + 1; persist(); if (LV.sneakAdd) LV.sneakAdd('slip'); toast('Click! The lock pops open. Out you go, and run for it!', 4); HT.grace = 6; return; } zone(); }
+        else { C.pins = Math.max(0, C.pins - 1); C.shake = 1.6; sfx.locked && sfx.locked(); zone(); el('cgT').textContent = 'Clank! The pin slipped. ' + el('cgT').textContent; } }
+      if (C.left <= 0) { const h = HT.home || [C.x, C.y, C.z]; free1(); respawnFade(() => { cg.setEnabled(false); P.x = h[0]; P.y = h[1] + .3; P.z = h[2]; P.vx = P.vy = P.vz = 0; P.climbing = false; toast('The truck came. They drove you out of town, took one blurry photo, and you slipped away home. Pick that lock faster next time!', 6); }); } });
+  }
+  LV.briefStory = 'You are a young bigfoot, and Twin Falls has noticed. People scream and run, the police come looking, and the Squatch Watch van is out hunting for proof. Stay out of sight, little one.';
+  LV.briefTips = 'Walk slowly to creep. Hedges, dumpsters, tunnels and disguises hide you. T takes a disguise off. Tab shows your jobs.';
   let clock = 0;
   LV.anims.push(dt0 => { const dt = Math.min(dt0, .05); clock += dt;
     // ---- the traffic
@@ -7138,7 +7194,7 @@ function canyonLife(H) {
     for (const f of fleets) { f.paint.thinInstanceBufferUpdated('matrix'); f.trim.thinInstanceBufferUpdated('matrix'); }
     // ---- the people. Nobody waves at a bigfoot: anyone who sees him screams and runs, and enough screaming brings the police
     const HT = LV.heat, S0 = squatchy, pspd = Math.hypot(P.vx, P.vz) / MAXV, play = state === 'play';
-    const under = (TUN.live && tunOn()) || (P.swimming && P.diving) || (inLair(P.x, P.z) && P.y < 2), still = HT.wear && HT.wear !== 'coat' && pspd < .06 && P.grounded, hidden = under || still || !!HT.pow || !!HT.inSpot;
+    const under = (TUN.live && tunOn()) || (P.swimming && P.diving) || (inLair(P.x, P.z) && P.y < 2), still = HT.wear && HT.wear !== 'coat' && pspd < .06 && P.grounded, hidden = under || still || !!HT.pow || !!HT.inSpot || !!HT.caged;
     if (HT.pow) { if (play) HT.pow.t -= dt; if (HT.pow.t <= 0) HT.unpow(); else if (HT.pow.k === 'blur' && HT.sayT <= 0 && folk.some(f => !f.cop && Math.hypot(f.x0 - P.x, f.z0 - P.z) < 9)) { HT.sayT = 4; toast(['"What IS that? I can\'t make it out..."', '"Hold still, I can\'t get it in focus!"', '"Is that a bear? A guy in a suit? A smudge?"'][Math.floor(Math.random() * 3)], 2.2); } }
     if (!HT.home && play && P.grounded) HT.home = [P.x, P.y, P.z];
     HT.sayT = Math.max(0, HT.sayT - dt); let seers = 0, close = false;
@@ -7177,7 +7233,7 @@ function canyonLife(H) {
         limb(pBuf.armL, c.i, -.275, 1.27, 0, -sw * .9, -.07); limb(pBuf.armR, c.i, .275, 1.27, 0, sees && pd < 14 ? -1.5 : sw * .9, .07);
         const hat = HT.hats[c.i - (NPP - NCOP)]; hat.setEnabled(true); hat.position.set(c.x, yy + .1 + 1.79 * S, c.z); hat.rotation.y = c.yaw; }
       HT.lost = seen ? 0 : HT.lost + dt; if (seen && HT.sayT <= 0) { HT.sayT = 5; toast(['"Stop right there!"', '"Dispatch, we have eyes on... a very hairy suspect."', '"Hey! Come back here!"'][Math.floor(Math.random() * 3)], 2); }
-      if (caught) { HT.calm(0); respawnFade(() => { const h = HT.home || [P.x, P.y, P.z]; P.x = h[0]; P.y = h[1] + .3; P.z = h[2]; P.vx = P.vy = P.vz = 0; P.climbing = false; toast('Nabbed! ...but nobody can stay cross with those big eyes. The officers let you go. Stay out of sight this time!', 5); }); }
+      if (caught && !HT.caged) { HT.calm(0); HT.cageHim('The police'); }
       else if (HT.lost > (hidden ? 3.5 : 9)) { HT.calm(.3); SAVE.escapes = (SAVE.escapes || 0) + 1; LV.sneakAdd && LV.sneakAdd('slip'); persist(); squatchy.cheer = 1.2; toast(under ? 'Gone! They never look underground.' : 'You lost them. Phew!', 3); } }
     // ---- Squatch Watch: they park up somewhere near, fan out and search. Slower than him, but they know a bigfoot in a coat when they see one
     { const CR = HT.crew, far = CR.set && Math.hypot(CR.x - P.x, CR.z - P.z) > 300;
@@ -7205,7 +7261,7 @@ function canyonLife(H) {
         net.setEnabled(true); net.scaling.setAll(S * .8); net.position.set(c.x + rx * .42 * S + Math.sin(c.yaw) * .3, yy + .1 + (hot ? .9 : .25) * S, c.z + rz * .42 * S + Math.cos(c.yaw) * .3); net.rotation.set(hot ? .9 + Math.sin(clock * 11) * .25 : .12, c.yaw, 0); }
       if (HT.chased && !chasing && !nabbed && play) { SAVE.escapes = (SAVE.escapes || 0) + 1; LV.sneakAdd && LV.sneakAdd('slip'); persist(); toast(under ? 'Lost them! Squatch Watch never thinks to look underground.' : 'Squatch Watch lost your trail. For now...', 3); }
       HT.chased = chasing;
-      if (nabbed && state === 'play') { folk.forEach(c => { if (c.crew) c.hunt = 0; }); HT.chased = 0; if (HT.state === 'hunt') HT.calm(0); respawnFade(() => { const h = HT.home || [P.x, P.y, P.z]; P.x = h[0]; P.y = h[1] + .3; P.z = h[2]; P.vx = P.vy = P.vz = 0; P.climbing = false; toast('Netted! Squatch Watch measured your feet (enormous), took one photo (blurry), and you wriggled free. Keep clear of that van!', 6); }); } }
+      if (nabbed && !HT.caged && state === 'play') { folk.forEach(c => { if (c.crew) c.hunt = 0; }); HT.chased = 0; if (HT.state === 'hunt') HT.calm(0); HT.cageHim('Squatch Watch'); } }
     HT.draw(hidden, seers);
     pMesh.torso.thinInstanceBufferUpdated('matrix'); pMesh.head.thinInstanceBufferUpdated('matrix'); pMesh.hair.thinInstanceBufferUpdated('matrix'); pMesh.legL.thinInstanceBufferUpdated('matrix'); pMesh.legR.thinInstanceBufferUpdated('matrix'); pMesh.armL.thinInstanceBufferUpdated('matrix'); pMesh.armR.thinInstanceBufferUpdated('matrix');
   });
@@ -11317,7 +11373,20 @@ function startPlace(p, opts = {}) {
     setTimeout(() => { if (LV && LV.place === p && state === 'play') storyOnArrive(p); }, 1300);
   });
 }
-function storyOnArrive(p) {
+/* a skippable briefing card at the start of a level: the story so far and the jobs to do */
+function briefing(p, after) {
+  const ch = CHAPTERS[p.id], st = STORY[p.id], story = LV.briefStory || (ch && ch.s) || p.blurb || '';
+  const jobs = LV.quest ? LV.quest.map(t => ({ text:t.text + (t.need > 1 ? ` (${t.n}/${t.need})` : ''), done:t.done })) : st && st.goalText ? [{ text:st.goalText }] : [];
+  if ((!story && !jobs.length) || state !== 'play') { if (after) after(); return; }
+  let el = $('brief'); if (!el) { el = document.createElement('div'); el.id = 'brief'; document.body.appendChild(el); }
+  el.innerHTML = `<div class="bc"><small>${ch ? ch.t.split(' · ')[0] : 'Briefing'}</small><b>${p.name}</b><p>${story}</p>${jobs.length ? '<h4>Your jobs</h4><ul>' + jobs.map(j => `<li class="${j.done ? 'done' : ''}">${j.text}</li>`).join('') + '</ul>' : ''}${LV.briefTips ? `<p class="tip">${LV.briefTips}</p>` : ''}<div class="row"><i>Enter, Space or a tap skips this</i><button>Let's go ▸</button></div></div>`;
+  state = 'brief'; P.vx = P.vz = 0; el.classList.add('on'); $('banner').classList.remove('on'); $('toast').classList.remove('on'); const lv = LV;
+  const key = e => { if (['Enter', 'Space', 'Escape', 'NumpadEnter'].includes(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); close(); } };
+  const close = () => { el.classList.remove('on'); removeEventListener('keydown', key, true); el.onpointerdown = null; if (LV !== lv) return; if (state === 'brief') state = 'play'; input.jumpPressed = false; canvas.focus(); if (after) after(); };
+  addEventListener('keydown', key, true); el.onpointerdown = e => { e.stopPropagation(); e.preventDefault(); close(); };
+}
+function storyOnArrive(p) { if (p === VALLEY) return storyOnArrive0(p); briefing(p, () => storyOnArrive0(p)); }
+function storyOnArrive0(p) {
   if (p === VALLEY) {
     const ch = chapter();
     const intro = !SAVE.intro ? VALLEY_INTRO : [];
