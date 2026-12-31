@@ -6221,7 +6221,7 @@ function tunFree(x, z, pad) { const T = TUN; if (!T.open) return false; const i 
   return !((fx > e && !o(i + 1, j)) || (fx < -e && !o(i - 1, j)) || (fz > e && !o(i, j + 1)) || (fz < -e && j > 0 && !o(i, j - 1))); }
 function tunShaft() { const T = TUN; if (!T.live) return null; for (const s of T.shafts) if (Math.abs(P.x - s.x) < 1.3 && Math.abs(P.z - s.z) < 1.3 && Math.hypot(P.x - s.x, P.z - s.z) < 1.3) return s; return null; }
 function tunOn() { const T = TUN; return T.live && (!!tunShaft() || (P.y < T.y + 6.2 && P.y > T.y - 2.8 && (tunFree(P.x, P.z, 0) || (Math.abs(P.x - T.x) < 4.6 && P.z >= T.zm - .6 && P.z < T.zm + 1.2)))); }
-function tunAt(x, z) { return tunFree(x, z, .4) && tunOn(); }
+function tunAt(x, z) { return Math.abs(x - P.x) < 3.5 && Math.abs(z - P.z) < 3.5 && tunFree(x, z, .4) && tunOn(); }   // only under his own feet: people and cars up top keep their street
 function canyonH(x, z) {
   if (TUN.live && tunAt(x, z)) return TUN.y;
   const G = canyonGrid(), fc = clamp(x / CN.CELL + CN.OC, 0, CN.C - 1.001), fr = clamp(CN.OR - z / CN.CELL, 0, CN.R - 1.001), c = Math.floor(fc), r = Math.floor(fr), u = fc - c, v = fr - r, i = r * CN.C + c;
@@ -6623,8 +6623,21 @@ function canyonTunnel() {
   // which way is out: every cell knows its neighbour nearer the mouth (the water runs that way)
   const par = new Int16Array(open.length).fill(-1), dist = new Int16Array(open.length).fill(-1); { const q = [[0, 0]]; dist[K(0, 0)] = 0; while (q.length) { const [i, j] = q.shift(); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (O(i + a, j + b) && dist[K(i + a, j + b)] < 0) { dist[K(i + a, j + b)] = dist[K(i, j)] + 1; par[K(i + a, j + b)] = K(i, j); q.push([i + a, j + b]); } } }
   const root = new BABYLON.TransformNode('tunnel', scene); root.parent = LV.root;
-  const off = m => { m.lookOff = true; return m; }, rockD = off(mat('#3b352f', { emit:'#211e1b' })), wood = off(mat('#7a5230', { emit:'#2a1c10' })), conc = off(mat('#9d998f', { emit:'#33312d' })), iron = off(mat('#2e3034', { spec:.5, emit:'#101114' })), wet = off(mat('#5fb4d8', { alpha:.7, spec:.8, emit:'#16384a' })), glowM = c => mat(c, { unlit:true });
+  const off = m => { m.lookOff = true; return m; }, rockD = off(mat('#3b352f', { emit:'#211e1b' })), wood = off(mat('#7a5230', { emit:'#2a1c10' })), conc = off(mat('#9d998f', { emit:'#33312d' })), iron = off(mat('#3a3d42', { spec:.5, emit:'#1b1c20' })), wet = off(mat('#5fb4d8', { alpha:.7, spec:.8, emit:'#16384a' })), glowM = c => mat(c, { unlit:true });
   const A = (m, x, y, z, mt) => { if (mt) m.material = mt; m.parent = root; m.position.set(x, y, z); m.isPickable = false; m.receiveShadows = false; return m; };
+  // painted textures: one copy lit, one faintly glowing so the look holds up with no lamp near
+  const texM = (name, w, h, draw, o = {}) => { const mk1 = n => { const t = new BABYLON.DynamicTexture(n, { width:w, height:h }, scene, true); draw(t.getContext(), w, h); t.update(); t.uScale = o.us || 1; t.vScale = o.vs || 1; LV.disposables.push(t); return t; };
+    const m = new BABYLON.StandardMaterial(name + 'M', scene); m.diffuseTexture = mk1(name); m.specularColor = C3.Black(); m.lookOff = true;
+    if (o.alpha) { m.diffuseTexture.hasAlpha = true; m.useAlphaFromDiffuseTexture = true; m.emissiveColor = hex(o.emit || '#ffffff'); } else { m.emissiveTexture = mk1(name + 'E'); m.emissiveTexture.level = o.glow || .55; m.emissiveColor = C3.Black(); }
+    if (o.two) { m.backFaceCulling = false; m.twoSidedLighting = true; } LV.disposables.push(m); return m; };
+  const TI = {}, M4 = (x, y, z, ry, rx, sx, sy, sz) => BABYLON.Matrix.Compose(new V3(sx || 1, sy || 1, sz || 1), BABYLON.Quaternion.RotationYawPitchRoll(ry || 0, rx || 0, 0), new V3(x, y, z)), put = (k, m) => { const a = TI[k] = TI[k] || []; for (let n = 0; n < 16; n++) a.push(m.m[n]); };
+  const inst = (m, k) => { if (!TI[k]) { m.dispose(); return; } A(m, 0, 0, 0); m.thinInstanceSetBuffer('matrix', new Float32Array(TI[k]), 16, true); m.alwaysSelectAsActiveMesh = true; };
+  const blocks = (c, w, h) => { const r = rng(77), rows = 12, rh = h / rows; c.fillStyle = '#231f1c'; c.fillRect(0, 0, w, h);
+    for (let j = 0; j < rows; j++) { let x = -(j % 2) * 45 - r() * 30; while (x < w) { const bw = 60 + r() * 70, g = 84 + r() * 34; c.fillStyle = `rgb(${g + 12 | 0},${g + 3 | 0},${g - 8 | 0})`; c.fillRect(x + 2, j * rh + 2, bw - 4, rh - 4); c.fillStyle = 'rgba(255,255,255,.07)'; c.fillRect(x + 2, j * rh + 2, bw - 4, 3); if (r() < .22) { c.fillStyle = 'rgba(0,0,0,.2)'; c.fillRect(x + 2, j * rh + 2, bw - 4, rh - 4); } x += bw; } }
+    for (let i = 0; i < 26; i++) { c.fillStyle = `rgba(${r() < .5 ? '24,40,30' : '60,30,14'},.22)`; c.fillRect(r() * w, r() * h * .6, 3 + r() * 6, 50 + r() * 200); }
+    const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(0,0,0,.55)'); gr.addColorStop(.22, 'rgba(0,0,0,0)'); gr.addColorStop(.78, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.55)'); c.fillStyle = gr; c.fillRect(0, 0, w, h); };
+  const blockM = texM('tunBlock', 512, 512, blocks, { two:true }), shaftM = texM('tunShaft', 512, 512, blocks, { two:true, us:2, vs:5 });
+  const flagM = texM('tunFlag', 256, 256, (c, w, h) => { const r = rng(31); c.fillStyle = '#2a2622'; c.fillRect(0, 0, w, h); for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const g = 100 + r() * 30; c.fillStyle = `rgb(${g + 6 | 0},${g | 0},${g - 10 | 0})`; c.fillRect(i * 64 + 2, j * 64 + 2, 60, 60); if (r() < .3) { c.fillStyle = 'rgba(20,34,40,.3)'; c.beginPath(); c.ellipse(i * 64 + 32, j * 64 + 32, 14 + r() * 14, 8 + r() * 10, r() * 3, 0, 7); c.fill(); } } }, { two:true, glow:.5 });
   // manholes: dead ends first, spread well apart, and only where the street above is clear and flat
   { const clear = (x, z) => { const h = canyonH(x, z); return h > Y + 9 && h > canyonWaterAt(x, z) + .5 && Math.abs(canyonH(x + 1.6, z) - h) < .5 && Math.abs(canyonH(x, z + 1.6) - h) < .5 && !COL.some(c => !c.hf && !c.off && inside(c, x, z, 3.4)); }, cand = [];
     for (let j = 2; j <= J1; j += 2) for (let i = I0; i <= I1; i += 2) { if (!O(i, j) || (i >= 4 && i <= 6 && j >= 10 && j <= 12)) continue; const shut = [[1, 0], [-1, 0], [0, -1], [0, 1]].filter(([a, b]) => !O(i + a, j - b)); if (!shut.length) continue;   // [a, b]: b is towards +z
@@ -6632,30 +6645,32 @@ function canyonTunnel() {
     const pick = []; while (pick.length < 9 && cand.length) { let best = null, bs = -1; for (const c of cand) { const near = pick.length ? Math.min(...pick.map(p => Math.hypot(p.x - c.x, p.z - c.z))) : c.d * 2; const sc = Math.min(near, 60) + (c.dead ? 12 : 0); if (sc > bs) { bs = sc; best = c; } } if (pick.length && bs < 22) break; pick.push(best); cand.splice(cand.indexOf(best), 1); }
     pick.sort((p, q) => p.d - q.d).forEach((p, n) => { p.n = n; p.top = canyonH(p.x + p.a * 2.3, p.z + p.b * 2.3); p.got = !!(SAVE.secrets && SAVE.secrets['hatch' + n]); T.shafts.push(p); }); }
   const shaftAt = (i, j) => T.shafts.find(p => p.i === i && p.j === j);
-  // ---- the rock: floors in one mesh, walls and roofs in another, a little rough so it reads as blasted, not built
-  { const fp = [], fi = [], wp = [], wi = [], hsh = (a, b, c) => { const v = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453; return v - Math.floor(v) - .5; };
-    const V = (arr, x, y, z, rough) => { if (rough) { const k = y > Y + .05 && y < Y + CH - .05 ? .5 : 0; x += hsh(x, y, z) * k; z += hsh(z, x, y) * k; } arr.push(x, y, z); return arr.length / 3 - 1; };
-    const quad = (arr, ind, a, b, c, d) => { ind.push(a, b, c, a, c, d); };
-    const wall = (x1, z1, x2, z2) => { const g = []; for (let v = 0; v <= 3; v++) { g.push([]); for (let u = 0; u <= 2; u++) g[v].push(V(wp, lerp(x1, x2, u / 2), Y + CH * v / 3, lerp(z1, z2, u / 2), true)); } for (let v = 0; v < 3; v++) for (let u = 0; u < 2; u++) quad(wp, wi, g[v][u], g[v][u + 1], g[v + 1][u + 1], g[v + 1][u]); };
-    const flat = (arr, ind, xa, xb, za, zb, y) => { if (xb - xa < .05 || zb - za < .05) return; quad(arr, ind, V(arr, xa, y, za), V(arr, xb, y, za), V(arr, xb, y, zb), V(arr, xa, y, zb)); };
-    for (let j = 0; j <= J1; j++) for (let i = I0; i <= I1; i++) { if (!O(i, j)) continue; const cx = CX(i), cz = CZ(j), xa = cx - 2.5, xb = cx + 2.5, za = cz - 2.5, zb = cz + 2.5, sh = shaftAt(i, j);
-      flat(fp, fi, xa, xb, za, zb, Y);
-      if (sh) { const h = 1.7; flat(wp, wi, xa, sh.x - h, za, zb, Y + CH); flat(wp, wi, sh.x + h, xb, za, zb, Y + CH); flat(wp, wi, sh.x - h, sh.x + h, za, sh.z - h, Y + CH); flat(wp, wi, sh.x - h, sh.x + h, sh.z + h, zb, Y + CH); } else flat(wp, wi, xa, xb, za, zb, Y + CH);
-      if (!O(i + 1, j)) wall(xb, za, xb, zb); if (!O(i - 1, j)) wall(xa, zb, xa, za); if (!O(i, j + 1)) wall(xb, za, xa, za); if (j > 0 && !O(i, j - 1)) wall(xa, zb, xb, zb); }
-    const mk = (name, p, ix, col, emit) => { const m = new BABYLON.Mesh(name, scene), vd = new BABYLON.VertexData(), n = []; BABYLON.VertexData.ComputeNormals(p, ix, n); vd.positions = p; vd.indices = ix; vd.normals = n; vd.applyToMesh(m); m.convertToFlatShadedMesh();
-      const mt = new BABYLON.StandardMaterial(name + 'M', scene); mt.diffuseColor = hex(col); mt.emissiveColor = hex(emit); mt.specularColor = C3.Black(); mt.backFaceCulling = false; mt.twoSidedLighting = true; mt.lookOff = true; LV.disposables.push(mt); A(m, 0, 0, 0, mt); m.isPickable = true; return m; };
-    mk('tunFloor', fp, fi, '#6a6258', '#2a2723'); mk('tunRock', wp, wi, '#4e473f', '#2c2824'); }
-  // ---- what's in the passages: timber sets, a lantern at every junction, and the water running out
-  { const mats = { post:[], beam:[], water:[], lamp:[] }, M4 = (sx, sy, sz, ry, x, y, z) => BABYLON.Matrix.Compose(new V3(sx, sy, sz), BABYLON.Quaternion.RotationYawPitchRoll(ry, 0, 0), new V3(x, y, z)), put = (k, m) => { for (let n = 0; n < 16; n++) mats[k].push(m.m[n]); };
-    for (let j = 0; j <= J1; j++) for (let i = I0; i <= I1; i++) { if (!O(i, j)) continue; const cx = CX(i), cz = CZ(j), k = K(i, j), room = i >= 4 && i <= 6 && j >= 10 && j <= 12;
-      if (par[k] >= 0) { const pi = par[k] % W + I0, pj = Math.floor(par[k] / W); put('water', M4(1, 1, 1, pi !== i ? Math.PI / 2 : 0, (cx + CX(pi)) / 2, Y + .05, (cz + CZ(pj)) / 2)); }
-      if (room) continue;
-      const alongZ = O(i, j - 1) && O(i, j + 1) && !O(i - 1, j) && !O(i + 1, j), alongX = O(i - 1, j) && O(i + 1, j) && !O(i, j - 1) && !O(i, j + 1);
-      if ((alongZ || alongX) && (i + j) % 2) { [-1, 1].forEach(sd => put('post', M4(1, 1, 1, 0, cx + (alongZ ? sd * 2.2 : 0), Y + CH / 2 - .1, cz + (alongX ? sd * 2.2 : 0)))); put('beam', M4(1, 1, 1, alongX ? Math.PI / 2 : 0, cx, Y + CH - .3, cz)); }
-      if (i % 2 === 0 && j % 2 === 0 && !shaftAt(i, j)) put('lamp', M4(1, 1, 1, 0, cx + 1.5, Y + CH - .9, cz + 1.5)); }
-    put('water', M4(1, 1, .6, 0, x0, Y + .05, zm - 1));
-    const inst = (m, k) => { if (!mats[k].length) { m.dispose(); return; } A(m, 0, 0, 0); m.thinInstanceSetBuffer('matrix', new Float32Array(mats[k]), 16, true); m.alwaysSelectAsActiveMesh = true; };
-    inst(box(.34, CH - .2, .34, wood), 'post'); inst(box(4.8, .36, .4, wood), 'beam'); inst(box(1, .06, 5.05, wet), 'water'); const lamp = sphere(.42, 8); lamp.material = glowM('#ffcf7a'); inst(lamp, 'lamp'); }
+  // ---- the lining: dressed basalt blocks to shoulder height, leaning in to a flat roof; flagged floors. (Straight-sided under a shaft, so the shaft has room.)
+  { const fp = [], fi = [], fu = [], wp = [], wi = [], wu = [], rp = [], ri = [], HS = [0, 1.45, 2.9, CH], hsh = (a, b, c) => { const v = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453; return v - Math.floor(v) - .5; };
+    const flat = (p, ix, uv, xa, xb, za, zb, y) => { if (xb - xa < .05 || zb - za < .05) return; const n = p.length / 3; p.push(xa, y, za, xb, y, za, xb, y, zb, xa, y, zb); ix.push(n, n + 1, n + 2, n, n + 2, n + 3); if (uv) uv.push(xa / 5, za / 5, xb / 5, za / 5, xb / 5, zb / 5, xa / 5, zb / 5); };
+    const wall = (x1, z1, x2, z2, cx, cz, lean) => { const mx = (x1 + x2) / 2, mz = (z1 + z2) / 2, d = Math.hypot(cx - mx, cz - mz) || 1, nx = (cx - mx) / d, nz = (cz - mz) / d, n0 = wp.length / 3;
+      for (let v = 0; v < 4; v++) for (let u = 0; u <= 2; u++) { const ins = (v === 3 && lean ? 1.3 : 0) + (u === 1 && (v === 1 || v === 2) ? hsh(mx, HS[v], mz) * .3 : 0); wp.push(lerp(x1, x2, u / 2) + nx * ins, Y + HS[v], lerp(z1, z2, u / 2) + nz * ins); wu.push(u / 2, HS[v] / CH); }
+      for (let v = 0; v < 3; v++) for (let u = 0; u < 2; u++) { const a = n0 + v * 3 + u; wi.push(a, a + 1, a + 4, a, a + 4, a + 3); }
+      if (lean) [[x1, z1], [x2, z2]].forEach(([x, z]) => { const n = rp.length / 3; rp.push(x, Y + 2.9, z, x, Y + CH, z, x + nx * 1.3, Y + CH, z + nz * 1.3); ri.push(n, n + 1, n + 2); }); };   // close the ends of the lean so no gap shows at a junction
+    for (let j = 0; j <= J1; j++) for (let i = I0; i <= I1; i++) { if (!O(i, j)) continue; const cx = CX(i), cz = CZ(j), xa = cx - 2.5, xb = cx + 2.5, za = cz - 2.5, zb = cz + 2.5, sh = shaftAt(i, j), lean = !sh && !(i >= 4 && i <= 6 && j >= 10 && j <= 12);
+      flat(fp, fi, fu, xa, xb, za, zb, Y);
+      if (sh) { const h = 1.7; flat(rp, ri, null, xa, sh.x - h, za, zb, Y + CH); flat(rp, ri, null, sh.x + h, xb, za, zb, Y + CH); flat(rp, ri, null, sh.x - h, sh.x + h, za, sh.z - h, Y + CH); flat(rp, ri, null, sh.x - h, sh.x + h, sh.z + h, zb, Y + CH); } else flat(rp, ri, null, xa, xb, za, zb, Y + CH);
+      if (!O(i + 1, j)) wall(xb, za, xb, zb, cx, cz, lean); if (!O(i - 1, j)) wall(xa, zb, xa, za, cx, cz, lean); if (!O(i, j + 1)) wall(xb, za, xa, za, cx, cz, lean); if (j > 0 && !O(i, j - 1)) wall(xa, zb, xb, zb, cx, cz, lean); }
+    const mk = (name, p, ix, uv, mt) => { const m = new BABYLON.Mesh(name, scene), vd = new BABYLON.VertexData(), n = []; BABYLON.VertexData.ComputeNormals(p, ix, n); vd.positions = p; vd.indices = ix; vd.normals = n; if (uv) vd.uvs = uv; vd.applyToMesh(m); m.convertToFlatShadedMesh(); A(m, 0, 0, 0, mt); m.isPickable = true; return m; };
+    const roofM = new BABYLON.StandardMaterial('tunRoofM', scene); roofM.diffuseColor = hex('#3a342e'); roofM.emissiveColor = hex('#1c1916'); roofM.specularColor = C3.Black(); roofM.backFaceCulling = false; roofM.twoSidedLighting = true; roofM.lookOff = true; LV.disposables.push(roofM);
+    mk('tunFloor', fp, fi, fu, flagM); mk('tunRock', wp, wi, wu, blockM); mk('tunRoof', rp, ri, null, roofM); }
+  // ---- what's in the passages: the water running out, timber sets, an iron pipe on the wall, a caged lamp and its pool of light at every crossing, yellow arrows painted on the floor where the ways part (they point to the canyon), and fallen rock in the dead ends
+  for (let j = 0; j <= J1; j++) for (let i = I0; i <= I1; i++) { if (!O(i, j)) continue; const cx = CX(i), cz = CZ(j), k = K(i, j), room = i >= 4 && i <= 6 && j >= 10 && j <= 12, sh = shaftAt(i, j);
+    let px = cx, pz = cz + 5; if (par[k] >= 0) { const pi = par[k] % W + I0, pj = Math.floor(par[k] / W); px = CX(pi); pz = CZ(pj); put('water', M4((cx + px) / 2, Y + .05, (cz + pz) / 2, pi !== i ? Math.PI / 2 : 0)); }
+    if (room) continue;
+    const E = O(i + 1, j), Wt = O(i - 1, j), N = O(i, j - 1) || j === 0, S = O(i, j + 1), ways = E + Wt + N + S, alongZ = N && S && !E && !Wt, alongX = E && Wt && !N && !S;
+    if (alongZ || alongX) { const ry = alongX ? Math.PI / 2 : 0, ox = alongZ ? 1 : 0, oz = alongX ? 1 : 0;
+      if (!sh && (i + j) % 2) { [-1, 1].forEach(sd => put('post', M4(cx + ox * sd * 1.95, Y + 1.75, cz + oz * sd * 1.95))); put('beam', M4(cx, Y + 3.62, cz, ry)); }
+      if (!sh) { put('pipe', M4(cx - ox * 2.2, Y + 2.45, cz - oz * 2.2, ry, Math.PI / 2)); put('clip', M4(cx - ox * 2.32, Y + 2.45, cz - oz * 2.32, ry)); } }
+    if (ways >= 3 && !sh) { put('arrow', M4(cx + (px - cx) * .22, Y + .09, cz + (pz - cz) * .22, Math.atan2(px - cx, pz - cz))); put('cord', M4(cx, Y + CH - .45, cz)); put('cage', M4(cx, Y + CH - 1.02, cz)); put('lamp', M4(cx, Y + CH - 1.05, cz)); put('pool', M4(cx, Y + .07, cz)); }
+    else if (i % 2 === 0 && j % 2 === 0 && !sh && ways === 2 && !alongX && !alongZ) { put('cord', M4(cx, Y + CH - .45, cz)); put('cage', M4(cx, Y + CH - 1.02, cz)); put('lamp', M4(cx, Y + CH - 1.05, cz)); put('pool', M4(cx, Y + .07, cz)); }
+    if (ways === 1 && !sh && j > 1) { const r = rng(i * 91 + j * 17 + 5), bx = cx - (px - cx) * .32, bz = cz - (pz - cz) * .32; for (let n = 0; n < 5; n++) { const sc = .5 + r() * .9; put('rubble', M4(bx + (r() - .5) * 2.6, Y + sc * .28, bz + (r() - .5) * 2.6, r() * 6, r(), sc, sc * .7, sc)); } } }
+  put('water', M4(x0, Y + .05, zm - 1, 0, 0, 1, 1, .6));
   // ---- the portal on the cliff: a concrete frame standing proud of the rock, and the water falling away below it
   [-1, 1].forEach(sd => { A(box(1.6, 6.9, 4.2, conc), x0 + sd * 3.65, Y + 2.45, zm - 1.3); addBox(x0 + sd * 3.65, zm - 1.3, .8, 2.1, Y + 5.9, Y - .2, { noClimb:true }); });
   A(box(8.9, 1.9, 4.2, conc), x0, Y + 5.95, zm - 1.3); addBox(x0, zm - 1.3, 4.45, 2.1, Y + 6.9, Y + 5, { noClimb:true }); A(box(8.9, .5, 2.4, conc), x0, Y - .26, zm - .5); A(box(5.8, .4, 4.2, conc), x0, Y + CH + .2, zm - 1.3);
@@ -6674,15 +6689,35 @@ function canyonTunnel() {
     const crate = off(mat('#a07a44', { emit:'#33250f' })), red = off(mat('#c23a2a', { emit:'#3a0f0a' })); [[-3.9, .6, 1.3, 1.2, .2], [-2.9, .5, 1.1, 1, -.3], [-3.6, 1.65, 1.25, .9, .5]].forEach(([u, y, v, sz2, r]) => { A(box(sz2, sz2, sz2, crate), rcx + u, Y + y, zs + v).rotation.y = r; }); A(box(.7, .3, .02, red), rcx - 3.9, Y + .7, zs + 1.93).rotation.y = .2;
     A(cylT(.34, .34, .5, 8, glowM('#ffd27a')), rcx + 3.3, Y + .5, zs + 1.1); A(cylT(.12, .44, .16, 8, iron), rcx + 3.3, Y + .83, zs + 1.1); A(cylT(.44, .44, .12, 8, iron), rcx + 3.3, Y + .16, zs + 1.1);
     const cart = A(box(2.2, 1.1, 1.4, iron), rcx + 3.6, Y + 1, rcz + 3.4); cart.rotation.y = .25; [[-.7, -.6], [.7, -.6], [-.7, .6], [.7, .6]].forEach(([u, v]) => { A(cylT(.6, .6, .14, 12, rockD), rcx + 3.6 + u, Y + .32, rcz + 3.4 + v).rotation.x = Math.PI / 2; }); A(box(1.9, .5, 1.1, rockD), rcx + 3.6, Y + 1.45, rcz + 3.4).rotation.y = .25; }
-  // ---- the shafts: square, lined, iron rungs up one side, daylight falling down them; and up top just an old iron lid in the street
-  const lidM = off(mat('#4a3a2e', { spec:.3, emit:'#140f0b' })), beamM = mat('#6e6850', { unlit:true, alpha:.035 }), dark = mat('#050505', { unlit:true });
-  T.shafts.forEach(p => { const H = p.top - (Y + CH) + .1, sh = A(BABYLON.MeshBuilder.CreateCylinder('shaft', { diameter:3.4 * Math.SQRT2, height:H, tessellation:4, cap:BABYLON.Mesh.NO_CAP, sideOrientation:BABYLON.Mesh.BACKSIDE }, scene), p.x, Y + CH + H / 2, p.z, conc); sh.rotation.y = Math.PI / 4; sh.isPickable = true;
-    const lx = p.x + p.a * 1.55, lz = p.z + p.b * 1.55, wide = p.a ? [.08, .95] : [.95, .08]; for (let y = Y + .5; y < p.top; y += .62) A(box(wide[0], .08, wide[1], iron), lx - p.a * .17, y, lz - p.b * .17);
-    [-1, 1].forEach(sd => A(box(.08, p.top - Y, .08, iron), lx - p.a * .15 + (p.a ? 0 : sd * .48), (p.top + Y) / 2, lz - p.b * .15 + (p.a ? sd * .48 : 0)));
-    addBox(lx, lz, p.a ? .22 : .7, p.a ? .7 : .22, p.top + .04, Y, {});   // the ladder: climb it like any wall
-    A(cylT(2.2, 3, CH, 12, beamM), p.x, Y + CH / 2, p.z);
-    A(cylT(3.9, 3.9, .07, 20, conc), p.x, p.top + .035, p.z); A(cylT(3, 3, .02, 18, dark), p.x, p.top + .08, p.z);
-    p.hinge = new BABYLON.TransformNode('lidHinge', scene); A(p.hinge, p.x - 1.5, p.top + .12, p.z); const lid = cylT(3, 3, .1, 18, lidM); lid.parent = p.hinge; lid.position.set(1.5, 0, 0); lid.isPickable = false; for (let i = 0; i < 4; i++) { const b = box(2.5 - Math.abs(i - 1.5) * .5, .04, .1, iron); b.parent = lid; b.position.set(0, .06, -.9 + i * .6); b.isPickable = false; } p.open = 0; });
+  // ---- the shafts: block-lined, a proper ladder up one side, daylight falling down them. Up top: a cast-iron cover in an iron frame, set in a square of old concrete
+  const beamM = mat('#6e6850', { unlit:true, alpha:.035 }), dark = mat('#050505', { unlit:true }), castM = off(mat('#2b2724', { spec:.35, emit:'#0d0c0b' }));
+  const coverM = texM('tunCover', 256, 256, (c, w) => { const R = w / 2; c.fillStyle = '#2b2724'; c.fillRect(0, 0, w, w); c.translate(R, R); c.fillStyle = '#4a4038'; c.beginPath(); c.arc(0, 0, R - 3, 0, 7); c.fill(); c.fillStyle = '#2f2925'; c.beginPath(); c.arc(0, 0, R - 15, 0, 7); c.fill();
+    c.fillStyle = '#5a4c40'; for (let y = -R; y < R; y += 15) for (let x = -R; x < R; x += 15) { const d = Math.hypot(x + 5, y + 5); if (d < R - 22 && d > 34) c.fillRect(x, y, 10, 10); }   // the waffle tread
+    c.strokeStyle = '#5a4c40'; c.lineWidth = 5; c.beginPath(); c.arc(0, 0, R - 18, 0, 7); c.stroke(); c.beginPath(); c.arc(0, 0, 32, 0, 7); c.stroke(); c.fillStyle = '#3a322c'; c.beginPath(); c.arc(0, 0, 29, 0, 7); c.fill();
+    c.strokeStyle = '#6a5a4a'; c.lineWidth = 6; [0, 1, 2, 3, 4, 5].forEach(n => { const a = n * Math.PI / 3; c.beginPath(); c.moveTo(Math.cos(a) * 8, Math.sin(a) * 8); c.lineTo(Math.cos(a) * 24, Math.sin(a) * 24); c.stroke(); });   // a six-point star on the boss: it reads the same from any side
+    c.fillStyle = '#0c0a09'; [[-R + 34, 0], [R - 34, 0]].forEach(([x, y]) => { c.beginPath(); c.ellipse(x, y, 5, 10, 0, 0, 7); c.fill(); });   // the pick holes
+    c.fillStyle = 'rgba(120,60,24,.22)'; const r = rng(3); for (let n = 0; n < 30; n++) { c.beginPath(); c.arc((r() - .5) * w, (r() - .5) * w, 4 + r() * 16, 0, 7); c.fill(); } }, { two:true, glow:.35 });
+  const collarM = texM('tunCollar', 256, 256, (c, w) => { const r = rng(8); c.fillStyle = '#8f8a80'; c.fillRect(0, 0, w, w); for (let n = 0; n < 900; n++) { c.fillStyle = `rgba(${r() < .5 ? '40,38,34' : '210,205,195'},${.05 + r() * .12})`; c.fillRect(r() * w, r() * w, 1 + r() * 4, 1 + r() * 4); }
+    c.strokeStyle = '#5c5850'; c.lineWidth = 4; c.strokeRect(9, 9, w - 18, w - 18); c.lineWidth = 2; c.beginPath(); c.moveTo(w / 2, 0); c.lineTo(w / 2, w); c.moveTo(0, w / 2); c.lineTo(w, w / 2); c.stroke();
+    c.fillStyle = 'rgba(70,40,20,.3)'; c.beginPath(); c.arc(w / 2, w / 2, w * .44, 0, 7); c.fill(); c.fillStyle = '#4a4640'; [[22, 22], [w - 22, 22], [22, w - 22], [w - 22, w - 22]].forEach(([x, y]) => { c.beginPath(); c.arc(x, y, 6, 0, 7); c.fill(); }); }, { glow:.25 });
+  LV.ladders = [];
+  T.shafts.forEach(p => { const H = p.top - (Y + CH) + .1, sh = A(BABYLON.MeshBuilder.CreateCylinder('shaft', { diameter:3.4 * Math.SQRT2, height:H, tessellation:4, cap:BABYLON.Mesh.NO_CAP, sideOrientation:BABYLON.Mesh.DOUBLESIDE }, scene), p.x, Y + CH + H / 2, p.z, shaftM); sh.rotation.y = Math.PI / 4; sh.isPickable = true;
+    [-1, 1].forEach(sd => { A(box(p.a ? .3 : 3.7, .3, p.a ? 3.7 : .3, conc), p.x + (p.a ? sd * 1.7 : 0), Y + CH - .12, p.z + (p.a ? 0 : sd * 1.7)); A(box(p.a ? 3.7 : .3, .3, p.a ? .3 : 3.7, conc), p.x + (p.a ? 0 : sd * 1.7), Y + CH - .12, p.z + (p.a ? sd * 1.7 : 0)); });   // a concrete curb round the opening in the roof
+    const lx = p.x + p.a * 1.48, lz = p.z + p.b * 1.48, ry = p.a ? Math.PI / 2 : 0, tx = p.a ? 0 : 1, tz = p.a ? 1 : 0;   // the ladder stands off the wall on brackets
+    for (let y = Y + .45; y < p.top - .1; y += .42) put('rung', M4(lx, y, lz, ry)); for (let y = Y + 1.2; y < p.top; y += 2.4) [-1, 1].forEach(sd => put('brkt', M4(lx + p.a * .12 + tx * sd * .5, y, lz + p.b * .12 + tz * sd * .5, ry)));
+    [-1, 1].forEach(sd => A(box(.09, p.top - Y - .05, .09, iron), lx + tx * sd * .5, (p.top + Y) / 2, lz + tz * sd * .5));
+    LV.ladders.push(addBox(p.x + p.a * 1.55, p.z + p.b * 1.55, p.a ? .22 : .7, p.a ? .7 : .22, p.top + .04, Y, { ladder:true }));
+    A(cylT(2.2, 3, CH, 12, beamM), p.x, Y + CH / 2, p.z); put('pool', M4(p.x, Y + .07, p.z, 0, 0, 1.25, 1, 1.25));
+    A(box(4.5, .1, 4.5, collarM), p.x, p.top + .03, p.z); const ring = A(BABYLON.MeshBuilder.CreateTorus('mhRing', { diameter:3.3, thickness:.3, tessellation:28 }, scene), p.x, p.top + .08, p.z, castM); ring.scaling.y = .4; A(cylT(3.05, 3.05, .02, 20, dark), p.x, p.top + .09, p.z);
+    p.hinge = new BABYLON.TransformNode('lidHinge', scene); A(p.hinge, p.x - 1.52, p.top + .13, p.z); const lid = cylT(3.02, 3.02, .1, 24, castM); lid.parent = p.hinge; lid.position.set(1.52, 0, 0); lid.isPickable = false;
+    const face = BABYLON.MeshBuilder.CreateDisc('mhFace', { radius:1.49, tessellation:28 }, scene); face.material = coverM; face.parent = lid; face.position.y = .056; face.rotation.x = Math.PI / 2; face.isPickable = false;
+    [-1, 1].forEach(sd => A(box(.3, .16, .34, castM), p.x - 1.62, p.top + .1, p.z + sd * .5)); p.open = 0; });
+  inst(box(.34, 3.5, .34, wood), 'post'); inst(box(4.3, .34, .4, wood), 'beam'); inst(box(1, .06, 5.05, wet), 'water'); inst(cylT(.3, .3, 5, 8, iron), 'pipe'); inst(box(.5, .12, .12, iron), 'clip');
+  inst(box(.04, .9, .04, iron), 'cord'); inst(cylT(.5, .32, .14, 8, iron), 'cage'); { const l = sphere(.44, 8); l.material = glowM('#ffd58a'); inst(l, 'lamp'); }
+  inst(box(.95, .07, .07, iron), 'rung'); inst(box(.3, .06, .08, iron), 'brkt');
+  { const r = BABYLON.MeshBuilder.CreateIcoSphere('tunRubble', { radius:.55, subdivisions:1, flat:true }, scene); r.material = rockD; inst(r, 'rubble'); }
+  { const pm = texM('tunPool', 128, 128, (c, w) => { const g = c.createRadialGradient(w / 2, w / 2, 2, w / 2, w / 2, w / 2); g.addColorStop(0, 'rgba(255,214,140,.5)'); g.addColorStop(.5, 'rgba(255,200,120,.18)'); g.addColorStop(1, 'rgba(255,190,110,0)'); c.clearRect(0, 0, w, w); c.fillStyle = g; c.fillRect(0, 0, w, w); }, { alpha:true, emit:'#ffd9a0' }); pm.zOffset = -2; inst(A(BABYLON.MeshBuilder.CreateGround('tunPoolG', { width:5.6, height:5.6 }, scene), 0, 0, 0, pm), 'pool'); }
+  { const paint = off(mat('#d8b040', { emit:'#6a5418' })), a = box(.26, .02, 1.25, paint), b = box(.26, .02, .8, paint), c2 = box(.26, .02, .8, paint); b.position.set(-.26, 0, .42); b.rotation.y = -Math.PI / 4; c2.position.set(.26, 0, .42); c2.rotation.y = Math.PI / 4; const m = BABYLON.Mesh.MergeMeshes([a, b, c2], true); m.material = paint; inst(m, 'arrow'); }
   HOLE.a = [x0, Y + 2.42, zf - 3]; HOLE.b = [2.55, 2.42, 9]; HOLE.c = [0, 0, 0]; HOLE.d = [0, 0, 0]; T.live = true;
   LV.disposables.push({ dispose() { T.live = false; T.open = null; T.shafts = []; HOLE.b = [0, 0, 0]; HOLE.d = [0, 0, 0]; } });
   let found = !!(SAVE.secrets && SAVE.secrets.tunnel), told = {}, hint = false; const say = (k, msg, secs) => { if (!told[k]) { told[k] = true; toast(msg, secs || 4); } };
@@ -6693,8 +6728,8 @@ function canyonTunnel() {
     if (sh) { if (P.vy < -15) P.vy = -15;   // down a shaft: a long drop, but not a hard one
       if (!sh.got) { sh.got = true; SAVE.secrets = SAVE.secrets || {}; SAVE.secrets['hatch' + sh.n] = true; persist(); const n = T.shafts.filter(o => o.got).length; if (found) toast(n >= T.shafts.length ? `That is every manhole into the tunnels: all ${n} found!` : `Manhole ${n} of ${T.shafts.length} found.`, 3.5); } }
     const deepIn = P.y < Y + 3 && (P.z < zm - 6 || !!sh);
-    if (deepIn && !found) { found = true; SAVE.secrets = SAVE.secrets || {}; SAVE.secrets.tunnel = true; persist(); sfx.present && sfx.present(); squatchy.cheer = 2; toast('You found the old Twin Falls drain tunnels! They were blasted through the lava rock in the 1920s to carry water off the flooded farmland. Lost? The water always runs out to the canyon.', 9); }
-    else if (deepIn && P.grounded) { if (hasRoom && Math.hypot(P.x - rcx, P.z - zs) < 5) say('plaque', '49 tunnels, about 21 miles of them, dug by 350 men over 25 years.', 5); else if (sh) say('ladder', 'Iron rungs, going up to daylight. Push into them to climb out.', 4); else if (P.z < zm - 30) say('water', 'Which way now? Follow the water: it runs out to the canyon.', 5); } });
+    if (deepIn && !found) { found = true; SAVE.secrets = SAVE.secrets || {}; SAVE.secrets.tunnel = true; persist(); sfx.present && sfx.present(); squatchy.cheer = 2; toast('You found the old Twin Falls drain tunnels! They were blasted through the lava rock in the 1920s to carry water off the flooded farmland. Lost? Follow the yellow arrows on the floor.', 9); }
+    else if (deepIn && P.grounded) { if (hasRoom && Math.hypot(P.x - rcx, P.z - zs) < 5) say('plaque', '49 tunnels, about 21 miles of them, dug by 350 men over 25 years.', 5); else if (sh) say('ladder', 'A ladder, going up to daylight. Walk up to it to climb out.', 4); else if (P.z < zm - 30) say('water', 'Which way now? The yellow arrows on the floor point the way out to the canyon.', 5); } });
 }
 // a truck Squatchy can drive: open-topped, so you can see him at the wheel. It works like the moon buggy (a ride, P.mode 'deer'):
 // jump beside it to hop in, steer with the stick, Space to hop, Shift to get out. It drives over bridges, bumps off walls and cars, and if it ends up in the river it goes back to dry land
@@ -9857,6 +9892,8 @@ function step(dt, gp) {
     else P.hfPushT = Math.max(0, (P.hfPushT || 0) - dt * .5); }
   P.wallHit = false; P.hitC = null;
   const bonked = pushOut(); P.bumped = P.wallHit || bonked;
+  if (LV.ladders && LV.climb && P.mode === 'walk' && P.grounded && !P.swimming && !P.climbing && !P.mantle && P.noClimb <= 0) for (const c of LV.ladders) {   // a ladder: no need to shove at it, walking up to it is enough
+    const dx = c.x - P.x, dz = c.z - P.z, d = Math.hypot(dx, dz); if (d < 1.45 && P.y < c.top - 1.5 && P.y > c.bottom - .5 && (P.wishX * dx + P.wishZ * dz) / (d || 1) > .2) { startClimb(c); break; } }
   { const hc = P.hitC;   // keep pushing into a tree or cliff to start climbing it
     if (LV.climb && hc && P.mode === 'walk' && !P.swimming && !P.climbing && P.noClimb <= 0 && canClimb(hc) && hc.bottom <= P.y + .5) {
       const w = wallAt(hc);
