@@ -2210,6 +2210,7 @@ function waterfall(x, z, w, top, bottom, rot = 0) {
   const pl = own(BABYLON.MeshBuilder.CreatePlane('falls', { width:w, height:top - bottom }, scene)); at(pl, x, (top + bottom) / 2, z); pl.rotation.y = rot; pl.material = m; markDyn(pl);
   LV.disposables.push(m, t); LV.anims.push(dt => { t.vOffset += dt * 1.2; });
   for (let i = 0; i < 9; i++) { const f = own(sphere(1.4 + R(), 8)), o = (i / 8 - .5) * w; at(f, x + Math.cos(rot) * o - Math.sin(rot) * .4, bottom + .1, z - Math.sin(rot) * o - Math.cos(rot) * .4); f.scaling.y = .4; f.material = mat('#ffffff', { alpha:.8, emit:'#c8e8f2' }); }
+  return pl;
 }
 // friendly (or grumpy) yetis: white-furred squatches, built just like Squatchy
 const YETIS = [];
@@ -6571,69 +6572,67 @@ function canyonLair() {
       const b = sphere(1, 8); b.material = i % 2 ? rock : rock2; b.parent = root; b.scaling.set(4 + r() * 5, 1.1 + r() * 1.2, 4 + r() * 5); b.position.set(fx + u, 7.8 - (v + 11.5) / 24 - .15, fz - 47.5 + v); b.rotation.y = r() * 6; b.isPickable = false; }
     for (let i = 0; i < 9; i++) { const u = -14.4 + i * 3.6, d = 2.6 + r() * 1.8, lo = F + 10.4 + r() * 1.6 + (Math.abs(u) > 7 ? -14 - r() * 6 : 0), c = box(3.7, 2.2 - lo, d, i % 2 ? rock : rock2); c.parent = root; c.position.set(fx + u, (2.2 + lo) / 2, fz - 24.6 - d / 2); c.isPickable = false; }   // basalt columns above the way in
     const ceil = box(46, 1, 50, rock2); ceil.parent = root; ceil.position.set(fx, F + 12, fz - 47.5); ceil.isPickable = false; addBox(fx, fz - 46, 18, 19, F + 14, F + 11.5, { noClimb:true }); }
-  // ---- the room
-  L(box(27, .3, 26, wood), 0, .05, 0); addBox(fx, zc, 13.5, 13, F + .2, F - 1, { noClimb:true });                         // a plank floor
-  for (let i = -6; i <= 6; i++) L(box(.06, .02, 26, woodD), i * 2.05, .21, 0);
-  [['#c8452f', 11], ['#f2c230', 8.4], ['#2f8a7a', 5.8], ['#f1e7cf', 3.9]].forEach(([c, d], i) => L(cylT(d, d, .05, 32, mat(c, { emit:'#1a1208' })), 0, .23 + i * .012, 1));   // a big round rug
-  L(box(3.2, .08, 1.9, mat('#3f8a4a', { emit:'#0c1a0e' })), 0, .22, 12);                                                // the doormat
-  // the fire, in the middle of the rug
-  L(BABYLON.MeshBuilder.CreateTorus('fp', { diameter:2.6, thickness:.62, tessellation:14 }, scene), 0, .5, 1, stone);
-  [0, 1.05, 2.1].forEach(a => { const l = L(cylT(.3, .3, 1.9, 8, woodD), 0, .62, 1); l.rotation.z = Math.PI / 2; l.rotation.y = a; });
-  const flames = [['#ff7a1a', 1.2, 1.9], ['#ffb02e', .85, 1.5], ['#ffe27a', .5, 1.05]].map(([c, d, h]) => L(cylT(0, d, h, 8, glowM(c)), 0, .7 + h / 2, 1));
-  addCyl(fx, zc + 1, 1.5, F + .8, F - 1, { noClimb:true });
-  [[4.3, .6, '#7a4ab8'], [4.3, 2.7, '#2f9aa8'], [4.3, 4.6, '#e0742a']].forEach(([rd, a, c]) => { const b = L(sphere(2.3, 12), Math.sin(a) * rd, .7, 1 + Math.cos(a) * rd, mat(c, { emit:'#141014' })); b.scaling.y = .62; });   // beanbags round it
-  // the bed: bounce on it
-  L(box(5.2, .8, 7.2, woodD), -10.2, .6, -7); L(box(4.8, .55, 6.8, cream), -10.2, 1.2, -7); L(box(4.9, .22, 4.4, mat('#c8452f', { emit:'#1c0a08' })), -10.2, 1.5, -6); L(box(4.9, .23, 1.2, mat('#f2c230', { emit:'#1c1606' })), -10.2, 1.5, -6.4);
-  L(box(3.2, .45, 1.3, mat('#ffffff', { emit:'#2a2a2a' })), -10.2, 1.62, -9.6); L(box(5.4, 3, .4, woodD), -10.2, 1.7, -10.7); L(sphere(.9, 10), -10.2, 3.4, -10.7, gold);
-  addCyl(fx - 10.2, zc - 6.6, 2.5, F + 1.55, F - 1, { bouncy:13, noClimb:true, safe:false });
-  // the big screen, a couch and a games console
-  L(box(9.6, 5.5, .35, dark), 0, 4.6, -12.55);
-  { const t = new BABYLON.DynamicTexture('padTV', { width:256, height:144 }, scene, false), c = t.getContext(); const g = c.createLinearGradient(0, 0, 0, 144); g.addColorStop(0, '#2a1a5a'); g.addColorStop(.6, '#ff7a4a'); g.addColorStop(1, '#ffd27a'); c.fillStyle = g; c.fillRect(0, 0, 256, 144);
-    c.fillStyle = '#ffe9a8'; c.beginPath(); c.arc(128, 96, 26, 0, 6.3); c.fill(); c.fillStyle = '#3a2458'; c.beginPath(); c.moveTo(0, 144); c.lineTo(0, 104); c.lineTo(50, 70); c.lineTo(96, 108); c.lineTo(150, 62); c.lineTo(206, 104); c.lineTo(256, 78); c.lineTo(256, 144); c.fill();
-    c.fillStyle = '#1c1230'; c.fillRect(0, 124, 256, 20); c.fillStyle = '#6a3a1c'; c.beginPath(); c.arc(70, 116, 9, 0, 6.3); c.fill(); c.fillRect(63, 118, 14, 12);
-    c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.font = 'bold 30px sans-serif'; c.fillText('SQUATCH QUEST', 128, 36); c.font = 'bold 13px sans-serif'; c.fillText('PRESS START', 128, 54); t.update();
+  // ---- the outer cave: bare wet rock and the dark. High at the back is a shelf, and the lounge is an inner cave up on it
+  const LH = 6, rockL = mat('#6a5f55', { emit:'#1b1815' }), rope = mat('#b08a52', { emit:'#1c1408' }), rr2 = rng(909), R2 = (a, b) => a + rr2() * (b - a); rockL.lookOff = true;
+  L(box(32, .3, 18, rock2), 0, .05, 7.9); addBox(fx, zc + 7.9, 16, 9, F + .2, F - 1, { noClimb:true });                  // the cave floor
+  L(box(32, LH, 14.6, rock2), 0, LH / 2, -8.3).isPickable = true; addBox(fx, zc - 8.3, 16, 7.3, F + LH, F - 1);                            // the shelf: its face can be climbed
+  for (let k = 0; k < 12; k++) { const top = .5 * (k + 1), v = 7.2 - k * .7; L(box(2.6, top, .72, k % 2 ? rockL : rock), -14.4 + (k % 3) * .12, top / 2, v); addBox(fx - 14.4, zc + v, 1.3, .36, F + top, F - 1, { noClimb:true }); }   // rough steps up the side, worn into the rock
+  [-3.4, 3.4].forEach(u => { for (let k = 0; k < 5; k++) L(box(1.3, .24, .4, rockL), u + (k % 2 ? .35 : -.35), .9 + k * 1.1, -.85); });   // footholds cut in the face
+  L(cylT(.14, .14, LH + .6, 6, rope), 0, LH / 2 + .3, -.8); for (let k = 0; k < 5; k++) L(sphere(.34, 6), 0, .7 + k * 1.2, -.8, rope); L(cylT(.5, .5, .5, 8, woodD), 0, LH + .25, -1.6);   // a knotted rope tied off at the top
+  for (let i = 0; i < 12; i++) { const u = R2(-12.5, 12.5), v = R2(1, 12), d = R2(.8, 2.6); const b = L(sphere(d, 7), u, d * .18, v, i % 2 ? rock : rock2); b.scaling.y = R2(.4, .8); }
+  for (let i = 0; i < 10; i++) { const u = R2(-13, 13), v = R2(-.5, 12), h = R2(1, 3.2); L(cylT(0, R2(.5, 1), h, 6, i % 2 ? rock : rockL), u, 11.5 - h / 2, v).rotation.x = Math.PI; }   // stalactites
+  L(cylT(5, 5, .04, 20, mat('#3f6f86', { spec:.9, alpha:.7 })), -6, .12, 6);                                              // a puddle from the drips
+  [[-11.5, 3, '#7dffb0'], [10.8, 8, '#6fe8ff'], [12, 1.5, '#7dffb0']].forEach(([u, v, c]) => { for (let k = 0; k < 3; k++) { const h = R2(.3, .7), du = R2(-.4, .4), dv = R2(-.4, .4); L(cylT(.1, .14, h, 6, cream), u + du, h / 2, v + dv); L(sphere(R2(.4, .7), 8), u + du, h, v + dv, glowM(c)).scaling.y = .5; } });
+  // ---- the inner cave: a rock wall across the shelf with one low doorway
+  [-8.8, 8.8].forEach(u => { L(box(14.4, 5.6, .9, rock), u, LH + 2.8, -5.5).isPickable = true; addBox(fx + u, zc - 5.5, 7.2, .45, F + 12, F + LH, { noClimb:true }); });
+  L(box(3.3, 2.3, .9, rock), 0, LH + 4.45, -5.5); [-1.9, 1.9].forEach(u => L(sphere(1.5, 7), u, LH + .4, -5.3, rock2));
+  [-8.6, 8.6].forEach(u => { L(box(.9, 5.6, 9.4, rock2), u, LH + 2.8, -10.4).isPickable = true; addBox(fx + u, zc - 10.4, .45, 4.7, F + 12, F + LH, { noClimb:true }); });
+  L(box(16.4, .5, 9.4, rock2), 0, LH + 5.6, -10.4).isPickable = true; L(box(16.4, 5.6, .6, rock), 0, LH + 2.8, -15).isPickable = true;                                                                     // a low roof
+  // ---- the lounge: small, snug and dim
+  [['#5e2f26', 7.4], ['#7a5a2c', 5.6], ['#2f4640', 3.8]].forEach(([c, d], k) => L(cylT(d, d, .05, 28, mat(c, { emit:'#0c0806' })), 0, LH + .03 + k * .012, -10));   // a worn round rug
+  { const cu = mat('#5a3f6b', { emit:'#0e0a12' }), cu2 = mat('#6f4f84', { emit:'#0e0a12' }); L(box(6.2, .8, 2.2, cu), -1, LH + .5, -13.3); L(box(6.2, 1.5, .6, cu), -1, LH + 1.45, -14.3); [-4.1, 2.1].forEach(u => L(box(.6, 1.2, 2.2, cu), u, LH + .9, -13.3)); [-3, -1, 1].forEach(u => L(box(1.8, .28, 1.6, cu2), u, LH + 1, -13.2));
+    L(box(2.4, .1, 1.5, mat('#c8452f', { emit:'#160806' })), -2.6, LH + 1.2, -13.2).rotation.y = .2; addBox(fx - 1, zc - 13.5, 3.4, 1.4, F + LH + 1.1, F + LH - 1, { noClimb:true }); }   // a saggy old couch and a blanket
+  [[-5.6, -8.4, '#e0742a'], [4.6, -12.2, '#2f9aa8']].forEach(([u, v, c]) => { L(sphere(2.1, 12), u, LH + .6, v, mat(c, { emit:'#100c0a' })).scaling.y = .6; });   // beanbags
+  L(cylT(2.4, 2.4, .16, 14, woodD), 0, LH + .78, -10); L(cylT(.5, .7, .7, 8, woodD), 0, LH + .35, -10);                   // a stump table
+  const lamp = L(sphere(.5, 10), 0, LH + 1.3, -10, glowM('#ffc46a')); L(cylT(.36, .46, .2, 8, dark), 0, LH + .95, -10); L(cylT(.2, .36, .2, 8, dark), 0, LH + 1.62, -10);   // the lantern
+  L(cylT(.3, .26, .34, 10, mat('#c8c8d0', { spec:.5 })), .6, LH + 1.03, -9.5); L(box(.9, .1, .6, mat('#f2c230', { emit:'#141006' })), -.9, LH + .92, -10.4);   // a mug and a comic
+  // a little old TV on a crate, by the wall
+  L(box(2.2, 1.3, 2.2, wood), 7.1, LH + .65, -8.2); L(box(1.5, 1.6, 2.3, dark), 7.2, LH + 2.1, -8.2); [[-.5, .5], [.5, .9]].forEach(([dv, h]) => L(cylT(.04, .04, h * 2, 4, steel), 7.2, LH + 2.9 + h, -8.2 + dv).rotation.x = dv);
+  { const t = new BABYLON.DynamicTexture('padTV', { width:256, height:192 }, scene, false), c = t.getContext(); const g = c.createLinearGradient(0, 0, 0, 192); g.addColorStop(0, '#2a1a5a'); g.addColorStop(.6, '#c85a3a'); g.addColorStop(1, '#d8a85a'); c.fillStyle = g; c.fillRect(0, 0, 256, 192);
+    c.fillStyle = '#3a2458'; c.beginPath(); c.moveTo(0, 192); c.lineTo(0, 130); c.lineTo(50, 96); c.lineTo(96, 134); c.lineTo(150, 88); c.lineTo(206, 130); c.lineTo(256, 104); c.lineTo(256, 192); c.fill(); c.fillStyle = '#6a3a1c'; c.beginPath(); c.arc(70, 150, 11, 0, 6.3); c.fill(); c.fillRect(62, 152, 16, 16);
+    c.fillStyle = '#ffffff'; c.textAlign = 'center'; c.font = 'bold 28px sans-serif'; c.fillText('SQUATCH QUEST', 128, 44); c.font = 'bold 13px sans-serif'; c.fillText('PRESS START', 128, 66); t.update();
     const m = new BABYLON.StandardMaterial('padTVm', scene); m.disableLighting = true; m.emissiveTexture = t; m.diffuseColor = C3.Black(); m.specularColor = C3.Black(); LV.disposables.push(t, m);
-    const sc = L(BABYLON.MeshBuilder.CreatePlane('padScreen', { width:9, height:4.9 }, scene), 0, 4.6, -12.36, m); sc.rotation.y = Math.PI; glow.addExcludedMesh(sc);
-    LV.anims.push(() => { m.emissiveColor = C3.Black(); m.alpha = 1; sc.visibility = .86 + Math.sin(LV.t * 7) * .04; }); }
-  L(box(3.4, .6, 1.7, woodD), 0, .55, -9.4); L(box(1.1, .3, .9, mat('#e8e8ee', { spec:.6 })), 0, 1, -9.4); [-.9, .9].forEach(u => L(box(.6, .16, .4, dark), u, .95, -9.1));
-  { const cu = mat('#3f6b8f', { emit:'#0c141c' }), cu2 = mat('#4f7fa6', { emit:'#0c141c' }); L(box(8.4, .9, 2.7, cu), 0, .65, -5.4); L(box(8.4, 1.7, .8, cu), 0, 1.9, -4.4); [-3.9, 3.9].forEach(u => L(box(.7, 1.3, 2.7, cu), u, 1.3, -5.4)); [-2.5, 0, 2.5].forEach(u => L(box(2.3, .3, 1.8, cu2), u, 1.2, -5.7));
-    addBox(fx, zc - 5.2, 4.2, 1.4, F + 1.3, F - 1, { noClimb:true }); }
-  // two arcade machines
-  [[-9.3, '#d8452f', '#7af0ff', 'SQUATCH KART'], [-6.4, '#2f7ad8', '#ffe27a', 'YETI BLASTER']].forEach(([v, c, sc, nm]) => { L(box(1.9, 4.2, 1.9, mat(c, { emit:'#140a08' })), 11.7, 2.3, v); L(box(.12, 1.3, 1.5, glowM(sc)), 10.72, 2.9, v); L(box(.2, .5, 1.7, glowM('#ffffff')), 10.7, 4, v); L(box(.9, .14, 1.7, dark), 10.5, 1.95, v); L(sphere(.24, 8), 10.4, 2.2, v - .4, mat('#ff3a3a', { emit:'#5a0808' })); });
-  addBox(fx + 11.7, zc - 7.85, 1, 2.5, F + 4.4, F - 1, { noClimb:true });
-  // the trampoline
-  L(cylT(5, 5, .16, 24, dark), 8, 1.1, 6.4); L(BABYLON.MeshBuilder.CreateTorus('tr', { diameter:5, thickness:.34, tessellation:24 }, scene), 8, 1.12, 6.4, mat('#2f7ad8', { emit:'#0a1424' }));
-  for (let i = 0; i < 6; i++) L(cylT(.14, .14, 1.1, 6, steel), 8 + Math.cos(i * 1.047) * 2.3, .6, 6.4 + Math.sin(i * 1.047) * 2.3);
-  addCyl(fx + 8, zc + 6.4, 2.35, F + 1.2, F - 1, { bouncy:21, noClimb:true, safe:false });
-  // the hot spring
-  L(BABYLON.MeshBuilder.CreateTorus('hs', { diameter:6.2, thickness:1.1, tessellation:20 }, scene), -8.2, .42, 6.8, stone); L(cylT(5.6, 5.6, .1, 24, mat('#4fd6d0', { unlit:true, alpha:.82 })), -8.2, .62, 6.8);
-  const steam = [0, 1, 2, 3, 4].map(i => { const s = L(sphere(1.1, 8), -8.2 + Math.cos(i * 1.9) * 1.6, 1, 6.8 + Math.sin(i * 1.9) * 1.6, mat('#ffffff', { unlit:true, alpha:.1 })); glow.addExcludedMesh(s); return s; });
-  // his gear on the wall: snowboard, surfboard, kayak paddle and a shelf of golden pinecones
-  { const lean = (m, u, y, v, rz) => { const q = L(m, u, y, v); q.rotation.z = rz; return q; }; lean(box(.2, 4.4, 1.1, mat('#2f9ad8', { emit:'#0a1a24' })), -12.6, 2.4, 1.6, -.14); lean(box(.2, 5.6, 1.4, mat('#ffe27a', { emit:'#241c08' })), -12.5, 3, -.4, -.16); lean(box(.2, .2, 5, mat('#ffd23f', { emit:'#241c08' })), -12.7, 3.2, 3.6, 0).rotation.x = 1.25;
-    [3.2, 5.2].forEach(y => L(box(.9, .16, 6, woodD), 12.6, y, 2)); [-.4, 1.2, 2.8, 4.4].forEach((v, i) => { L(cylT(.5, .7, .3, 8, gold), 12.6, 3.42 + (i % 2) * 2, v); L(sphere(.62, 8), 12.6, 3.9 + (i % 2) * 2, v, gold).scaling.y = 1.3; }); }
-  // snacks: a fridge and a great big jar of berries
-  L(box(1.9, 3.6, 1.7, mat('#9fe0c8', { spec:.5, emit:'#101c18' })), 5.2, 2, -11.7); L(box(.1, 1.2, .1, steel), 4.5, 2.4, -10.82); L(cylT(1.5, 1.5, 2, 12, mat('#cfe8f2', { alpha:.35, spec:.9 })), 7.6, 1.2, -11.6); L(cylT(1.3, 1.3, 1.4, 12, mat('#7a3ab8', { emit:'#200a34' })), 7.6, .95, -11.6); L(cylT(1.6, 1.6, .2, 12, woodD), 7.6, 2.3, -11.6);
-  addBox(fx + 6.2, zc - 11.7, 2.2, 1, F + 3.8, F - 1, { noClimb:true });
-  // glowing crystals in the corners, a mirror ball, and fairy lights strung all round
-  [[-12, -11.5, '#7af0ff'], [12.2, 11, '#c88aff'], [-12.2, 11.6, '#c88aff'], [12, -11.8, '#7af0ff']].forEach(([u, v, c], k) => { [[0, 0, 3.6, .1], [.9, .5, 2.4, .35], [-.6, .8, 2, -.3]].forEach(([du, dv, h, tl]) => { const q = L(cylT(0, 1.1, h, 5, mat(c, { emit:c, alpha:.9 })), u + du, h / 2 + .1, v + dv); q.rotation.z = tl; q.rotation.y = k; }); });
-  const ball = L(sphere(1.5, 10), 0, 10.2, 1, mat('#dfe6f0', { spec:1, emit:'#3a3a48' })); L(cylT(.05, .05, 1.2, 4, dark), 0, 11.2, 1);
-  { const cols = ['#ffd98a', '#ff8a6a', '#8ad8ff', '#b8ff9a'], bufs = cols.map(() => []), m4 = new BABYLON.Matrix(), pts = [[-13, -12.4], [13, -12.4], [13, 12.4], [3.6, 12.4], [3.2, 26], [-3.2, 26], [-3.6, 12.4], [-13, 12.4], [-13, -12.4]]; let n = 0;
-    for (let s = 0; s < pts.length - 1; s++) { const [au, av] = pts[s], [bu, bv] = pts[s + 1], len = Math.hypot(bu - au, bv - av), k = Math.max(2, Math.round(len / 1.5)); for (let i = 0; i < k; i++) { const t = i / k, sag = Math.sin(t * Math.PI) * Math.min(1.3, len * .06);
-        BABYLON.Matrix.TranslationToRef(fx + lerp(au, bu, t), F + 8.4 - sag, zc + lerp(av, bv, t), m4); const b = bufs[n++ % cols.length]; for (let j = 0; j < 16; j++) b.push(m4.m[j]); } }
-    cols.forEach((c, i) => { const b = sphere(.34, 6); b.material = glowM(c); b.parent = inner; b.isPickable = false; b.thinInstanceSetBuffer('matrix', new Float32Array(bufs[i]), 16, true); b.alwaysSelectAsActiveMesh = true; }); }
-  { const t = new BABYLON.DynamicTexture('padSign', { width:512, height:128 }, scene, false), c = t.getContext(); c.fillStyle = '#1a1420'; c.fillRect(0, 0, 512, 128); c.textAlign = 'center'; c.font = 'bold 64px sans-serif'; c.shadowColor = '#ff5ad0'; c.shadowBlur = 18; c.fillStyle = '#ffb8ec'; c.fillText("SQUATCHY'S PAD", 256, 86); t.update();
-    const m = new BABYLON.StandardMaterial('padSignM', scene); m.disableLighting = true; m.emissiveTexture = t; m.diffuseColor = C3.Black(); m.specularColor = C3.Black(); LV.disposables.push(t, m); L(box(9, 2.3, .2, dark), 0, 8.9, -12.5); L(BABYLON.MeshBuilder.CreatePlane('padSignP', { width:8.6, height:2.1 }, scene), 0, 8.9, -12.36, m).rotation.y = Math.PI; }
-  L(box(5.6, .14, .7, woodD), 9.2, 5.45, -12.3); LV.padGems = WALL_FINDS.map((w, i) => { const s = L(sphere(.46, 8), 6.9 + i * .66, 5.78, -12.3, glowM(w[2])); s.setEnabled(!!(SAVE.secrets && SAVE.secrets['wall' + i])); return s; });   // a keepsake for each secret found on the canyon walls
-  // warm light from the fire on everything in the room
-  let pl = null; if (!LOW_END) { pl = new BABYLON.PointLight('padFire', new V3(fx, F + 3.2, zc + 1), scene); pl.diffuse = hex('#ffb070'); pl.specular = C3.Black(); pl.range = 34; pl.intensity = 1.1; pl.includedOnlyMeshes = lit; LV.disposables.push(pl); }
-  let found = !!(SAVE.secrets && SAVE.secrets.pad), told = {};
-  LV.anims.push(() => { const du = P.x - fx, dv = P.z - zc, d = Math.hypot(du, dv); inner.setEnabled(d < 150); if (d > 60) return; const t = LV.t;
-    flames.forEach((f, i) => { f.scaling.y = 1 + Math.sin(t * (9 + i * 3) + i) * .16; f.scaling.x = f.scaling.z = 1 + Math.sin(t * (7 + i * 2) + i * 2) * .1; f.rotation.y = t * (1 + i); }); if (pl) pl.intensity = 1.05 + Math.sin(t * 11) * .08 + Math.sin(t * 5.3) * .06;
-    steam.forEach((s, i) => { const k = (t * .22 + i * .2) % 1; s.position.y = F + .9 + k * 3; s.scaling.setAll(.6 + k * 1.3); s.visibility = (1 - k) * .9; }); ball.rotation.y = t * .5;
-    if (state !== 'play') return; const inRoom = Math.abs(du) < 13.5 && Math.abs(dv) < 13 && P.y < F + 10;
-    if (inRoom && !found) { found = true; SAVE.secrets = SAVE.secrets || {}; SAVE.secrets.pad = true; persist(); sfx.present && sfx.present(); squatchy.cheer = 2; toast('You found Squatchy\'s secret pad, hidden behind the falls! Bounce on the bed, try the trampoline, warm up by the fire.', 6); }
+    const sc = L(BABYLON.MeshBuilder.CreatePlane('padScreen', { width:1.9, height:1.3 }, scene), 6.42, LH + 2.1, -8.2, m); sc.rotation.y = Math.PI / 2; glow.addExcludedMesh(sc); LV.anims.push(() => { sc.visibility = .7 + Math.sin(LV.t * 7) * .05; }); }
+  // keepsakes over the couch, a few candles in the rock, and one short string of dim bulbs
+  L(box(5.6, .14, .7, woodD), -1, LH + 3.3, -14.5); LV.padGems = WALL_FINDS.map((w, i) => { const g = L(sphere(.46, 8), -3.3 + i * .66, LH + 3.63, -14.5, glowM(w[2])); g.setEnabled(!!(SAVE.secrets && SAVE.secrets['wall' + i])); return g; });
+  const candles = [[-8, -12.6], [-8, -7.4], [8, -12.8], [3.6, -14.6], [-5.4, -14.6]].map(([u, v]) => { L(cylT(.22, .22, .5, 6, cream), u, LH + 2.25, v); L(box(.7, .12, .7, rockL), u, LH + 1.95, v); return L(cylT(0, .2, .42, 6, glowM('#ffb84a')), u, LH + 2.7, v); });
+  for (let k = 0; k < 9; k++) { const t = k / 8; L(sphere(.24, 6), -7.6 + t * 15.2, LH + 5 - Math.sin(t * Math.PI) * .7, -6.3, glowM(['#d89a4a', '#c8703a', '#b8a060'][k % 3])); }
+  { const t = new BABYLON.DynamicTexture('padSign', { width:256, height:96 }, scene, false), c = t.getContext(); c.fillStyle = '#6a4424'; c.fillRect(0, 0, 256, 96); c.textAlign = 'center'; c.font = 'bold 34px sans-serif'; c.fillStyle = '#f1e7cf'; c.fillText('the snug', 128, 44); c.font = 'bold 18px sans-serif'; c.fillText('shhh. nobody knows', 128, 74); t.update();
+    const m = new BABYLON.StandardMaterial('padSignM', scene); m.disableLighting = true; m.emissiveTexture = t; m.emissiveColor = hex('#8a8a8a'); m.diffuseColor = C3.Black(); m.specularColor = C3.Black(); LV.disposables.push(t, m); L(BABYLON.MeshBuilder.CreatePlane('padSignP', { width:2.6, height:1 }, scene), 3.4, LH + 2.6, -4.98, m); }
+  // the crawl pipe: an old drain that runs all the way from the tunnels under town
+  const PU = -7.7, PV = -9.6; L(BABYLON.MeshBuilder.CreateTorus('padPipe', { diameter:2, thickness:.34, tessellation:14 }, scene), -8.12, LH + 1, PV, stone).rotation.z = Math.PI / 2; L(cylT(1.8, 1.8, .2, 14, mat('#070707', { unlit:true })), -8.2, LH + 1, PV).rotation.z = Math.PI / 2;
+  // one low warm light for the whole lounge
+  let pl = null; if (!LOW_END) { pl = new BABYLON.PointLight('padFire', new V3(fx, F + LH + 1.8, zc - 10), scene); pl.diffuse = hex('#ffa860'); pl.specular = C3.Black(); pl.range = 15; pl.intensity = .7; pl.includedOnlyMeshes = lit; LV.disposables.push(pl); }
+  let found = !!(SAVE.secrets && SAVE.secrets.pad), told = {}, pipe = null, pipeCool = 0;
+  const go = (x, y, z, face) => { Object.assign(P, { x, y, z, vx:0, vy:0, vz:0, face, climbing:false, grounded:false }); camTgt.set(x, y + 1, z); yaw = face + Math.PI; };
+  LV.anims.push(dt => { const du = P.x - fx, dv = P.z - zc, d = Math.hypot(du, dv), t = LV.t; pipeCool -= dt || .016;
+    // the far end of the pipe: the westmost dead end in the tunnels
+    if (!pipe && TUN.live && TUN.open) { const T = TUN, o = (i, j) => i >= T.I0 && i <= T.I1 && j >= 0 && j <= T.J1 && T.open[j * T.W + i - T.I0]; let best = null;
+      for (let j = 3; j <= T.J1; j++) for (let i = T.I0; i <= T.I1; i++) if (o(i, j) && !o(i - 1, j) && (!best || i < best[0])) best = [i, j];
+      if (best) { const x = T.x + best[0] * 5, z = T.zm - best[1] * 5 - 2.5; pipe = { x:x - 1.5, z, y:T.y };
+        const ring = BABYLON.MeshBuilder.CreateTorus('tunPipe', { diameter:2, thickness:.34, tessellation:14 }, scene); ring.material = stone; ring.parent = LV.root; ring.position.set(x - 2.42, T.y + 1, z); ring.rotation.z = Math.PI / 2; ring.isPickable = false;
+        const hole = cylT(1.8, 1.8, .2, 14, mat('#070707', { unlit:true })); hole.parent = LV.root; hole.position.set(x - 2.5, T.y + 1, z); hole.rotation.z = Math.PI / 2; hole.isPickable = false;
+        const gl = sphere(.3, 6); gl.material = glowM('#ffb84a'); gl.parent = LV.root; gl.position.set(x - 2.3, T.y + 2.3, z); gl.isPickable = false; } }
+    if (state === 'play' && pipeCool <= 0 && pipe) {
+      if (Math.hypot(du - PU, dv - PV) < 1.1 && P.y > F + LH - .5 && P.y < F + LH + 3) { pipeCool = 3; respawnFade(() => { go(pipe.x + 1.6, pipe.y + .3, pipe.z, Math.PI / 2); toast('A long, long crawl down the old drain pipe… and out into the tunnels under town.', 4); }); }
+      else if (Math.hypot(P.x - pipe.x, P.z - pipe.z) < 1.1 && Math.abs(P.y - pipe.y) < 2.5) { pipeCool = 3; respawnFade(() => { go(fx + PU + 2, F + LH + .3, zc + PV, Math.PI / 2); toast('A long, long crawl down the old drain pipe… and out into the snug behind Coulee Falls.', 4); }); } }
+    inner.setEnabled(d < 150); LV.underground = P.y < F + 12.5 && ((Math.abs(du) < 16.5 && dv > -15.6 && dv < 15.6) || (Math.abs(du) < 7 && dv >= 15.6 && dv < 25)); if (d > 60) return;
+    candles.forEach((c, i) => { c.scaling.y = 1 + Math.sin(t * (9 + i * 2) + i) * .2; }); lamp.scaling.setAll(1 + Math.sin(t * 6) * .04); if (pl) pl.intensity = .68 + Math.sin(t * 11) * .05 + Math.sin(t * 5.3) * .04;
+    if (state !== 'play') return; const inRoom = Math.abs(du) < 8.2 && dv < -5.9 && dv > -15 && P.y > F + LH - .5 && P.y < F + 12;
+    if (inRoom && !found) { found = true; SAVE.secrets = SAVE.secrets || {}; SAVE.secrets.pad = true; persist(); sfx.present && sfx.present(); squatchy.cheer = 2; toast('You found the snug: Squatchy\'s little lounge, high in a cave behind Coulee Falls. The pipe in the wall crawls all the way to the tunnels.', 6); }
     else if (inRoom && P.grounded) { const say = (k, msg) => { if (!told[k]) { told[k] = true; toast(msg, 3.2); } };
-      if (Math.hypot(du + 8.2, dv - 6.8) < 2.6) say('spring', 'Aaah. A hot spring, warmed deep down under the canyon.'); else if (du > 9 && dv < -4.5 && dv > -11) say('arcade', 'High score: SQUATCHY 999,990. Nobody else knows this place exists.'); else if (Math.abs(du) < 4 && dv < -6.5 && dv > -9) say('tv', 'Squatch Quest! He always plays as himself.'); } });
+      if (du > 4.5 && dv > -10 && dv < -6.5) say('tv', 'Squatch Quest, on a telly he found at the dump. He always plays as himself.'); else if (Math.abs(du + 1) < 3.4 && dv < -11.4) say('couch', 'The comfiest couch in Idaho. Slightly damp.'); }
+    else if (!told.up && Math.abs(du) < 13 && dv > -1 && dv < 6 && P.y < F + 2 && P.grounded) { told.up = true; toast('Something flickers up on that shelf. Take the worn steps up the side, or climb the rock.', 4); } });
 }
 // things hidden on the canyon walls for a climber to find: each sits on a small rock ledge part-way up a cliff, with a glint that catches the eye from below
 const WALL_FINDS = [
@@ -7218,7 +7217,7 @@ function canyonLife(H) {
       // the burger: once he has eaten one at the window he takes a second home, and it smells
       const B = LV.burger; if (B && !SV.burger) { if (!held) held = squatchy.root.getChildren().find(n => n.name === 'burgerHeld'); if (B.n > (B.seen || 0)) { B.seen = B.n; HT.carry = 'wait'; }
         if (HT.carry === 'wait' && B.eat <= 0) { HT.carry = true; toast('...and one to take home. Get it back to your pad behind Perrine Coulee Falls, west along the rim. Careful: everyone can smell it!', 5); }
-        if (HT.carry === true && held) { held.setEnabled(true); held.scaling.setAll(1.1); if (inLair(P.x, P.z) && P.y < CN_LAIR_Y + 6) { HT.carry = false; held.setEnabled(false); SV.burger = 1; toast('Home, with a hot burger and nobody the wiser. Delicious!', 4); tick('burger'); } } } }); }
+        if (HT.carry === true && held) { held.setEnabled(true); held.scaling.setAll(1.1); if (inLair(P.x, P.z) && P.y < CN_LAIR_Y + 10) { HT.carry = false; held.setEnabled(false); SV.burger = 1; toast('Home, with a hot burger and nobody the wiser. Delicious!', 4); tick('burger'); } } } }); }
   // ---- Costco: a warehouse you can walk into. A shopping list for the pad, racks to climb, and staff in red vests who want to see a membership card
   { const HT = LV.heat, cb = (CANYON_TOWN.buildings || []).find(b => b.n === 'Costco'); if (cb) {
     const DX = -304.3, DZ = -312.4, GY = yAt(DX + 3, DZ), SX = -345, SZ = -313, SY = Math.round(GY) + 150, W = 20, D = 15, CEIL = 9;
@@ -7645,7 +7644,10 @@ function buildCanyon() {
     const e = canyonRimS(CN_PILLAR); if (e) signBoard(CN_PILLAR, e.y + 2.4, e.z - 3, 5.6, 2, Math.PI, [['PILLAR FALLS', 44], ['Kayaks carry round!', 28]], '#2f5a7a'); }
   // Perrine Coulee Falls: a 200 ft ribbon of water pouring off the south rim, west of the bridge
   { const [x, cz] = CN_PCF, lipZ = cz - 23.6, top = 6.95, bot = H(x, cz) + .1;
-    waterfall(x, lipZ, 3 * CK, top, bot, Math.PI);   // the water leaves the lip and falls clear of the wall: there's a gap behind it to walk through
+    { const OUT = 8, fp = waterfall(x, lipZ + OUT, 3 * CK, top, bot, Math.PI), lean = Math.atan(OUT / (top - bot)); fp.position.z = lipZ + OUT / 2;   // the water leaves the lip and arcs well clear of the wall: there's a wide walkway behind it
+      fp.rotation.x = -lean; fp.scaling.y = 1 / Math.cos(lean);
+      // while he's behind the water the camera stays in there with him, instead of looking at him through the falls
+      LV.anims.push(() => { const zs = lipZ + OUT * clamp((top - P.y) / (top - bot), 0, 1); fp.isPickable = Math.abs(P.x - x) < 1.5 * CK + 8 && P.z < zs - .3 && P.z > lipZ - 45 && P.y < top + 2; }); }
     { const pl = own(cylT(9 * CK, 9 * CK, .1, 36, mat('#5fa8c8', { alpha:.82, spec:.6 }))); at(pl, x, bot + .06, cz + CK); pl.isPickable = false; }
     { const cr = []; for (let z = cz - 40 * CK; z <= cz - 70; z += 3) cr.push([x + Math.sin(z * .2 / CK) * 1.5 * CK, z]); canyonRibbon(cr, 2.4, mat('#4a98c0', { spec:.6 }), .1); }   // the little creek that feeds it
     signBoard(x + 10 * CK, H(x + 10 * CK, cz - 15 * CK) + 2.2, cz - 15 * CK, 6, 2, Math.PI, [['PERRINE COULEE FALLS', 38], ['Walk behind the falls!', 24]], '#2f5a7a');
@@ -7768,14 +7770,44 @@ function canyonHideout(door) {
   const solid = (x, z, hw, hd, top, bottom = 0, o = {}) => addBox(SX + x, SZ + z, hw, hd, SY + top, SY + bottom, o), round = (x, z, rad, top, bottom = 0, o = {}) => addCyl(SX + x, SZ + z, rad, SY + top, SY + bottom, o);
   const rock = mat('#3d3833'), rockLt = mat('#5a524a'), stone = mat('#6a5f54', { spec:.25 }), wet = mat('#3f4a50', { spec:.7 }), wood = mat('#a8763e'), woodDk = mat('#6f4a26'), glow = c => mat(c, { unlit:true });
   // the cave: floor, walls, roof, and stalactites
-  put(box(2 * W, .4, 2 * D, mat('#4e463f', { spec:.2 })), 0, -.2, 0);
-  { const pl = []; for (let i = 0; i < 26; i++) { const b = box(1.02, .08, 30 - .2); b.position.set(SX - 6 + i * 1.06, SY + .02, SZ); pl.push(b); } const a = BABYLON.Mesh.MergeMeshes(pl.filter((_, i) => i % 2), true, true), b2 = BABYLON.Mesh.MergeMeshes(pl.filter((_, i) => !(i % 2)), true, true); a.material = mat('#9a6a3a', { spec:.25 }); b2.material = mat('#8a5c30', { spec:.25 }); [a, b2].forEach(m => { m.parent = inn; m.isPickable = false; }); } put(box(6, .42, 2 * D, wet), -W + 3, -.2, 0); solid(0, 0, W, D, 0, -1.2);
+  { const fm = mat('#4e463f', { spec:.2 }); [[-22, 22, -15, 9.2], [-22, -20, 9.2, 15], [-18, 22, 9.2, 15], [-20, -18, 13.3, 15]].forEach(([x0, x1, z0, z1]) => { put(box(x1 - x0, .4, z1 - z0, fm), (x0 + x1) / 2, -.2, (z0 + z1) / 2); solid((x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2, 0, -.4); }); }
+  { const pl = []; for (let i = 0; i < 26; i++) { const b = box(1.02, .08, 30 - .2); b.position.set(SX - 6 + i * 1.06, SY + .02, SZ); pl.push(b); } const a = BABYLON.Mesh.MergeMeshes(pl.filter((_, i) => i % 2), true, true), b2 = BABYLON.Mesh.MergeMeshes(pl.filter((_, i) => !(i % 2)), true, true); a.material = mat('#9a6a3a', { spec:.25 }); b2.material = mat('#8a5c30', { spec:.25 }); [a, b2].forEach(m => { m.parent = inn; m.isPickable = false; }); } put(box(6, .42, 23, wet), -W + 3, -.2, -3.5);
   put(box(2 * W + 3, 1, 2 * D + 3, rock), 0, CEIL + .5, 0).isPickable = true;
   [[0, -D - .75, 2 * W + 3, 1.5], [0, D + .75, 2 * W + 3, 1.5], [W + .75, 0, 1.5, 2 * D]].forEach(([x, z, w, d]) => { put(box(w, CEIL, d, rock), x, CEIL / 2, z).isPickable = true; solid(x, z, w / 2, d / 2, CEIL, -1, { noClimb:true }); });
   [-1, 1].forEach(sd => { put(box(1.5, CEIL, 6, rock), -W - .75, CEIL / 2, sd * 12).isPickable = true; solid(-W - .75, sd * 12, .75, 3, CEIL, -1, { noClimb:true }); }); put(box(1.5, 3.4, 18, rock), -W - .75, CEIL - 1.7, 0);
   { const bits = []; for (let i = 0; i < 70; i++) { const h = rr(.8, 3.6), c = cylT(rr(.25, .7), 0, h, 6); c.position.set(SX + rr(-W, W), SY + CEIL - h / 2, SZ + rr(-D, D)); bits.push(c); }
     for (let i = 0; i < 46; i++) { const sd = i % 3, b = sphere(rr(2, 4.5), 6), lx = sd === 2 ? W : rr(-W, W), ly = rr(0, CEIL), lz = sd === 0 ? -D : sd === 1 ? D : rr(-D, D); b.position.set(SX + lx, SY + ly, SZ + lz); b.scaling.y = rr(.6, 1.3); if (ly < 7.5 && ((sd === 0 && lx > -20 && lx < 22) || (sd === 1 && lx > -11) || sd === 2)) { b.dispose(); continue; } bits.push(b); }   // lumpy rock on the walls
     const m = BABYLON.Mesh.MergeMeshes(bits, true, true); m.material = rockLt; m.parent = inn; m.isPickable = false; }
+  // ---- the way in: a cave right behind the falls, a long winding passage deep into the rock, then zigzag stairs carved in the stone up into the room
+  { const B = -12, CH = 5.6, RC = [[-62, -50, -6, 6], [-50, -40, -2, 2], [-44, -40, 2, 12], [-44, -28, 12, 16], [-32, -28, -4, 12], [-32, -18, -8, -4], [-22, -18, -4, 8]], WELL = [-22, -18, 8, 14.5];
+    const caveM = mat('#4a423b', { emit:'#1c1815' }), floorM = mat('#5c5249', { emit:'#1a1613' }), stepM = mat('#8a7d6e', { emit:'#262019' }), stepD = mat('#75695b', { emit:'#221c16' });
+    const walk = new Set(), key = (i, j) => i + ',' + j, cell = (x, z) => [Math.round((x + 62) / 2), Math.round((z + 8) / 2)];
+    RC.forEach(([x0, x1, z0, z1]) => { put(box(x1 - x0, .4, z1 - z0, floorM), (x0 + x1) / 2, B - .2, (z0 + z1) / 2); solid((x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, (z1 - z0) / 2, B, B - 1); put(box(x1 - x0 + 1, .6, z1 - z0 + 1, caveM), (x0 + x1) / 2, B + CH + .3, (z0 + z1) / 2).isPickable = true;
+      for (let x = x0; x < x1; x += 2) for (let z = z0; z < z1; z += 2) walk.add(key(...cell(x, z))); });
+    const wellC = new Set(); for (let x = WELL[0]; x < WELL[1]; x += 2) for (let z = 8; z < 16; z += 2) wellC.add(key(...cell(x, z)));
+    const panels = []; walk.forEach(k => { const [i, j] = k.split(',').map(Number), x = -62 + 2 * i + 1, z = -8 + 2 * j + 1;
+      [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([di, dj]) => { const nk = key(i + di, j + dj); if (walk.has(nk) || wellC.has(nk) || (di < 0 && x < -60)) return; const wx = x + di * 1.25, wz = z + dj * 1.25, b = box(di ? .5 : 2.5, CH + .4, dj ? .5 : 2.5); b.position.set(SX + wx, SY + B + CH / 2, SZ + wz); panels.push(b); solid(wx, wz, di ? .25 : 1.25, dj ? .25 : 1.25, B + CH, B - 1, { noClimb:true });
+        if (r() < .5) { const l = sphere(rr(1.2, 2.4), 6); l.position.set(SX + wx - di * .2, SY + B + rr(.3, CH - .5), SZ + wz - dj * .2); l.scaling.y = rr(.6, 1.2); panels.push(l); } }); });
+    { const m = BABYLON.Mesh.MergeMeshes(panels, true, true); m.material = caveM; m.parent = inn; m.isPickable = true; }
+    // the cave mouth: the back of the falls, and shallow water on the floor
+    { const t2 = new BABYLON.DynamicTexture('hdFalls2', { width:128, height:256 }, scene, true), c = t2.getContext(); c.fillStyle = '#8fc8dc'; c.fillRect(0, 0, 128, 256); for (let i = 0; i < 200; i++) { c.fillStyle = ['#ffffff', '#ffffff', '#e6f6fb', '#bfe4f0', '#6fb4cc'][Math.floor(r() * 5)]; c.globalAlpha = .25 + r() * .6; const x = r() * 128, y = r() * 256, h = 30 + r() * 120, wd = 1 + r() * 5; c.fillRect(x, y, wd, h); if (y + h > 256) c.fillRect(x, y - 256, wd, h); } c.globalAlpha = 1; t2.update(); t2.wrapU = t2.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE; t2.uScale = 2;
+      const m = new BABYLON.StandardMaterial('hdFalls2M', scene); m.emissiveTexture = t2; m.disableLighting = true; m.backFaceCulling = false; const pl = BABYLON.MeshBuilder.CreatePlane('hdFalls2P', { width:12.6, height:CH + .6 }, scene); put(pl, -62.2, B + CH / 2, 0, m); pl.rotation.y = Math.PI / 2; pl.isPickable = true; LV.disposables.push(m, t2); LV.anims.push(dt => { if (LV.inHide) t2.vOffset += dt * .7; });
+      solid(-63.4, 0, .5, 7, B + CH, B - 1, { noClimb:true }); put(box(7, .06, 12, mat('#4a98c0', { alpha:.6, spec:.8 })), -58.5, B + .05, 0);
+      for (let i = 0; i < 6; i++) { const fo = put(sphere(rr(1.2, 2), 8), -61.6, B + .1, -5 + i * 2 + rr(-.3, .3), mat('#ffffff', { alpha:.7, emit:'#cfe8f0' })); fo.scaling.y = .3; } }
+    // glowing mushrooms and crystals light the way in
+    [[-52, 4.6, 0], [-46, -1.4, 1], [-40.6, 6, 2], [-43.4, 11, 0], [-36, 15.4, 1], [-28.6, 14, 2], [-31.4, 6, 0], [-28.6, -2, 1], [-25, -7.4, 2], [-18.6, -6, 0], [-21.4, 2, 1], [-18.6, 6.4, 2]].forEach(([x, z, k]) => { const c = ['#6fe8ff', '#ff8ad8', '#7dffb0'][k];
+      for (let i = 0; i < 3; i++) { const h = rr(.35, .9), dx = rr(-.35, .35), dz = rr(-.35, .35); put(cylT(.1, .14, h, 6, mat('#f4efe2')), x + dx, B + h / 2, z + dz); const cap = put(sphere(rr(.45, .8), 10), x + dx, B + h, z + dz, mat(c, { unlit:true })); cap.scaling.y = .5; } });
+    // the stair well: four flights carved in the rock, turning back on themselves, with a landing at each turn
+    { const [x0, x1, z0, z1] = WELL, rise = 3 / 8, run = 4.1 / 8; put(box(4, .4, 6.5, floorM), -20, B - .2, 11.25); solid(-20, 11.25, 2, 3.25, B, B - 1);
+      for (let k = 0; k < 4; k++) { const lx = k % 2 ? -19 : -21, north = !(k % 2), y0 = B + 3 * k;
+        for (let i = 0; i < 8; i++) { const top = y0 + rise * (i + 1), z = north ? 9.2 + (i + .5) * run : 13.3 - (i + .5) * run; put(box(1.92, .5, run + .02, i % 2 ? stepM : stepD), lx, top - .25, z); solid(lx, z, .96, run / 2 + .01, top, top - .5); }
+        if (k < 3) { const zl = north ? 13.9 : 8.6; put(box(4, .4, 1.2, stepM), -20, y0 + 3 - .2, zl); solid(-20, zl, 2, .6, y0 + 3, y0 + 2.6); } }
+      put(box(.2, 1, 4.1, stepD), -20, B + 3.4, 11.25); put(box(.2, 1, 4.1, stepD), -20, B + 9.4, 11.25);   // a low carved wall between the flights
+      [[-22.3, 11.25, .3, 3.6, 0], [-17.7, 11.25, .3, 3.6, -.4], [-20, 14.8, 2.6, .3, 0]].forEach(([x, z, hw, hd, top]) => { put(box(hw * 2, top - B + .5, hd * 2, caveM), x, (top + B - .5) / 2, z).isPickable = true; solid(x, z, hw, hd, top, B - 1, { noClimb:true }); });
+      put(box(2, 12.1, .5, caveM), -19, B + 5.8, 7.75).isPickable = true; solid(-19, 7.75, 1, .25, -.4, B - 1, { noClimb:true }); put(box(2, 8, .5, caveM), -21, B + 7.8, 7.75).isPickable = true; solid(-21, 7.75, 1, .25, -.4, B + 3.6, { noClimb:true });
+      [[-21.7, 12, B + 4.6], [-18.3, 10.5, B + 7.6], [-21.7, 10.5, B + 10.4]].forEach(([x, z, y], k) => { const c = put(cylT(0, .5, 1, 6, mat(['#b48cff', '#6fe8ff', '#ffd86a'][k], { unlit:true })), x, y, z); c.rotation.z = x < -20 ? -1.2 : 1.2; });
+      put(box(.14, 1, 4.1, stepD), -17.95, .5, 11.25); put(box(2.1, 1, .14, stepD), -19, .5, 13.4); solid(-17.95, 11.25, .1, 2.05, 1, 0); solid(-19, 13.4, 1.05, .1, 1, 0); }   // a rail round the stair hole in the room
+    label([['up to the hideout ↑', .55]], 3.2, .6, '#3d3833', '#ffe27a', -20, B + 4.2, 7.45, 0); }
   // the falls wall: you are looking at the back of Shoshone Falls, with the daylight coming through the water
   { put(box(.1, 11, 19, glow('#cfeef8')), -W - 1.3, 5.3, 0).isPickable = true;
     const t = new BABYLON.DynamicTexture('hdFalls', { width:128, height:256 }, scene, true), c = t.getContext(); c.fillStyle = '#8fc8dc'; c.fillRect(0, 0, 128, 256);
@@ -7889,17 +7921,17 @@ function canyonHideout(door) {
       if (carry === t) { const sz = squatchy.root.scaling.y; t.g.position.set(P.x, squatchy.root.position.y + 2.5 * sz + .7, P.z); t.g.rotation.y += dt * 2; continue; }
       t.g.rotation.y += dt * 1.2; t.g.position.y = t.home[1] + Math.sin(LV.t * 2 + t.home[0]) * .15;
       if (!carry && tcool <= 0 && state === 'play' && P.mode === 'walk' && !LV.inHide && Math.hypot(P.x - t.home[0], P.z - t.home[2]) < 2.2 && Math.abs(P.y - t.home[1] + 1.5) < 4) { carry = t; t.beam.setEnabled(false); t.g.scaling.setAll(.7); squatchy.cheer = 1; sfx.present && sfx.present(); toast(`You found ${t.n}! Carry it home to your hideout behind Shoshone Falls (the map gets you there fast).`, 5); } }
-    if (carry && LV.inHide && state === 'play') { const t = carry; carry = null; tcool = 1; SV.tr[t.id] = 1; persist(); t.g.position.set(...t.slot); t.g.scaling.setAll(.9); squatchy.cheer = 1.5; sfx.cone && sfx.cone(); const n = TR.filter(q => SV.tr[q.id]).length; toast(n === TR.length ? `${t.n} is on the shelf. That is ALL ${n} trophies! The best hideout in Idaho.` : `${t.n} is on the trophy shelf! ${n} of ${TR.length} found.`, 5); } });
+    if (carry && LV.inHide && state === 'play' && P.y > SY - 1 && P.grounded) { const t = carry; carry = null; tcool = 1; SV.tr[t.id] = 1; persist(); t.g.position.set(...t.slot); t.g.scaling.setAll(.9); squatchy.cheer = 1.5; sfx.cone && sfx.cone(); const n = TR.filter(q => SV.tr[q.id]).length; toast(n === TR.length ? `${t.n} is on the shelf. That is ALL ${n} trophies! The best hideout in Idaho.` : `${t.n} is on the trophy shelf! ${n} of ${TR.length} found.`, 5); } });
   const move = (x, y, z, face) => { Object.assign(P, { x, y, z, vx:0, vy:0, vz:0, face, climbing:false, grounded:false }); camTgt.set(x, y + 1, z); };
   inn.setEnabled(false); let cool = 0, first = true;
-  LV.hideGo = () => { LV.inHide = true; inn.setEnabled(true); move(SX - W + 9, SY + .3, SZ, Math.PI / 2); yaw = -Math.PI / 2; };
+  LV.hideGo = cave => { LV.inHide = true; inn.setEnabled(true); move(SX + (cave ? -57 : -W + 9), SY + (cave ? -11.7 : .3), SZ, Math.PI / 2); yaw = -Math.PI / 2; };
   const leave = () => { LV.inHide = false; inn.setEnabled(false); };
   LV.hideLeave = leave; LV.disposables.push({ dispose() { LV.inHide = false; LV.hideGo = null; LV.trophies = null; } });
   canyonMap(door, move);
   LV.anims.push(dt => { dt = dt || .016; cool = Math.max(0, cool - dt); if (state !== 'play') return;
-    if (!LV.inHide) { if (cool <= 0 && P.mode === 'walk' && Math.hypot(P.x - door.x, P.z - door.z) < 3.4 && P.y < door.y + 3) { cool = 3; respawnFade(() => { LV.hideGo(); toast(first ? 'SQUATCHY\'S HIDEOUT! Behind Shoshone Falls, where nobody will ever look. Fire pit, hot tub, Squatch TV, a trampoline and a loft bed. Walk back into the falls to leave.' : 'Home sweet hideout.', first ? 7 : 2.5); first = false; squatchy.cheer = 1.5; }); } return; }
+    if (!LV.inHide) { if (cool <= 0 && P.mode === 'walk' && Math.hypot(P.x - door.x, P.z - door.z) < 3.4 && P.y < door.y + 3) { cool = 3; respawnFade(() => { LV.hideGo(true); toast(first ? 'A secret cave behind Shoshone Falls! Follow the glowing mushrooms deep into the rock, then climb the stone stairs.' : 'Home. Up the stairs to the hideout.', first ? 6 : 2.5); first = false; squatchy.cheer = 1.5; }); } return; }
     if (P.y < SY - 25) { leave(); return; }
-    if (cool <= 0 && P.x < SX - W - .2 && Math.abs(P.z - SZ) < 9.2) { cool = 3; respawnFade(() => { leave(); move(door.x - 8, door.y + .2, door.z, -Math.PI / 2); toast('Back out through the falls. Nobody saw a thing.', 2.5); }); } });
+    if (cool <= 0 && ((P.y > SY - 2 && P.x < SX - W - .2 && Math.abs(P.z - SZ) < 9.2) || (P.y < SY - 6 && P.x < SX - 61.3))) { cool = 3; respawnFade(() => { leave(); move(door.x - 8, door.y + .2, door.z, -Math.PI / 2); toast('Back out through the falls. Nobody saw a thing.', 2.5); }); } });
 }
 /* ---- the canyon map: a button by the pause button (or N). A picture of the whole canyon with the places on it: click one to go there ---- */
 function canyonMap(door, move) {
