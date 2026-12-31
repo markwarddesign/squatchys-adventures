@@ -6313,15 +6313,18 @@ const inPoly = (x, z, p) => { let c = false; for (let i = 0, j = p.length - 1; i
 // level road beds: the survey ground is lumpy at this scale, so the main roads get a smooth bed cut into the ground itself (walking, the picture and the shadows all read the same heights).
 // The highway's bed runs dead level into each end of the bridge
 function canyonBeds(G, wet) {
-  const { C, R } = CN, N = C * R, bd = new Float32Array(N).fill(1e9), bt = new Float32Array(N), bw = new Float32Array(N), B = CN_BR, HW = { trunk:5.5, primary:5.5, secondary:5.5, tertiary:4 };
+  const { C, R } = CN, N = C * R, bd = new Float32Array(N).fill(1e9), bt = new Float32Array(N), bw = new Float32Array(N), B = CN_BR, HW = { trunk:5.5, primary:5.5, secondary:5.5, tertiary:4, unclassified:4.6 };   // unclassified: Canyon Springs Road, cut into the canyon wall on its way down to the river
   const h = (x, z) => { const fc = clamp(x / CN.CELL + CN.OC, 0, C - 1.001), fr = clamp(CN.OR - z / CN.CELL, 0, R - 1.001), c = Math.floor(fc), r = Math.floor(fr), u = fc - c, v = fr - r, i = r * C + c; return lerp(lerp(G[i], G[i + 1], u), lerp(G[i + C], G[i + C + 1], u), v); };
-  for (const rd of CANYON_TOWN.roads) { const hw = HW[rd.k]; if (!hw || roadSkip(rd)) continue;
+  // the rim trail west of the Visitor Center gets a level bed too, so the hillside doesn't poke up through its paving (not at the head of Coulee Falls, where it crosses the rock shelf)
+  const beds = [], wt = canyonRimWest(); { let run = []; wt.forEach(p => { if (Math.abs(p[0] - CN_PCF[0]) < 23.5) { if (run.length > 2) beds.push({ k:'trail', p:run }); run = []; } else run.push(p); }); if (run.length > 2) beds.push({ k:'trail', p:run }); }
+  for (const set of [CANYON_TOWN.roads, beds]) { bd.fill(1e9);
+  for (const rd of set) { const hw = rd.k === 'trail' ? 2.2 : HW[rd.k]; if (!hw || (rd.k !== 'trail' && roadSkip(rd))) continue;
     const pts = denseLine(rd.p, 2.5), n = pts.length; let hs = pts.map(([x, z]) => h(x, z));
     for (let pass = 0; pass < 3; pass++) hs = hs.map((v, i) => { const w = Math.min(6, i, n - 1 - i); if (!w) return v; let s = 0; for (let k = -w; k <= w; k++) s += hs[i + k]; return s / (2 * w + 1); });   // the ends stay put, so one stretch meets the next
-    pts.forEach(([x, z], i) => { const t = rd.k === 'trunk' ? lerp(B.y, hs[i], sstep(12, 80, Math.min(Math.hypot(x - B.a[0], z - B.a[1]), Math.hypot(x - B.b[0], z - B.b[1])))) : hs[i], rad = hw + CN.CELL * 1.4;
+    pts.forEach(([x, z], i) => { const t = rd.k === 'trunk' ? lerp(B.y, hs[i], sstep(12, 80, Math.min(Math.hypot(x - B.a[0], z - B.a[1]), Math.hypot(x - B.b[0], z - B.b[1])))) : rd.k === 'trail' && Math.abs(x - CN_PCF[0]) < 38 ? Math.max(hs[i], 6.5) : hs[i], rad = hw + CN.CELL * 1.4;   // beside the falls shelf the trail stays up at shelf height
       const c0 = Math.max(0, Math.floor((x - rad) / CN.CELL + CN.OC)), c1 = Math.min(C - 1, Math.ceil((x + rad) / CN.CELL + CN.OC)), r0 = Math.max(0, Math.floor(CN.OR - (z + rad) / CN.CELL)), r1 = Math.min(R - 1, Math.ceil(CN.OR - (z - rad) / CN.CELL));
       for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const d = Math.hypot(cnX(c) - x, cnZ(r) - z), j = r * C + c; if (d < bd[j]) { bd[j] = d; bt[j] = t; bw[j] = hw; } } }); }
-  for (let i = 0; i < N; i++) if (bd[i] < 1e8 && !wet[i]) G[i] = lerp(G[i], bt[i], 1 - sstep(bw[i], bw[i] + CN.CELL * 1.4, bd[i]));
+  for (let i = 0; i < N; i++) if (bd[i] < 1e8 && !wet[i]) G[i] = lerp(G[i], bt[i], 1 - sstep(bw[i], bw[i] + CN.CELL * 1.4, bd[i])); }
 }
 // which squares of the ground a road, car park or building covers (no grass, trees or sagebrush there)
 function canyonTownMask() {
@@ -7457,12 +7460,26 @@ function canyonRibbon(pts, w, m, lift = .06) {
 }
 // the Canyon Rim Trail: a paved path just back from the south rim's edge, from Centennial Park and Perrine Coulee Falls past the Visitor Center
 // and the bridge, along the rim past Pillar Falls and the Knievel site, to Shoshone Falls Park. Found by walking in from the south to the first sharp drop
+// west of the Visitor Center the Canyon Rim Trail follows its real surveyed line (OpenStreetMap): behind the houses, round the head of Perrine Coulee and on west
+function canyonRimWest() { const T = CANYON_TOWN; if (!T || !T.paths) return [];
+  const segs = T.paths.filter(q => q.n === 'Canyon Rim Trail' && q.p.some(p => p[0] < -150)).map(q => q.p.map(p => [p[0], p[1]]));
+  let cur = segs.find(q => q.some(p => Math.hypot(p[0] + 142, p[1] + 65) < 5)); if (!cur) return [];
+  const used = new Set([segs.indexOf(cur)]); if (cur[0][0] < cur[cur.length - 1][0]) cur = cur.slice().reverse(); const chain = cur.slice();
+  for (;;) { const e = chain[chain.length - 1]; let best = null;   // join the pieces end to end, always taking the one that carries on west
+    segs.forEach((q, i) => { if (used.has(i)) return; const a = q[0], b = q[q.length - 1], da = Math.hypot(a[0] - e[0], a[1] - e[1]), db = Math.hypot(b[0] - e[0], b[1] - e[1]); if (Math.min(da, db) > 2.5) return; const far = da < db ? b : a; if (!best || far[0] < best.far[0]) best = { i, far, pts:da < db ? q : q.slice().reverse() }; });
+    if (!best) break; used.add(best.i); chain.push(...best.pts.slice(1)); }
+  const k = chain.findIndex(p => p[0] < -152); if (k < 0) return []; let pts = chain.slice(k).reverse();
+  for (let pass = 0; pass < 2; pass++) { const o = [pts[0]]; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1]; o.push([lerp(a[0], b[0], .25), lerp(a[1], b[1], .25)], [lerp(a[0], b[0], .75), lerp(a[1], b[1], .75)]); } o.push(pts[pts.length - 1]); pts = o; }   // round the surveyed corners
+  const out = [pts[0]]; for (let i = 1; i < pts.length; i++) { let a = out[out.length - 1]; const b = pts[i]; while (Math.hypot(b[0] - a[0], b[1] - a[1]) > 8) { const d = Math.hypot(b[0] - a[0], b[1] - a[1]); a = [a[0] + (b[0] - a[0]) * 8 / d, a[1] + (b[1] - a[1]) * 8 / d]; out.push(a); } if (i === pts.length - 1 || Math.hypot(b[0] - a[0], b[1] - a[1]) > 4) out.push(b); }
+  return out; }
 function canyonTrail() {
+  if (canyonTrail.c) return canyonTrail.c;
   const raw = [];
   for (let x = CN_X0 + 8 * CK; x <= 744 * CK; x += 3 * CK) for (let z = CN_Z0 + 8 * CK; z < CN_Z1 - 8 * CK; z += CK) if (canyonH(x, z + 4 * CK) < canyonH(x, z) - 2.2 * CK) { raw.push([x, z - 4 * CK]); break; }
   const med = raw.map((p, i) => { const w = raw.slice(Math.max(0, i - 5), i + 6).map(q => q[1]).sort((a, b) => a - b); return [p[0], w[w.length >> 1]]; });
   const sm = med.map((p, i) => { const w = med.slice(Math.max(0, i - 3), i + 4); return [p[0], w.reduce((a, q) => a + q[1], 0) / w.length]; });
-  return sm.map(([x, z]) => [x, lerp(z, Math.min(z, CN_KNIEVEL[1] - 34 * CK), sstep(24 * CK, 11 * CK, Math.abs(x - CN_KNIEVEL[0])))]);   // the jump site is private land: the trail swings south round the mound
+  const gen = sm.map(([x, z]) => [x, lerp(z, Math.min(z, CN_KNIEVEL[1] - 34 * CK), sstep(24 * CK, 11 * CK, Math.abs(x - CN_KNIEVEL[0])))]), west = canyonRimWest();   // the jump site is private land: the trail swings south round the mound
+  return canyonTrail.c = west.length > 6 ? [...west, ...gen.filter(p => p[0] >= -152)] : gen;
 }
 const CN_GREEN = hex('#6aa444').toLinearSpace(), CN_LAWN = hex('#8aa05a').toLinearSpace(), CN_FIELD = hex('#9cb84e').toLinearSpace(), CN_FIELD2 = hex('#b89a64').toLinearSpace();
 // a Pillar Falls tower: a big lump of pale volcanic rock, rounded on top, worn smooth and dark-streaked, pinched in at the waterline where the river undercuts it
@@ -7495,13 +7512,13 @@ function buildCanyon() {
   // the Canyon Rim Trail along the whole south rim, from Perrine Coulee Falls to Shoshone Falls
   const trail = canyonTrail(), TM = canyonTownMask(); LV.townMask = TM;
   const dense = (pts, st = 3) => { const o = []; for (let i = 0; i < pts.length - 1; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / st)); for (let k = 0; k < n; k++) o.push([lerp(ax, bx, k / n), lerp(az, bz, k / n)]); } o.push(pts[pts.length - 1]); return o; };
-  const trailZ = x => { const i = clamp(Math.round((x - trail[0][0]) / (3 * CK)), 0, trail.length - 1); return trail[i][1]; };
+  const trailZ = x => { let b = trail[0], bd = 1e9; for (const p of trail) { const d = Math.abs(p[0] - x); if (d < bd) { bd = d; b = p; } } return b[1]; };
   const inTown = (x, z) => x < 235 * CK && z < Math.min(-64 * CK, trailZ(x) - 26 * CK), inFarm = (x, z) => x >= 250 * CK && x < 720 * CK && z < trailZ(x) - 18 * CK && z < -40 * CK;
   const LOTS = [], lotD = (x, z) => Math.min(...LOTS.map(([lx, lz, hw, hd]) => Math.max(Math.abs(x - lx) - hw, Math.abs(z - lz) - hd)));   // (no hand-laid car parks now: Up-N-Over uses the real one)
   const PT = [[316, -15.5], [323, -17], [331, -15], [338, -12.5], [345, -8], [350, -2], [353, 5], [355, 10.5]].map(([x, z]) => [x * CK, z * CK]);   // the portage trail round Pillar Falls
   // by the Visitor Center the trail follows its real line (OpenStreetMap): along the rim north of the building, under the bridge deck, and on east
   const REAL_TRAIL = [[-142, -65], [-124, -56], [-116, -50], [-103, -37], [-96, -29], [-81, -19], [-69, -14], [-59, -11], [-50, -9], [-28, -8], [-19, -2], [-1, 4], [9, 8], ...CN_UB.map(q => [q[0], q[1]]), [96, -35], [102, -35], [116, -34], [121, -32], [132, -33], [153, -41], [168, -52], [174, -54], [192, -56], [200, -61]];
-  const trailP = [...trail.filter(p => p[0] < -152), ...REAL_TRAIL, ...trail.filter(p => p[0] > 209)];
+  const trailP = [...trail.slice(0, Math.max(0, trail.findIndex(p => p[0] >= -152))), ...REAL_TRAIL, ...trail.filter(p => p[0] > 209)];
   const pathD = (x, z) => Math.min(polyD(trailP, x, z), polyD(PT, x, z) - .6, lotD(x, z) - 1);
   const PARK = [-86 * CK, 1.8 * CK], green = (x, z, h) => h < canyonWaterAt(x, z) + 9 * CK && h > canyonWaterAt(x, z) + .3;
   // the golf courses down on the canyon floor: Canyon Springs on the south bank, right under the bridge, and Blue Lakes Country Club across the river in the alcove upstream
@@ -8121,9 +8138,11 @@ function canyonExtras({ H, PARK, trail, HOLES, floorZ }) {
   // ---- the Canyon Rim Trail railing: a dark steel rail along the canyon side of the path. It stops a walk, but a good hop gets over it (careful!)
   { const pts = []; for (let i = 0; i < trail.length - 1; i++) for (let k = 0; k < 3; k++) pts.push([lerp(trail[i][0], trail[i + 1][0], k / 3), lerp(trail[i][1], trail[i + 1][1], k / 3)]);
     const skip = x => Math.abs(x - CN_BR.a[0]) < 16 || Math.abs(x - CN_KNIEVEL[0]) < 27 * CK || Math.abs(x + 14 * CK) < 9 || Math.abs(x - (CN_SHOSH - 12 * CK)) < 9 || Math.abs(x - CN_PCF[0]) < 6;
-    const R = pts.map(([x, z], i) => { const [ax, az] = pts[Math.max(0, i - 1)], [bx, bz] = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(bx - ax, bz - az) || 1; let nx = -(bz - az) / l, nz = (bx - ax) / l; if (nz < 0) { nx = -nx; nz = -nz; }
+    const R = pts.map(([x, z], i) => { const [ax, az] = pts[Math.max(0, i - 1)], [bx, bz] = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(bx - ax, bz - az) || 1; let nx = -(bz - az) / l, nz = (bx - ax) / l, drop = true;
+      if (x < -152) { const lo = sd => Math.min(H(x + sd * nx * 5, z + sd * nz * 5), H(x + sd * nx * 10, z + sd * nz * 10)), a = lo(1), b = lo(-1); if (b < a) { nx = -nx; nz = -nz; } drop = Math.min(a, b) < H(x, z) - 2; }   // on the real line the rail goes on whichever side the ground falls away, and only where it does
+      else if (nz < 0) { nx = -nx; nz = -nz; }
       let off = 1.75, rx = x + nx * off, rz = z + nz * off; if (H(rx, rz) < H(x, z) - 1.2) { off = 1.35; rx = x + nx * off; rz = z + nz * off; }
-      return { x:rx, z:rz, y:H(rx, rz), ok:!skip(x) }; });
+      return { x:rx, z:rz, y:H(rx, rz), ok:!skip(x) && drop }; });
     const pos = [], idx = [], quad = (a, b, c, d) => { const k = pos.length / 3; pos.push(...a, ...b, ...c, ...d); idx.push(k, k + 1, k + 2, k, k + 2, k + 3); };
     R.forEach((r, i) => { if (!r.ok) return; const t = .07, top = r.y + 1.15, bot = r.y - .3;
       if (i % 2 === 0) { const c = [[-t, -t], [t, -t], [t, t], [-t, t]].map(([dx, dz]) => [r.x + dx, r.z + dz]);   // a post
