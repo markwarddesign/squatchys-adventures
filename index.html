@@ -10763,7 +10763,7 @@ function swimPose(dt, t) {
     return;
   }
   bubbles.emitRate = 0;
-  S.root.position.y = LV.waterY - .42 - .9 * Math.cos(L) + Math.sin(t * 2.6) * .05;   // shoulders at the surface, head out
+  S.root.position.y = LV.waterY - (.42 + .9 * Math.cos(L)) * S.root.scaling.y + Math.sin(t * 2.6) * .05;   // shoulders at the surface, head out
   S.model.position.y = 0;
   S.head.rotation.x = -L - .12;   // chin up, looking straight ahead where he swims
   if (sp > .15) {
