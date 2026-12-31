@@ -6395,7 +6395,7 @@ function canyonTown(H, TM) {
   const WALL_C = ['#e6dccb', '#d8cfc0', '#cfc6b6', '#e0d6c2', '#c8c2b8'].map(hex), GLASS = hex('#2c475f'), GLASS2 = hex('#557f9e'), TRIM_W = hex('#f3efe6'), DOORS = ['#8a2f2a', '#28405f', '#2f6a5a', '#5a4030', '#c9a13a', '#3a3f48'].map(hex), BRICK = hex('#8a5a48'), STOOP = hex('#b9b3a6'), drive = acc(), ROOF_C = hex('#8f9192'), POST = hex('#b4b8bc'), DOOR = hex('#5a4030'), STEEL_D = hex('#8d9296'), BOLL = hex('#e0b21c'), PLANT = hex('#6a5444'), LEAF = hex('#4f8a45');
   const lotC = T.lots.map(p => [p.reduce((s, q) => s + q[0], 0) / p.length, p.reduce((s, q) => s + q[1], 0) / p.length]);
   const signs = [], accent = b => { const n = (b.n || '').toLowerCase(), hit = TOWN_BRAND.find(([k]) => n.includes(k)); return hit ? [hit[1], hit[2] || '#ffffff'] : [TOWN_KIND[b.k] || '#3a5a50', '#ffffff']; };
-  T.buildings.forEach((b, bi) => { if (b.n === 'Twin Falls Visitor Center') return;   // that one is built by hand, with its overlook
+  T.buildings.forEach((b, bi) => {
     let p = b.p; let ar = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; ar += p[i][0] * q[1] - q[0] * p[i][1]; } if (ar < 0) p = [...p].reverse(); ar = Math.abs(ar) / 2; if (ar < 5) return;
     const n = p.length, cx = p.reduce((s, q) => s + q[0], 0) / n, cz = p.reduce((s, q) => s + q[1], 0) / n, gs = p.map(([x, z]) => H(x, z)).concat(H(cx, cz)), gc = H(cx, cz), steep = Math.max(...gs) - Math.min(...gs) > 5, g1 = steep ? gc + .4 : Math.max(...gs), base = steep ? g1 - 6 : Math.min(...gs) - .3;   // on a slope it stands at its middle, on a deep footing
     const home = !!HOME[b.k], open = !!OPEN[b.k], h = (b.lv ? +b.lv * 2.9 + .8 : TOWN_H[b.k] ?? (ar > 900 ? 6.5 : ar > 220 ? 4.6 : ar > 60 ? 3.6 : 2.6)) * (.94 + rr(bi) * .12), top = g1 + h, A = chunk(cx);
@@ -7466,7 +7466,10 @@ function buildCanyon() {
   const inTown = (x, z) => x < 235 * CK && z < Math.min(-64 * CK, trailZ(x) - 26 * CK), inFarm = (x, z) => x >= 250 * CK && x < 720 * CK && z < trailZ(x) - 18 * CK && z < -40 * CK;
   const LOTS = [[78, -38, 12, 7]], lotD = (x, z) => Math.min(...LOTS.map(([lx, lz, hw, hd]) => Math.max(Math.abs(x - lx) - hw, Math.abs(z - lz) - hd)));   // Up-N-Over's car park
   const PT = [[316, -15.5], [323, -17], [331, -15], [338, -12.5], [345, -8], [350, -2], [353, 5], [355, 10.5]].map(([x, z]) => [x * CK, z * CK]);   // the portage trail round Pillar Falls
-  const pathD = (x, z) => Math.min(polyD(trail, x, z), polyD(PT, x, z) - .6, lotD(x, z) - 1);
+  // by the Visitor Center the trail follows its real line (OpenStreetMap): along the rim north of the building, under the bridge deck, and on east
+  const REAL_TRAIL = [[-142, -65], [-124, -56], [-116, -50], [-103, -37], [-96, -29], [-81, -19], [-69, -14], [-59, -11], [-50, -9], [-28, -8], [-19, -2], [-1, 4], [9, 8], [18, 11], [41, 10], [47, 7.5], [54, 6], [62, 3], [70, -6], [75, -18], [78, -24], [84, -30], [89, -33], [96, -35], [102, -35], [116, -34], [121, -32], [132, -33], [153, -41], [168, -52], [174, -54], [192, -56], [200, -61]];
+  const trailP = [...trail.filter(p => p[0] < -152), ...REAL_TRAIL, ...trail.filter(p => p[0] > 209)];
+  const pathD = (x, z) => Math.min(polyD(trailP, x, z), polyD(PT, x, z) - .6, lotD(x, z) - 1);
   const PARK = [-86 * CK, 1.8 * CK], green = (x, z, h) => h < canyonWaterAt(x, z) + 9 * CK && h > canyonWaterAt(x, z) + .3;
   // the golf courses down on the canyon floor: Canyon Springs on the south bank, right under the bridge, and Blue Lakes Country Club across the river in the alcove upstream
   const floorZ = (x, side) => { const rv = canyonRiverAt(x); if (!rv) return null; const w = canyonWater(x); let a = null, b = null; for (let k = 2; k < 200; k += 2) { const z = side < 0 ? rv.lo - k : rv.hi + k, h = canyonH(x, z); if (h > w + 12) break; if (h > w + 1.2) { if (a == null) a = z; b = z; } } return a == null || Math.abs(b - a) < 14 ? null : (a + b) / 2; };
@@ -7620,18 +7623,13 @@ function buildCanyon() {
     for (let i = 0; i <= PN; i += 2) { const z = -SP + i * 2 * SP / PN; strut(parts, new V3(-3.8, yB(z), z), new V3(3.8, yB(z), z), .5, steelDk); }
     finish(turn(merge(parts))); }
   // the Twin Falls Visitor Center and its overlook, by the bridge's south end
-  { const wall = mat('#e2d4b8'), stone = mat('#8a7a68', { tex:TX.rock }), glass = mat('#3a5a78', { spec:.9 }), roof = mat('#6a4a36'), bx = -4.2, bz = -11.6, y = H(bx, bz);
-    finish(at(box(16, 4.4, 8, wall), bx, y + 2.2, bz)); finish(at(box(16.3, 1.1, 8.3, stone), bx, y + .55, bz));
-    const rf = finish(at(box(18, .45, 10.5, roof), bx, y + 4.75, bz)); rf.rotation.x = .08;
-    [bz + 4.1, bz - 4.1].forEach(z => { for (let i = 0; i < 5; i++) finish(at(box(2.2, 2.2, .1, glass), bx - 6.4 + i * 3.2, y + 2.5, z)); });
-    addBox(bx, bz, 8.2, 4.2, y + 5, y - 1, { block:true });
-    signBoard(bx, y + 2.4, bz - 9, 12, 1.6, Math.PI, [['TWIN FALLS VISITOR CENTER', 40]], '#4a6a3a');
+  {   // the Visitor Center itself is built with the rest of the town, on its real footprint
     // the overlook: a deck that reaches out past the rim on steel struts, railed on three sides, with two coin telescopes
-    const ox = -14 * CK, ov = canyonRimS(ox); if (ov) { const Y = ov.y + .4, z0 = ov.z - 3.5, z1 = ov.z + 7, zc = (z0 + z1) / 2, HW = 7, deck = mat('#b9ab8e'), fascia = mat('#6f6252'), steel = mat('#565c63', { spec:.4 }), brass = mat('#c9a24a', { spec:.7 });
+    const ox = 16.3, ov = canyonRimS(ox); if (ov) { const Y = ov.y + .7, z0 = ov.z - 3.5, z1 = ov.z + 7, zc = (z0 + z1) / 2, HW = 7, deck = mat('#b9ab8e'), fascia = mat('#6f6252'), steel = mat('#565c63', { spec:.4 }), brass = mat('#c9a24a', { spec:.7 });
       finish(at(box(2 * HW, .3, z1 - z0, deck), ox, Y - .15, zc)); finish(at(box(2 * HW + .2, .5, z1 - z0 + .2, fascia), ox, Y - .5, zc)); addBox(ox, zc, HW, (z1 - z0) / 2, Y, Y - .8);
       for (let i = -3; i <= 3; i++) finish(at(box(.06, .02, z1 - z0, fascia), ox + i * 2, Y + .011, zc));   // board joints
       [-5, 0, 5].forEach(dx => { const st = finish(at(box(.3, 9, .3, steel), ox + dx, Y - 4.2, ov.z + 3.2)); st.rotation.x = -.62; finish(at(box(.34, .5, z1 - ov.z, steel), ox + dx, Y - .95, (ov.z + z1) / 2)); });
-      railX(ox - HW, ox + HW, z1 - .1, Y); [-HW, HW].forEach(x => { const m = mat('#5a4a3a'), L = z1 - ov.z + 1.5, zm = z1 - L / 2; finish(at(box(.12, .12, L, m), x, Y + 1, zm)); for (let z = z1 - L; z <= z1; z += 2) finish(at(box(.12, 1, .12, m), x, Y + .5, z)); addBox(x, zm, .1, L / 2, Y + 1.1, Y, { block:true }); });
+      railX(ox - HW, ox + HW, z1 - .1, Y); [ox - HW, ox + HW].forEach(x => { const m = mat('#5a4a3a'), L = z1 - ov.z + 1.5, zm = z1 - L / 2; finish(at(box(.12, .12, L, m), x, Y + 1, zm)); for (let z = z1 - L; z <= z1; z += 2) finish(at(box(.12, 1, .12, m), x, Y + .5, z)); addBox(x, zm, .1, L / 2, Y + 1.1, Y, { block:true }); });
       { const m = mat('#5a4a3a'); finish(at(box(2 * HW, .1, .1, m), ox, Y + .55, z1 - .1)); }
       [-3.5, 3.5].forEach(dx => { finish(at(cylT(.14, .2, 1.1, 10, steel), ox + dx, Y + .55, z1 - .9)); const h = finish(at(box(.34, .3, .7, brass), ox + dx, Y + 1.22, z1 - .9)); h.rotation.x = .2; }); } }
   // Up-N-Over Burger, across Blue Lakes Blvd: a drive-thru with a parachute on its sign
@@ -7669,7 +7667,11 @@ function buildCanyon() {
     signBoard(kx + 9, H(kx + 9, z0 - 4) + 2.6, z0 - 4, 7, 2.6, Math.PI - .4, [['SNAKE RIVER CANYON', 40], ['JUMP SITE', 40], ['September 8, 1974', 28]], '#8a2a2a');
     windsock(kx - 7, z1 - 3, H(kx - 7, z1 - 3), 1);
     LV.rocket = canyonRocket(kx, z0, y0, z1, top); }
-  canyonRibbon(dense(trail, 3), 2.4, mat('#cfc7b4', { tex:TX.rock, tint:'#d8d0bc' }), .14);   // the paved trail itself
+  canyonRibbon(dense(trailP, 3), 2.4, mat('#cfc7b4', { tex:TX.rock, tint:'#d8d0bc' }), .14);   // the paved trail itself
+  { const fm = mat('#c9c5ba'), rm = mat('#5a4a3a');   // the real footpaths round the Visitor Center, and a rail on the drop side where the trail ducks under the bridge
+    (CANYON_TOWN && CANYON_TOWN.paths || []).forEach(q => { if (q.br || q.f === 'crossing' || q.n === 'Canyon Rim Trail' || !q.p.some(([x, z]) => Math.hypot(x - 10, z + 10) < 75) || q.p.some(([x, z]) => Math.hypot(x - 10, z + 10) > 130)) return; canyonRibbon(dense(q.p, 2), q.k === 'steps' ? 1.4 : 1.8, fm, .16); });
+    const B = dense([[41, 10], [47, 7.5], [54, 6], [62, 3], [70, -6]], 2.2); B.forEach(([x, z], i) => { const [ax, az] = B[Math.max(0, i - 1)], [bx, bz] = B[Math.min(B.length - 1, i + 1)], l = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / l, nz = (bx - ax) / l, sg = nz > 0 ? 1 : -1, px = x + nx * sg * 1.5, pz = z + nz * sg * 1.5, y = H(px, pz);
+      finish(at(box(.12, 1.25, .12, rm), px, y + .55, pz)); if (i) { const [qx, qz] = B[i - 1], l2 = Math.hypot(x - qx, z - qz), ox2 = qx + nx * sg * 1.5, oz2 = qz + nz * sg * 1.5, y0 = H(ox2, oz2); [1.1, .6].forEach(hh => { const r = finish(at(box(.09, .09, Math.hypot(px - ox2, pz - oz2, y - y0), rm), (px + ox2) / 2, (y + y0) / 2 + hh, (pz + oz2) / 2)); r.lookAt(new V3(px, y + hh, pz)); }); } }); }
   // trail signs and benches along the Canyon Rim Trail
   [[-150 * CK, 'Perrine Coulee Falls ◀ · Bridge ▶'], [120 * CK, '◀ Perrine Bridge · Pillar Falls ▶'], [380 * CK, '◀ Pillar Falls · Knievel Site ▶'], [600 * CK, '◀ Knievel Site · Shoshone Falls ▶']].forEach(([x, t]) => {
     const i = trail.findIndex(p => p[0] >= x); if (i < 0) return; const [tx, tz] = trail[i]; signBoard(tx, H(tx, tz - 2) + 2, tz - 2, 6.4, 1.3, Math.PI, [['CANYON RIM TRAIL', 30], [t, 22]], '#6a4a2a'); });
