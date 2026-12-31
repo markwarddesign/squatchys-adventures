@@ -626,10 +626,22 @@ function lookClouds() {
   const m = BABYLON.MeshBuilder.CreateGround('lookClouds', { width:7000, height:7000, subdivisions:1 }, scene); m.isPickable = false; m.alwaysSelectAsActiveMesh = true; m.parent = LV.root; m.applyFog = false;
   BABYLON.Effect.ShadersStore.lookCloudVertexShader = 'precision highp float; attribute vec3 position; uniform mat4 viewProjection; uniform vec3 lkEye; varying vec3 vW; void main(){ vW=position+vec3(lkEye.x,430.,lkEye.z); gl_Position=viewProjection*vec4(vW,1.); }';
   BABYLON.Effect.ShadersStore.lookCloudFragmentShader = `precision highp float; varying vec3 vW; uniform sampler2D lkNoise; uniform vec4 lkG, lkSun; uniform vec3 lkEye, lkFogC;
-void main(){ vec2 p=vW.xz-lkSun.xz/max(lkSun.y,.2)*vW.y*.25; float n=texture2D(lkNoise,p/900.+lkG.w*.0035).r, f=texture2D(lkNoise,p/260.+lkG.w*.006).g*.5+texture2D(lkNoise,p/90.-lkG.w*.004).b*.25, d=length(vW.xz-lkEye.xz);
-  float a=smoothstep(.5,.36,n+(f-.37)*.45)*smoothstep(1900.,500.,d); float top=smoothstep(.2,.6,n+f*.4);
-  vec3 c=mix(vec3(1.15,1.12,1.08),vec3(.66,.72,.84),top*.75); c=mix(c,lkFogC*1.25,smoothstep(700.,3000.,d)); gl_FragColor=vec4(c,a*.85); }`;
-  const sm = new BABYLON.ShaderMaterial('lookCloudM', scene, 'lookCloud', { attributes:['position'], uniforms:['viewProjection', 'lkG', 'lkSun', 'lkEye', 'lkFogC'], samplers:['lkNoise'], needAlphaBlending:true }); sm.backFaceCulling = false; sm.disableDepthWrite = true; sm.transparencyMode = BABYLON.Material.MATERIAL_ALPHABLEND; sm.alpha = .99; sm.alphaMode = BABYLON.Engine.ALPHA_COMBINE;
+// how much cloud there is at a spot: big shapes, broken up by two finer scales, with the edges frayed into wisps
+float lkDens(vec2 p){ float n=texture2D(lkNoise,p/900.+lkG.w*.0035).r, f=texture2D(lkNoise,p/260.+lkG.w*.006).g*.5+texture2D(lkNoise,p/90.-lkG.w*.004).b*.25;
+#ifdef LKFINE
+  f+=(texture2D(lkNoise,p/29.+lkG.w*.012).r-.5)*.16;
+#endif
+  return .45-n-(f-.37)*.55; }
+void main(){ vec2 p=vW.xz-lkSun.xz/max(lkSun.y,.2)*vW.y*.25; float d=length(vW.xz-lkEye.xz), q=lkDens(p);
+  float a=smoothstep(0.,.2,q), thick=smoothstep(.04,.34,q);   // a wide soft edge, so a cloud thins out instead of stopping
+#ifdef LKFINE
+  float lit=clamp(.5+(q-lkDens(p+normalize(lkSun.xz+vec2(1e-4))*46.))*5.5,0.,1.);   // brighter on the side facing the sun, shaded on the far side
+#else
+  float lit=1.-thick*.6;
+#endif
+  vec3 c=mix(vec3(.58,.64,.77),vec3(1.22,1.19,1.12),lit); c=mix(c,vec3(.6,.66,.79),thick*.4);   // the thick middle is greyer seen from below
+  c=mix(c,lkFogC*1.25,smoothstep(700.,3000.,d)); gl_FragColor=vec4(c,a*(.38+.54*thick)*smoothstep(1900.,500.,d)); }`;
+  const sm = new BABYLON.ShaderMaterial('lookCloudM', scene, 'lookCloud', { attributes:['position'], uniforms:['viewProjection', 'lkG', 'lkSun', 'lkEye', 'lkFogC'], samplers:['lkNoise'], defines:LK.low ? [] : ['#define LKFINE'], needAlphaBlending:true }); sm.backFaceCulling = false; sm.disableDepthWrite = true; sm.transparencyMode = BABYLON.Material.MATERIAL_ALPHABLEND; sm.alpha = .99; sm.alphaMode = BABYLON.Engine.ALPHA_COMBINE;
   sm.setTexture('lkNoise', LK.noise); m.material = sm; LV.disposables.push(sm); glow.addExcludedMesh(m);
   LV.anims.push(() => { sm.setVector4('lkG', new BABYLON.Vector4(0, 0, 0, LK.t)); sm.setVector4('lkSun', new BABYLON.Vector4(-SUN_DIR.x, -SUN_DIR.y, -SUN_DIR.z, 0)); sm.setVector3('lkEye', camera.globalPosition); sm.setColor3('lkFogC', scene.fogColor.toLinearSpace()); });
 }
