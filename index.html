@@ -7705,9 +7705,27 @@ function buildCanyon() {
       const tx = new BABYLON.DynamicTexture('pcfCreekT', { width:64, height:128 }, scene, true), c = tx.getContext(), r = rng(57); c.fillStyle = '#4a98c0'; c.fillRect(0, 0, 64, 128); for (let i = 0; i < 70; i++) { c.fillStyle = ['#ffffff', '#cfe8f2', '#7fbcd8', '#3a84ac'][Math.floor(r() * 4)]; c.globalAlpha = .25 + r() * .5; const u = r() * 64, v = r() * 128, h = 10 + r() * 34; c.fillRect(u, v, 1 + r() * 3, h); if (v + h > 128) c.fillRect(u, v - 128, 2, h); } c.globalAlpha = 1; tx.update(); tx.wrapU = tx.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
       const cm = new BABYLON.StandardMaterial('pcfCreekM', scene); cm.diffuseTexture = tx; cm.emissiveColor = hex('#1e4a60'); cm.specularColor = new C3(.3, .3, .3); LV.disposables.push(cm, tx); LV.creekTex = tx;
       const stone = mat('#8a8478'), hole = mat('#0a0a0a', { unlit:true });
-      segs.filter(q => q.length > 1).forEach((q, n, arr) => { canyonRibbon(q, 3, cm, .14);
-        const cul = ([px, z], [qx, qz]) => { const y = H(px, z) + .5, a = Math.atan2(qx - px, qz - z); const g = own(BABYLON.MeshBuilder.CreateTorus('pcfCul', { diameter:3.4, thickness:.5, tessellation:16 }, scene)); g.material = stone; at(g, px, y, z); g.rotation.x = Math.PI / 2; g.rotation.y = a; g.isPickable = false; const d = own(cylT(3, 3, .2, 16, hole)); at(d, px + Math.sin(a) * .15, y, z + Math.cos(a) * .15); d.rotation.x = Math.PI / 2; d.rotation.y = a; d.isPickable = false; };
-        if (n < arr.length - 1) cul(q[q.length - 1], q[q.length - 2]); if (n > 0) cul(q[0], q[1]); });
+      const cross = []; segs.filter(q => q.length > 1).forEach((q, n, arr) => { canyonRibbon(q, 3, cm, .14); if (n < arr.length - 1) cross.push([q[q.length - 1], arr[n + 1][0]]); });
+      // where a road or path crosses, it humps up on a stone-faced bank and the creek runs through a pipe set in a headwall on each side
+      const cap = mat('#a39c8e'), asphM = mat('#4a4c50'), dirtM = mat('#b8946a');
+      cross.forEach(([A, B]) => { const mx = (A[0] + B[0]) / 2, mz = (A[1] + B[1]) / 2; let ta = 0, best = 1e9;
+        for (let a = 0; a < Math.PI - .01; a += Math.PI / 18) { const sx = Math.sin(a), sz = Math.cos(a), v = wayD(mx + sx * 6, mz + sz * 6) + wayD(mx - sx * 6, mz - sz * 6); if (v < best) { best = v; ta = a; } }   // which way the road runs here
+        const tx2 = Math.sin(ta), tz2 = Math.cos(ta), nx = tz2, nz = -tx2, isRoad = rds.some(q => polyD(q.p, mx, mz) < 5), hw = isRoad ? 3.7 : 1.5, sk = isRoad ? 2 : .9, R = isRoad ? 11 : 6.5, UP = isRoad ? 1.3 : 1.05;
+        const prof = t => UP * (Math.cos(clamp(Math.abs(t) / R, 0, 1) * Math.PI) + 1) / 2, along = (px, pz) => (px - mx) * tx2 + (pz - mz) * tz2, side = (px, pz) => (px - mx) * nx + (pz - mz) * nz;
+        const L = [[], [], [], []]; for (let k = -12; k <= 12; k++) { const t = k / 12 * R, cx = mx + tx2 * t, cz2 = mz + tz2 * t, h = prof(t);
+          [[-(hw + sk), 0], [-hw, 1], [hw, 1], [hw + sk, 0]].forEach(([o, up], j) => { const px = cx + nx * o, pz = cz2 + nz * o; L[j].push(new V3(px, H(px, pz) + (up ? h + .12 : -.2), pz)); }); }
+        [[L[1], L[2], isRoad ? asphM : dirtM], [L[0], L[1], stone], [L[2], L[3], stone]].forEach(([p, q, m]) => { const rb = own(BABYLON.MeshBuilder.CreateRibbon('pcfHump', { pathArray:[p, q], sideOrientation:BABYLON.Mesh.DOUBLESIDE }, scene)); rb.material = m; rb.isPickable = false; rb.receiveShadows = true; });
+        addBox(mx, mz, hw + sk * .4, R, H(mx, mz) + UP + .6, H(mx, mz) - 3, { rot:ta, hf:(px, pz) => H(px, pz) + prof(along(px, pz)) + .12 });
+        const head = (E, O) => { const dE = side(E[0], E[1]), dO = side(O[0], O[1]), d = Math.sign(dE || 1) * (hw + sk - .25), f = clamp((dE - d) / ((dE - dO) || 1), 0, 1), wx = E[0] + (O[0] - E[0]) * f, wz = E[1] + (O[1] - E[1]) * f, a = Math.atan2(O[0] - E[0], O[1] - E[1]), y = H(wx, wz);
+          if (Math.hypot(wx - E[0], wz - E[1]) > .6) canyonRibbon([E, [(E[0] + wx) / 2, (E[1] + wz) / 2], [wx, wz]], 3, cm, .14);   // the water runs right up to the pipe
+          const g = new BABYLON.TransformNode('pcfHead', scene); g.parent = LV.root; g.position.set(wx, y, wz); g.rotation.y = a;
+          const pt = (m, px, py, pz, mm) => { m.parent = g; m.position.set(px, py, pz); if (mm) m.material = mm; m.isPickable = false; own(m); return m; };
+          pt(box(5, UP + .9, .7, stone), 0, (UP + .9) / 2 - .5, 0); pt(box(5.4, .26, 1, cap), 0, UP + .5, 0);
+          [-1, 1].forEach(sd => { const w = pt(box(.7, UP + .5, 2.2, stone), sd * 2.6, (UP + .5) / 2 - .5, -.9); w.rotation.y = sd * .45; pt(box(.9, .22, 2.4, cap), sd * 2.6, UP + .08, -.9).rotation.y = sd * .45; });   // wing walls splay out to hold the bank
+          const ring = pt(BABYLON.MeshBuilder.CreateTorus('pcfCul', { diameter:1.95, thickness:.3, tessellation:18 }, scene), 0, .78, -.36, cap); ring.rotation.x = Math.PI / 2;
+          pt(cylT(1.7, 1.7, .1, 18, hole), 0, .78, -.37).rotation.x = Math.PI / 2;
+          addBox(wx, wz, 2.5, .35, y + UP + .6, y - 1, { rot:a }); };
+        head(A, B); head(B, A); });
       const fm = mat('#ffffff', { alpha:.7, emit:'#6f8892' }); for (let i = 2; i < all.length - 1; i++) { const [px, z] = all[i], [qx, qz] = all[i + 1]; if (wayD(px, z) > 3 && H(px, z) - H(qx, qz) > 1.1 && i % 2 === 0) { const fo = own(sphere(1.5, 7)); fo.material = fm; at(fo, qx, H(qx, qz) + .2, qz); fo.scaling.set(1.5, .3, 1); fo.isPickable = false; } }
       LV.anims.push(dt => { tx.vOffset -= dt * .5; }); }
     { // a plank footbridge carries the rim trail over the creek on top, so the water runs under the path
@@ -7731,7 +7749,20 @@ function buildCanyon() {
           const mo = own(box(3.2, 4.2, .5, mat('#050505', { unlit:true }))); at(mo, x + 8.2, ly + 2.1, lipZ + .2); mo.isPickable = false;
           for (let j = 0; j < 9; j++) { const a = j / 8 * Math.PI, b = own(sphere(1.5 + r() * .6, 7)); b.material = j % 2 ? rockA : rockB; at(b, x + 8.2 + Math.cos(a) * 2.1, ly + 1.2 + Math.sin(a) * 3.2, lipZ + .3); b.scaling.z = .6; b.isPickable = false; }
           const gl = own(sphere(.5, 8)); gl.material = mat('#ffb84a', { unlit:true }); at(gl, x + 8.2, ly + 3.2, lipZ + .5); gl.isPickable = false;
-          LV.snugDoor = { x:x + 8.2, y:ly, z:lipZ + 2 }; } } }
+          LV.snugDoor = { x:x + 8.2, y:ly, z:lipZ + 2 }; } }
+      // wrought-iron handrails on every open edge: a post every other step, a top rail and a mid rail that follow the pitch
+      { const iron = mat('#26221f', { spec:.5 }), RH = 1.05;
+        const bar = (a, b, th) => { const d = new V3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), l = d.length(), m = own(box(th, th, l, iron)); m.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); m.lookAt(new V3(b[0], b[1], b[2])); m.isPickable = false; return m; };
+        const rail = pts => { pts.forEach((p, i) => { bar(p, [p[0], p[1] + RH, p[2]], .09); const k = own(sphere(.17, 6)); k.material = iron; at(k, p[0], p[1] + RH + .04, p[2]); k.isPickable = false;
+            if (i) { const q = pts[i - 1]; bar([q[0], q[1] + RH, q[2]], [p[0], p[1] + RH, p[2]], .08); bar([q[0], q[1] + RH * .5, q[2]], [p[0], p[1] + RH * .5, p[2]], .05); } }); };
+        const stepY = (k, i) => base + .1 + rise * (k * 15 + i + 1), wall = (px, pzz, hx, hz, y) => addBox(px, pzz, hx, hz, y + RH, y - .3);
+        for (const k of [1, 2]) { const dir = k % 2 ? -1 : 1, ez = lane(k) + .88, pts = [];   // the falls side of the middle flight, and the open side of the top one
+          for (let i = k === 2 ? 2 : 0; i < 15; i += 2) pts.push([x + dir * (-5.6 + i * run), stepY(k, i), ez]);
+          rail(pts); for (let i = k === 2 ? 2 : 0; i < 15; i++) wall(x + dir * (-5.6 + i * run), ez, run / 2, .07, stepY(k, i)); }
+        const l0 = stepY(0, 14), l1 = stepY(1, 14), l2 = stepY(2, 14), zo = lipZ + 3.82, zi = lipZ + .25;
+        rail([[x + 6.0, l0, zo], [x + 7.77, l0, zo], [x + 7.77, l0, lipZ + 2], [x + 7.77, l0, zi]]); wall(x + 6.9, zo, .9, .07, l0); wall(x + 7.77, lipZ + 2, .07, 1.85, l0);
+        rail([[x - 6.0, l1, zo], [x - 7.77, l1, zo], [x - 7.77, l1, lipZ + 2], [x - 7.77, l1, zi]]); wall(x - 6.9, zo, .9, .07, l1); wall(x - 7.77, lipZ + 2, .07, 1.85, l1);
+        rail([[x + 6.0, l2, zo], [x + 8.2, l2, zo], [x + 10.42, l2, zo], [x + 10.42, l2, lipZ + 2], [x + 10.42, l2, zi]]); wall(x + 8.2, zo, 2.25, .07, l2); wall(x + 10.42, lipZ + 2, .07, 1.85, l2); } }
     { const cr = []; for (let z = cz - 40 * CK; z <= cz - 70; z += 3) cr.push([x + Math.sin(z * .2 / CK) * 1.5 * CK, z]); canyonRibbon(cr, 2.4, mat('#4a98c0', { spec:.6 }), .1); }   // the little creek that feeds it
     signBoard(x + 10 * CK, H(x + 10 * CK, cz - 15 * CK) + 2.2, cz - 15 * CK, 6, 2, Math.PI, [['PERRINE COULEE FALLS', 38], ['Stairs behind the falls!', 24]], '#2f5a7a');
     canyonLair(); canyonWallFinds(); }
@@ -8004,13 +8035,32 @@ function canyonHideout(door) {
   TR.forEach(t => { const g = t.g = markDyn(new BABYLON.TransformNode('trophy', scene)); g.parent = LV.root; if (t.kind) { const it = makeItem(t.kind); it.parent = g; it.position.set(0, 0, 0); } else t.mk(g);
     const [x, z] = t.at; t.home = [x, canyonH(x, z) + 1.5, z]; t.beam = cylT(.5, .5, 50, 8, beamM); t.beam.parent = LV.root; t.beam.position.set(x, t.home[1] + 24, z); t.beam.isPickable = false; markDyn(t.beam);
     if (SV.tr[t.id]) { g.position.set(...t.slot); g.scaling.setAll(.9); t.beam.setEnabled(false); g.setEnabled(false); } else g.position.set(...t.home); });
-  LV.trophies = TR; let carry = null, tcool = 0;
+  LV.trophies = TR; let tcool = 0; const bag = TR.filter(t => !SV.tr[t.id] && (SV.bag || []).includes(t.id));
+  // a leather satchel on his hip, with the strap across his chest: it shows once there is something in it
+  const sat = new BABYLON.TransformNode('satchel', scene); sat.parent = squatchy.torso; sat.setEnabled(false);   // on his body, so it sits, leans and breathes with him
+  { const lea = mat('#8a5a34'), leaD = mat('#62401f'), brass = mat('#e0b040', { spec:.9 }), pt = (m, px, py, pz, mm, sx, sy, sz) => { m.parent = sat; m.position.set(px, py, pz); m.material = mm; m.scaling.set(sx, sy, sz); m.isPickable = false; return m; };
+    pt(sphere(1, 12), -.5, -.3, .08, lea, .34, .56, .66); pt(sphere(1, 12), -.55, -.18, .08, leaD, .3, .36, .7);   // the bag, and its flap folded over the top
+    pt(box(1, 1, 1, brass), -.7, -.3, .08, brass, .04, .12, .12); pt(box(1, 1, 1, leaD), -.685, -.25, .08, leaD, .03, .3, .07);   // buckle and its tab
+    const st = BABYLON.MeshBuilder.CreateTorus('satStrap', { diameter:1.72, thickness:.075, tessellation:28 }, scene); pt(st, 0, .17, .02, leaD, .78, 1, .52); st.rotation.set(0, 0, .85); }
+  const sbtn = document.createElement('button'); sbtn.className = 'round'; sbtn.id = 'satBtn'; sbtn.setAttribute('aria-label', 'Satchel'); sbtn.style.position = 'relative'; sbtn.style.display = 'none'; $('hudR').insertBefore(sbtn, $('pauseBtn'));
+  const sst = document.createElement('style'); sst.textContent = '@media (max-width:560px){#satBtn{position:fixed !important;top:64px;right:14px;z-index:5}}'; document.head.appendChild(sst);   // on a phone the top row is full, so it sits under the pause button
+  const sp = document.createElement('div'); sp.id = 'satPanel'; sp.style.cssText = 'position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(20,14,8,.55);z-index:70;';
+  sp.innerHTML = '<div style="background:#f2e2b8;color:#3b2a1e;border:3px solid #3b2a1e;border-radius:18px;padding:18px 20px;max-width:340px;width:84%;font-weight:700;text-align:center;box-shadow:0 8px 0 rgba(0,0,0,.25)"><div style="font-size:22px">🎒 Satchel</div><div id="satList" style="margin:12px 0;text-align:left;font-size:15px;line-height:1.5"></div><button id="satMap" style="font:inherit;font-weight:800;background:#ffd23f;color:#3b2a1e;border:3px solid #3b2a1e;border-radius:12px;padding:8px 12px;margin:3px;cursor:pointer">🗺️ Take me home</button><button id="satClose" style="font:inherit;font-weight:800;background:#fff;color:#3b2a1e;border:3px solid #3b2a1e;border-radius:12px;padding:8px 12px;margin:3px;cursor:pointer">Close</button></div>';
+  document.body.appendChild(sp);
+  const satUI = () => { const n = bag.length; sbtn.style.display = n ? '' : 'none'; sbtn.innerHTML = '🎒' + (n ? `<span style="position:absolute;top:-5px;right:-5px;background:#c8342e;color:#fff;border-radius:10px;font-size:11px;min-width:18px;height:18px;line-height:18px;font-weight:800">${n}</span>` : '');
+    const done = TR.filter(q => SV.tr[q.id]).length; sp.querySelector('#satList').innerHTML = (n ? bag.map(t => '• ' + t.n).join('<br>') + '<br><br>These go on the <b>trophy shelf</b> in your hideout behind <b>Shoshone Falls</b>. Walk in with the satchel and they shelve themselves.' : 'Nothing in it yet. The tall golden beams out in the canyon mark trophies: walk into one and it goes in here.') + `<br><br>On the shelf so far: ${done} of ${TR.length}.`; };
+  const satOpen = on => { satUI(); sp.style.display = on ? 'flex' : 'none'; };
+  sbtn.onclick = () => satOpen(sp.style.display === 'none'); sp.onclick = e => { if (e.target === sp) satOpen(false); }; sp.querySelector('#satClose').onclick = () => satOpen(false);
+  sp.querySelector('#satMap').onclick = () => { satOpen(false); const H2 = LV.heat || {}; if (H2.state === 'hunt' || H2.caged || H2.inStore) { toast('Not now: lose them first!', 2.5); return; } if (LV.inHide) { toast('You are home already! The shelf is under the loft.', 3); return; } if (P.mode !== 'walk' || P.climbing) { toast('Hop out first.', 2.5); return; } respawnFade(() => LV.hideGo()); };
+  LV.disposables.push({ dispose() { sat.dispose(); sbtn.remove(); sp.remove(); sst.remove(); } }); satUI();
   LV.anims.push(dt => { dt = dt || .016; tcool = Math.max(0, tcool - dt);
     for (const t of TR) { const placed = !!SV.tr[t.id]; if (placed) { t.g.setEnabled(!!LV.inHide); if (LV.inHide) t.g.rotation.y += dt * .6; continue; }
-      if (carry === t) { const sz = squatchy.root.scaling.y; t.g.position.set(P.x, squatchy.root.position.y + 2.5 * sz + .7, P.z); t.g.rotation.y += dt * 2; continue; }
+      if (bag.includes(t)) { t.g.setEnabled(false); t.beam.setEnabled(false); continue; }
       t.g.rotation.y += dt * 1.2; t.g.position.y = t.home[1] + Math.sin(LV.t * 2 + t.home[0]) * .15;
-      if (!carry && tcool <= 0 && state === 'play' && P.mode === 'walk' && !LV.inHide && Math.hypot(P.x - t.home[0], P.z - t.home[2]) < 2.2 && Math.abs(P.y - t.home[1] + 1.5) < 4) { carry = t; t.beam.setEnabled(false); t.g.scaling.setAll(.7); squatchy.cheer = 1; sfx.present && sfx.present(); toast(`You found ${t.n}! Carry it home to your hideout behind Shoshone Falls (the map gets you there fast).`, 5); } }
-    if (carry && LV.inHide && state === 'play' && P.y > SY - 1 && P.grounded) { const t = carry; carry = null; tcool = 1; SV.tr[t.id] = 1; persist(); t.g.position.set(...t.slot); t.g.scaling.setAll(.9); squatchy.cheer = 1.5; sfx.cone && sfx.cone(); const n = TR.filter(q => SV.tr[q.id]).length; toast(n === TR.length ? `${t.n} is on the shelf. That is ALL ${n} trophies! The best hideout in Idaho.` : `${t.n} is on the trophy shelf! ${n} of ${TR.length} found.`, 5); } });
+      if (tcool <= 0 && state === 'play' && P.mode === 'walk' && !LV.inHide && Math.hypot(P.x - t.home[0], P.z - t.home[2]) < 2.2 && Math.abs(P.y - t.home[1] + 1.5) < 4) { bag.push(t); SV.bag = bag.map(q => q.id); persist(); satUI(); squatchy.cheer = 1; sfx.present && sfx.present(); toast(`${t.n[0].toUpperCase() + t.n.slice(1)} goes in your satchel 🎒. It belongs on the trophy shelf in your hideout behind Shoshone Falls: tap the 🎒 for a lift home.`, 7); } }
+    { const H2 = LV.heat, on = bag.length > 0 && !(H2 && H2.pow && H2.pow.k === 'ghost'); if (sat.isEnabled(false) !== on) sat.setEnabled(on); }
+    if (bag.length && LV.inHide && state === 'play' && P.y > SY - 1 && P.grounded) { const got = bag.splice(0); tcool = 1; got.forEach(t => { SV.tr[t.id] = 1; t.g.setEnabled(true); t.g.position.set(...t.slot); t.g.scaling.setAll(.9); }); SV.bag = []; persist(); satUI(); squatchy.cheer = 1.5; sfx.cone && sfx.cone(); const n = TR.filter(q => SV.tr[q.id]).length, what = got.length > 1 ? `${got.length} trophies are` : `${got[0].n[0].toUpperCase() + got[0].n.slice(1)} is`;
+      toast(n === TR.length ? `${what} on the shelf. That is ALL ${n} trophies! The best hideout in Idaho.` : `${what} on the trophy shelf, under the loft. ${n} of ${TR.length} found.`, 5); } });
   const move = (x, y, z, face) => { Object.assign(P, { x, y, z, vx:0, vy:0, vz:0, face, climbing:false, grounded:false }); camTgt.set(x, y + 1, z); };
   inn.setEnabled(false); let cool = 0, first = true;
   LV.hideGo = cave => { LV.inHide = true; inn.setEnabled(true); move(SX + (cave ? -57 : -W + 9), SY + (cave ? -11.7 : .3), SZ, Math.PI / 2); yaw = -Math.PI / 2; };
