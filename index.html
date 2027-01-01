@@ -10662,7 +10662,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Equal' || e.code === 'NumpadAdd') zoomCam(-2.5);
   if (e.code === 'KeyM') toggleMute();
   if (e.code === 'Escape' || e.code === 'KeyP') togglePause();
-  if ((e.code === 'Enter' || e.code === 'Space') && state === 'title') openMap();
+  if ((e.code === 'Enter' || e.code === 'Space') && state === 'title') { initAudio(); openMap(SAVE.intro ? undefined : 0); }
 });
 addEventListener('keyup', e => {
   if (KEY_MOVE[e.code]) { keys[KEY_MOVE[e.code]] = false; if (KEY_MOVE[e.code] === 'f') input.burnHold = false; }
@@ -12270,7 +12270,7 @@ function renderProf() {
   } else el.innerHTML = `<div class="ic">👤</div><div><b>Playing as a guest</b><span>Sign in to keep your adventure on any device.</span></div><button>${window.Clubhouse ? 'Sign in' : cloudNote === 'offline' ? 'Offline' : 'Connecting…'}</button>`;
   el.querySelector('button').onclick = openProfile;
 }
-function refreshTitle() { $('titleGo').textContent = SAVE.intro ? 'Continue the adventure' : 'Start the adventure'; renderProf(); }
+function refreshTitle() { $('titleGo').textContent = SAVE.intro ? '🗺️ Open the map' : 'Start the adventure'; renderProf(); }
 function openProfile() {
   if (!window.Clubhouse) { toast('Profiles need an internet connection', 2); return; }
   initAudio(); sfx.click(); cloudPush(true);
@@ -12536,7 +12536,7 @@ $('titleClub').onclick = $('pauseClub').onclick = $('mapClub').onclick = toClubh
     <path d="M0 680 L180 580 L330 650 L500 560 L640 640 L800 590 L960 660 L1120 570 L1290 650 L1450 590 L1600 640 L1600 900 L0 900 Z" fill="#4c6491"/>
     <rect y="560" width="1600" height="200" fill="url(#tsMist)"/>
     ${pines(780, 70, -20, 1620, 60, 120, '#284a3a', 3)}<rect y="700" width="1600" height="120" fill="url(#tsMist)"/>${pines(860, 52, -40, 1640, 90, 190, '#16301f', 4)}${pines(920, 34, -60, 1660, 140, 260, '#0b1b12', 8)}${ff}</svg>`; }
-$('titleGo').onclick = () => { initAudio(); sfx.click(); startPlace(VALLEY); };
+$('titleGo').onclick = () => { initAudio(); sfx.click(); openMap(SAVE.intro ? undefined : 0); };   // the map comes first: a new player lands on home, Squatch Valley; after that it opens on the furthest place reached
 $('mapBack').onclick = () => { sfx.click(); startPlace(VALLEY); };
 $('mapMute').onclick = () => { initAudio(); toggleMute(); };
 $('mapMute').textContent = muted ? '✕' : '♪';
