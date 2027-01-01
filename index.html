@@ -8161,6 +8161,12 @@ function canyonHideout(door) {
         const n = Math.round(R * (LOW_END ? 1.1 : 1.8)) + 6; for (let i = 0; i < n; i++) { const a = i / n * 6.283 + R2(-.1, .1), d = R2(2.6, 4.6) + R * .08; add(d, Math.sin(a) * (R - d * .18), -d * .32, Math.cos(a) * (R - d * .18), R2(.55, .8)); }   // a soft rim
         for (let i = 0; i < n * .7; i++) { const a = R2(0, 6.283), r = Math.sqrt(cr()) * R * .8, d = R2(3.5, 6.5) + R * .12; add(d, Math.sin(a) * r, -1.2 - d * .3, Math.cos(a) * r, R2(.5, .75)); }   // and a billowing underside
         const m = merge(parts); m.material = cm; m.parent = PAR; m.isPickable = false; GL0 && GL0.addExcludedMesh(m); addCyl(x, z, R, top, top - 1.6, { noClimb:true }); return m; };
+      // big soft clouds with nothing solid in them: fly in and the world goes white
+      const FC = [[kx - 40, ky + 140, kz + 70, 20], [kx + 46, ky + 215, kz + 120, 24], [kx - 30, ky + 300, kz + 210, 26], [kx + 60, ky + 395, kz + 250, 22], [kx - 150, ky + 470, kz + 330, 28], [kx + 170, ky + 520, kz + 210, 30], [kx + 20, ky + 560, kz + 500, 34], [kx - 110, ky + 600, kz + 120, 26], [kx + 210, ky + 450, kz + 420, 24]];
+      FC.forEach(([x, y, z, r]) => { const parts = [], n = LOW_END ? 9 : 16; for (let i = 0; i < n; i++) { const a = R2(0, 6.283), d = Math.sqrt(cr()) * r * .75, q = sphere(r * R2(.55, .95), LOW_END ? 8 : 12); q.position.set(x + Math.sin(a) * d, y + R2(-.18, .22) * r, z + Math.cos(a) * d); q.scaling.y = R2(.55, .75); parts.push(q); }
+        const m = merge(parts); m.material = cm; m.parent = skyN; m.isPickable = false; GL0 && GL0.addExcludedMesh(m); });
+      const mist = document.createElement('div'); mist.style.cssText = 'position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(255,255,255,.82),rgba(236,242,250,.98))'; canvas.after(mist); LV.disposables.push({ dispose() { mist.remove(); } });
+      let mistK = 0; const mistTick = dt => { const c = camera.position; let k = sstep(16, 3, Math.abs(c.y - 430)) * .75 * (LV.look ? 1 : 0); for (const [x, y, z, r] of FC) k = Math.max(k, sstep(r * .95, r * .45, Math.hypot(c.x - x, (c.y - y) * 1.5, c.z - z))); if (LV.inHide || LV.inSnug || state !== 'play') k = 0; mistK = lerp(mistK, k, Math.min(1, dt * 6)); mist.style.opacity = mistK < .01 ? '0' : mistK.toFixed(2); };
       const STEPS = [[kx + 3, ky + 90, kz + 50], [kx - 10, ky + 180, kz + 100], [kx + 12, ky + 270, kz + 150], [kx - 4, ky + 360, kz + 195]];
       for (const [x, y, z] of STEPS) { cloud(x, y, z, 7.5); const g = markDyn(new BABYLON.TransformNode('fuelStop', scene)); g.parent = LV.root; g.position.set(x + 3, y, z); drum(g); stops.push({ x:x + 3, y, z, g, sky:true }); }
       PAR = cityN; const col0 = COL.length, { x:CX, y:Y, z:CZ, R } = SKY, PX = CX + R + 42, PZ = CZ; cloud(CX, Y, CZ, R); cloud(PX, Y, PZ, 17); const ISL = [[CX - R - 34, Y - 20, CZ + 40, 15], [CX + 36, Y + 44, CZ - R - 34, 13], [CX - 56, Y + 58, CZ + R + 16, 11]]; ISL.forEach(q => cloud(...q));
@@ -8213,7 +8219,7 @@ function canyonHideout(door) {
       const cityCols = COL.slice(col0); cityCols.forEach(c => { c.bx = c.x; c.bz = c.z; }); const cityStop = stops.find(q => q.city), DR = { x:0, z:0 };   // the city drifts on the wind, slowly, and carries him with it
       const hud = skyHud = document.createElement('div'); hud.style.cssText = 'position:fixed;left:50%;top:150px;transform:translateX(-50%);z-index:5;display:none;pointer-events:none;font:700 17px Fredoka,sans-serif;color:#fff6e0;background:linear-gradient(180deg,rgba(48,32,20,.86),rgba(28,18,10,.9));border:2px solid rgba(246,184,28,.8);border-radius:20px;padding:5px 14px;white-space:nowrap'; document.body.appendChild(hud);
       let race = null, rcool = 0; const popAll = () => Object.keys(SV.bl).length >= BL.length, setRings = () => rings.forEach((q, i) => { q.setEnabled(!!race && i >= race.i); q.material = race && i === race.i ? ringM : ringN; }), endRace = () => { race = null; jet.free = false; rcool = 3; hud.style.display = 'none'; setRings(); };
-      skyTick = dt => { cityN.setEnabled(P.y > Y - 135 && !LV.inHide && !LV.inSnug);
+      skyTick = dt => { mistTick(dt); cityN.setEnabled(P.y > Y - 135 && !LV.inHide && !LV.inSnug);
         { const ox = Math.sin(LV.t * .021) * 70, oz = Math.sin(LV.t * .013 + 1) * 45, ddx = ox - DR.x, ddz = oz - DR.z; DR.x = ox; DR.z = oz; cityN.position.x = ox; cityN.position.z = oz; for (const c of cityCols) { c.x = c.bx + ox; c.z = c.bz + oz; }
           cityStop.x = CX + 13 + ox; cityStop.z = CZ - R + 16 + oz; cityStop.g.position.x = cityStop.x; cityStop.g.position.z = cityStop.z;
           if (P.grounded && P.y > Y - 30 && P.y < Y + 120 && Math.hypot(P.x - CX - ox, P.z - CZ - oz) < R + 80) { P.x += ddx; P.z += ddz; camTgt.x += ddx; camTgt.z += ddz; camera.position.x += ddx; camera.position.z += ddz; } }
@@ -8222,7 +8228,7 @@ function canyonHideout(door) {
         TW[0].star.rotation.y += dt * 1.2; for (let i = 1; i < TW.length; i++) TW[i].flag.rotation.y = Math.sin(LV.t * 2.3 + i) * .35; tank.rotation.y += dt * .9; tank.position.y = 3.7 + Math.sin(LV.t * 1.6) * .18; tank.setEnabled(!SV.bigTank); padR.rotation.y += dt;
         for (const b of balloons) { if (SV.bl[b.i]) continue; b.g.position.y = b.y + Math.sin(LV.t * 1.3 + b.i) * .5; if (state === 'play' && Math.hypot(P.x - b.x - (b.i < 4 ? 0 : DR.x), P.y + 1 - b.g.position.y, P.z - b.z - (b.i < 4 ? 0 : DR.z)) < 2.6) { SV.bl[b.i] = 1; persist(); b.g.setEnabled(false); sfx.bonk && sfx.bonk(); squatchy.cheer = .6; const n = Object.keys(SV.bl).length;
             if (popAll()) { sfx.present && sfx.present(); squatchy.cheer = 2.5; toast('POP! That is every balloon. Your jet pack now burns with rainbow flames! 🌈', 6); } else toast(`Pop! 🎈 ${n} of ${BL.length} balloons.`, 2.2); } }
-        if (popAll()) flameM.emissiveColor = BABYLON.Color3.FromHSV((LV.t * 140) % 360, .75, 1);
+        if (popAll()) { SV.blAll = 1; flameM.emissiveColor = BABYLON.Color3.FromHSV((LV.t * 140) % 360, .75, 1); }
         if (!race && rcool <= 0 && state === 'play' && P.grounded && have() && Math.hypot(P.x - (AX - 14), P.z - (AZ - R + 22)) < 2.1 && Math.abs(P.y - Y) < 2) { if (!SV.jetOn) { rcool = 4; toast('Strap the jet pack on first. It is in your satchel 🎒.', 3.5); } else { race = { i:0, t:90 }; jet.free = true; jet.fuel = 1; setRings(); sfx.check && sfx.check(); toast('RING RACE! Fly through all twelve golden rings in order. Free fuel while the clock runs. Go! 🏁', 4.5); } }
         if (race) { race.t -= dt; const q = rings[race.i]; q.scaling.setAll(1 + Math.sin(LV.t * 7) * .06); hud.style.display = state === 'play' ? '' : 'none'; hud.textContent = `🏁 Ring ${race.i + 1} of ${RN} · ${Math.max(0, Math.ceil(race.t))}s`;
           if (Math.hypot(P.x - q.position.x - DR.x, P.y + 1 - q.position.y, P.z - q.position.z - DR.z) < 5.6) { race.i++; sfx.check && sfx.check(); setRings();
@@ -8240,15 +8246,22 @@ function canyonHideout(door) {
     const bst = document.createElement('style'); bst.textContent = '@media (max-width:560px){#jetBar{top:132px}} body.touch.jet #trickBtn{display:flex;right:calc(36px + env(safe-area-inset-right));bottom:calc(172px + env(safe-area-inset-bottom))}'; document.head.appendChild(bst);   // under the satchel button on a phone
     const jobs = () => (LV.quest || []).filter(q => q.done).length, have = () => !!ownKit().jet;
     const jet = LV.jet = { fuel:1, o2:1, ice:0, lock:false, ok:() => !!SV.jetOn && !jet.lock && have() && !LV.inHide && !LV.inSnug && !(LV.heat && (LV.heat.caged || LV.heat.inStore || LV.heat.wear === 'bush' || LV.heat.wear === 'box')),
-      lit() { sfx.whoosh && sfx.whoosh(); if (!SV.jetFlown) { SV.jetFlown = 1; persist(); toast(isTouch ? 'Whoosh! It stays lit. Hold Jump to climb, Down to come down, let go to hover. Roll does a barrel roll. Land to switch off.' : 'Whoosh! It stays lit. Hold Space to climb, X to come down, let go to hover. Double-tap ← or → for a barrel roll, Shift for a rocket dash. Land, or press Z, to switch off.', 9); } },
+      lit() { sfx.whoosh && sfx.whoosh(); if (!SV.jetFlown) { SV.jetFlown = 1; persist(); toast(isTouch ? 'Whoosh! It stays lit. Hold Jump to climb, Down to come down, let go to hover. Hold Boost for the afterburner. Land to switch off.' : 'Whoosh! It stays lit. Hold Space to climb, Shift to come down, let go to hover. Double-tap ← or → for a barrel roll. Double-tap ↑ and hold for the AFTERBURNER. Land, or press Z, to switch off.', 9); } },
       toggle() { if (!have()) return; if (!SV.jetOn && (P.mode !== 'walk' || P.swimming || P.climbing)) { toast('Get your feet on the ground first.', 2.5); return; } SV.jetOn = SV.jetOn ? 0 : 1; persist(); satUI(); sfx.present && sfx.present();
         toast(SV.jetOn ? `Jet pack on! Jump, then tap ${isTouch ? 'Jump' : 'Space'} again in the air to light it.` : 'Jet pack off, and back in your satchel 🎒.', 4); } };
     let told = !!SV.jetTold, snd = 0, shown = 1, fsnd = 0;
     jet.cap = SV.bigTank ? 2 : 1;
+    const BLUE = hex('#9fdcff'), ORANGE = hex('#ffb02e'); let FOVK = 0, fov0 = camera.fov, fovOn = false, wasBurn = false, ringT = 0;
+    const ringM2 = new BABYLON.StandardMaterial('jetRingM', scene); ringM2.disableLighting = true; ringM2.emissiveColor = hex('#ffffff'); ringM2.alpha = 0; ringM2.fogEnabled = false; ringM2.lookOff = true;
+    const ring = BABYLON.MeshBuilder.CreateTorus('jetShock', { diameter:2.4, thickness:.16, tessellation:36 }, scene); ring.material = ringM2; ring.isPickable = false; ring.parent = LV.root; ring.setEnabled(false); markDyn(ring);
+    const trail = new BABYLON.ParticleSystem('jetTrail', 500, scene); trail.particleTexture = dotTex; trail.emitter = new V3(0, 0, 0); trail.minEmitBox = new V3(-.25, -.25, -.25); trail.maxEmitBox = new V3(.25, .25, .25);
+    trail.color1 = new BABYLON.Color4(.75, .92, 1, .9); trail.color2 = new BABYLON.Color4(1, .8, .4, .8); trail.colorDead = new BABYLON.Color4(1, .5, .2, 0); trail.minSize = .12; trail.maxSize = .34; trail.minLifeTime = .3; trail.maxLifeTime = .7; trail.emitRate = 0;
+    trail.direction1 = new V3(-.6, -.6, -.6); trail.direction2 = new V3(.6, .6, .6); trail.minEmitPower = .3; trail.maxEmitPower = 1.2; trail.blendMode = BABYLON.ParticleSystem.BLENDMODE_ADD; trail.start();
+    LV.disposables.push(ringM2, { dispose() { ring.dispose(); trail.dispose(); if (fovOn) camera.fov = fov0; } });
     // the engine note: one soft, steady rumble that fades in and out (no repeating blasts)
-    let hum = null; const humSet = (on, kill) => { if (!actx) return; if (!hum && on) { const n = actx.sampleRate * 2, b = actx.createBuffer(1, n, actx.sampleRate), d = b.getChannelData(0); let l = 0; for (let i = 0; i < n; i++) { l = l * .985 + (Math.random() * 2 - 1) * .015; d[i] = l * 9 * Math.min(1, i / 2000, (n - i) / 2000); }
-        const src = actx.createBufferSource(), lp = actx.createBiquadFilter(), g = actx.createGain(); src.buffer = b; src.loop = true; lp.type = 'lowpass'; lp.frequency.value = 520; g.gain.value = 0; src.connect(lp).connect(g).connect(actx.destination); src.start(); hum = { src, g }; }
-      if (hum) { hum.g.gain.setTargetAtTime(on && !muted && state === 'play' ? .09 : 0, actx.currentTime, .15); if (kill) { try { hum.src.stop(actx.currentTime + .4); } catch (e) {} hum = null; } } };
+    let hum = null; const humSet = (on, kill, burn) => { if (!actx) return; if (!hum && on) { const n = actx.sampleRate * 2, b = actx.createBuffer(1, n, actx.sampleRate), d = b.getChannelData(0); let l = 0; for (let i = 0; i < n; i++) { l = l * .985 + (Math.random() * 2 - 1) * .015; d[i] = l * 9 * Math.min(1, i / 2000, (n - i) / 2000); }
+        const src = actx.createBufferSource(), lp = actx.createBiquadFilter(), g = actx.createGain(); src.buffer = b; src.loop = true; lp.type = 'lowpass'; lp.frequency.value = 520; g.gain.value = 0; src.connect(lp).connect(g).connect(actx.destination); src.start(); hum = { src, g, lp }; }
+      if (hum) { hum.g.gain.setTargetAtTime(on && !muted && state === 'play' ? (burn ? .2 : .09) : 0, actx.currentTime, .15); hum.lp.frequency.setTargetAtTime(burn ? 1500 : 520, actx.currentTime, .2); if (kill) { try { hum.src.stop(actx.currentTime + .4); } catch (e) {} hum = null; } } };
     // ---- up and up: past 400 m the world starts to curve away, the sky goes dark and the stars come out. The air runs out and the jet pack ices over, so nobody stays up there for long
     const HI = { fog:[scene.fogStart, scene.fogEnd], maxZ:camera.maxZ, minZ:camera.minZ, sky:sky.scaling.x, k:0, warn:0 };
     const starM = new BABYLON.StandardMaterial('hiStarM', scene), earthM = new BABYLON.StandardMaterial('hiEarthM', scene), iceM = new BABYLON.StandardMaterial('hiIceM', scene);
@@ -8288,9 +8301,13 @@ function canyonHideout(door) {
       if ((P.grounded || P.climbing) && jet.fuel < .18) jet.fuel = Math.min(.18, jet.fuel + dt / 14);   // on the ground a little comes back, enough for a hop; a fuel stop fills it
       let near = false; skyTick(dt); hiTick(dt); skyN.setEnabled(!LV.inHide && !LV.inSnug); for (const st of stops) { st.g.setEnabled((have() || st.sky) && !LV.inHide && (!st.city || cityN.isEnabled())); if (have() && state === 'play' && Math.hypot(P.x - st.x, P.z - st.z) < 3 && Math.abs(P.y - st.y) < 4) near = true; }
       if (near && jet.fuel < 1) { jet.fuel = Math.min(1, jet.fuel + dt / 1.6); fsnd -= dt; if (fsnd <= 0) { fsnd = .3; sfx.berry && sfx.berry(); } if (jet.fuel >= 1) { sfx.check && sfx.check(); toast('Full tank! 🚀', 2); } if (!SV.fuelTold) { SV.fuelTold = 1; persist(); toast('A fuel stop! Stand by a red drum to fill the tank. The orange beams mark them.', 4.5); } }
-      const on = !!P.jetting; for (const f of flames) { f.setEnabled(on); if (on) { const k = .8 + Math.random() * .5; f.scaling.set(.9 + Math.random() * .25, k, .9 + Math.random() * .25); } }
-      humSet(on);
-      if (document.body.classList.contains('jet') !== on) { document.body.classList.toggle('jet', on); const tb = $('trickBtn'), dv = $('diveBtn'); if (tb) tb.textContent = on ? 'Roll' : 'Trick'; }
+      const on = !!P.jetting, burn = on && !!P.burn; for (const f of flames) { f.setEnabled(on); if (on) { const k = (.8 + Math.random() * .5) * (burn ? 3.4 : 1); f.scaling.set((.9 + Math.random() * .25) * (burn ? 1.5 : 1), k, (.9 + Math.random() * .25) * (burn ? 1.5 : 1)); } }
+      if (!SV.blAll) flameM.emissiveColor = burn ? BLUE : ORANGE; FOVK = lerp(FOVK, burn ? 1 : 0, Math.min(1, dt * 5)); if (FOVK > .002 || fovOn) { if (!fovOn) { fov0 = camera.fov; fovOn = true; } camera.fov = fov0 + FOVK * .34; if (FOVK <= .002 && !burn) { camera.fov = fov0; fovOn = false; } }
+      trail.emitRate = burn ? 150 : 0; trail.emitter.set(P.x - Math.sin(P.face) * 1.7, P.y + .9, P.z - Math.cos(P.face) * 1.7);
+      if (burn && !wasBurn) { ring.setEnabled(true); ring.position.set(P.x, P.y + 1, P.z); ring.rotation.set(Math.PI / 2, P.face, 0); ringT = 0; } wasBurn = burn;
+      if (ring.isEnabled()) { ringT += dt; const u = ringT / .55; ring.scaling.setAll(1 + u * 16); ringM2.alpha = Math.max(0, .85 * (1 - u)); if (u >= 1) ring.setEnabled(false); }
+      humSet(on, false, burn);
+      if (document.body.classList.contains('jet') !== on) { document.body.classList.toggle('jet', on); const tb = $('trickBtn'), dv = $('diveBtn'); if (tb) tb.textContent = on ? 'Boost' : 'Trick'; }
       const vis = worn && (jet.fuel < .995 || on || near); shown = vis ? 1 : Math.max(0, shown - dt * 1.5); bar.style.display = worn && shown > 0 ? '' : 'none'; if (worn) { bar.firstChild.style.transform = `scaleX(${jet.fuel.toFixed(3)})`; bar.firstChild.style.background = jet.fuel < .25 ? '#e0523a' : '#ffb02e'; bar.style.opacity = vis ? 1 : shown; } }); }
   LV.anims.push(dt => { dt = dt || .016; tcool = Math.max(0, tcool - dt);
     for (const t of TR) { const placed = !!SV.tr[t.id]; if (placed) { t.g.setEnabled(!!LV.inHide); if (LV.inHide) t.g.rotation.y += dt * .6; continue; }
@@ -10560,9 +10577,9 @@ addEventListener('keydown', e => {
   initAudio();
   if (state === 'map') { mapKey(e); return; }
   if (state === 'talk') { if (['Space', 'Enter', 'KeyJ', 'NumpadEnter'].includes(e.code)) { e.preventDefault(); if (!e.repeat) advanceTalk(); } return; }
-  if (KEY_MOVE[e.code]) { keys[KEY_MOVE[e.code]] = true; e.preventDefault(); const d = KEY_MOVE[e.code]; if (!e.repeat && (d === 'l' || d === 'r')) { const n = performance.now(); if (input.lastLR === d && n - input.lastLRt < 320) input.rollDir = d === 'l' ? -1 : 1; input.lastLR = d; input.lastLRt = n; } }   // a double tap left or right: a barrel roll, when flying
+  if (KEY_MOVE[e.code]) { keys[KEY_MOVE[e.code]] = true; e.preventDefault(); const d = KEY_MOVE[e.code]; if (!e.repeat && d !== 'b') { const n = performance.now(), dbl = input.lastLR === d && n - input.lastLRt < 320; if (dbl && d === 'f') input.burnHold = true; else if (dbl) input.rollDir = d === 'l' ? -1 : 1; input.lastLR = d; input.lastLRt = n; } }   // a double tap left or right: a barrel roll, when flying
   if (e.code === 'KeyX') keys.x = true;
-  if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat) input.dashPressed = true;
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.shift = true;
   if (e.code === 'KeyZ' && !e.repeat) input.cutPressed = true;
   if (e.code === 'Space' || e.code === 'KeyJ') { if (!input.jumpHeld) input.jumpPressed = true; input.jumpHeld = true; e.preventDefault(); }
   if (e.code === 'KeyQ') keys.cl = true;
@@ -10577,12 +10594,13 @@ addEventListener('keydown', e => {
   if ((e.code === 'Enter' || e.code === 'Space') && state === 'title') openMap();
 });
 addEventListener('keyup', e => {
-  if (KEY_MOVE[e.code]) keys[KEY_MOVE[e.code]] = false;
+  if (KEY_MOVE[e.code]) { keys[KEY_MOVE[e.code]] = false; if (KEY_MOVE[e.code] === 'f') input.burnHold = false; }
   if (e.code === 'Space' || e.code === 'KeyJ') input.jumpHeld = false;
   if (e.code === 'KeyF' || e.code === 'KeyK') input.trickHeld = false;
   if (e.code === 'KeyQ') keys.cl = false;
   if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyX') keys.dive = false;
   if (e.code === 'KeyX') keys.x = false;
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') keys.shift = false;
   if (e.code === 'KeyE') keys.cr = false;
 });
 let isTouch = false;
@@ -10992,7 +11010,7 @@ function step(dt, gp) {
   else if (P.sliding) stepSlide(dt, m);
   else {
     const ice = P.grounded && P.onC && P.onC.ice;
-    let acc = P.swimming ? 16 : P.grounded ? (ice ? 6 : 48) : P.jetting ? 24 : P.gliding ? 14 : (P.mode === 'fall' ? 10 : 22), vmax = P.swimming ? MAXV * (P.burstT > 0 ? 1.05 : .62) : P.jetting ? (P.dash > 0 ? 38 : 19 + clamp(P.y - 660, 0, 1500) * .03) : P.gliding ? 10 : MAXV;
+    let acc = P.swimming ? 16 : P.grounded ? (ice ? 6 : 48) : P.jetting ? 24 : P.gliding ? 14 : (P.mode === 'fall' ? 10 : 22), vmax = P.swimming ? MAXV * (P.burstT > 0 ? 1.05 : .62) : P.jetting ? (P.burn ? 48 : 19) + clamp(P.y - 660, 0, 1500) * .03 : P.gliding ? 10 : MAXV;
     if (P.flingT > 0 && !P.gliding) { acc = 5; vmax = Math.max(vmax, Math.hypot(P.vx, P.vz)); }   // flung off a vine: keep the speed
     // keyboard steers: left/right turn Squatchy smoothly, up/down walk where he's facing
     // (a touch or gamepad stick still points him straight at any angle)
@@ -11024,14 +11042,17 @@ function step(dt, gp) {
   if (P.jetting && (!LV.jet || !LV.jet.ok() || LV.jet.fuel <= 0 || P.grounded || P.swimming || P.climbing || P.mode !== 'walk')) { P.jetting = false; P.roll = null; }
   // tricks in the air
   P.airT = P.grounded ? 0 : P.airT + dt;
-  if (input.trickPressed) { input.trickPressed = false; if (ride && !P.grounded && !P.trick && P.airT > .08) startTrick(m);
-    else if (P.jetting && !input.rollDir) input.rollDir = keys.l ? -1 : keys.r ? 1 : (P.rollDir = -(P.rollDir || -1)); }
+  if (input.trickPressed) { input.trickPressed = false; if (ride && !P.grounded && !P.trick && P.airT > .08) startTrick(m); }
   if (P.jetting) {
-    if (input.rollDir && !P.roll) { const dir = input.rollDir; P.roll = { t:0, dir }; P.vx += Math.cos(P.face) * dir * 9; P.vz += -Math.sin(P.face) * dir * 9; sfx.whoosh && sfx.whoosh(); }   // a barrel roll, with a kick sideways
-    if (input.dashPressed && !(P.dashCd > 0)) { P.dash = .7; P.dashCd = 2.2; P.roll = { t:0, dir:1 }; P.vx = Math.sin(P.face) * 36; P.vz = Math.cos(P.face) * 36; if (!TEST_GEAR && !LV.jet.free) LV.jet.fuel = Math.max(0, LV.jet.fuel - .05); sfx.whoosh && sfx.whoosh(); }   // a rocket dash: a corkscrew burst straight ahead
+    if (input.rollDir && !P.roll) { const cr = camera.getDirection(BABYLON.Axis.X), cl = Math.hypot(cr.x, cr.z) || 1, rx = cr.x / cl * input.rollDir, rz = cr.z / cl * input.rollDir;   // the way the key points on screen
+      P.roll = { t:0, dir:rx * Math.cos(P.face) - rz * Math.sin(P.face) >= 0 ? 1 : -1, flat:(P.jetLean || 0) > .5 }; P.vx += rx * 9; P.vz += rz * 9; sfx.whoosh && sfx.whoosh(); }   // a barrel roll, with a kick that way
+    const burn = (input.burnHold || input.trickHeld || input.gpTrick) && LV.jet.fuel > .02; if (burn && !P.burn) { P.burnT = 0; P.roll = { t:0, dir:1, flat:true }; sfx.boost && sfx.boost(); } P.burn = burn;   // the afterburner: double-tap forward and hold (or hold F, or the Boost button)
+    if (burn) { P.burnT += dt; P.vx += Math.sin(P.face) * 70 * dt; P.vz += Math.cos(P.face) * 70 * dt; }
+    { const top = (burn ? 46 : 19) + clamp(P.y - 660, 0, 1500) * .03, sp = Math.hypot(P.vx, P.vz); if (sp > top) { const k = Math.max(top / sp, 1 - dt * 2.5); P.vx *= k; P.vz *= k; } }   // ease back down to cruising speed
+    if (burn) { if (!TEST_GEAR && !LV.jet.free) LV.jet.fuel = Math.max(0, LV.jet.fuel - dt / (7 * (LV.jet.cap || 1))); }
     if (input.cutPressed) { P.jetting = false; P.roll = null; }   // engines off: he drops, and can glide or relight
   }
-  input.rollDir = 0; input.dashPressed = input.cutPressed = false; P.dash = Math.max(0, (P.dash || 0) - dt); P.dashCd = Math.max(0, (P.dashCd || 0) - dt);
+  if (!P.jetting) P.burn = false; input.rollDir = 0; input.cutPressed = false;
   if (P.roll) { P.roll.t += dt; if (P.roll.t >= .6) P.roll = null; }
   if (P.trick) { P.trick.t += dt; if (P.trick.t >= P.trick.dur && !(P.trick.kind === 'grab' && (input.trickHeld || input.gpTrick) && P.trick.t < 2)) { P.airTricks.push(P.trick); P.trick = null; sfx.berry(); } }
   if (!P.grounded && P.mode !== 'chute') {
@@ -11039,7 +11060,7 @@ function step(dt, gp) {
     P.vy = Math.max(P.vy - g * (LV.lowG || 1) * dt, P.mode === 'fall' ? -24 : -30 - (LV.jet ? Math.max(0, P.y - 660) * .12 : 0));   // the moon has low gravity; a fall from the edge of space is a fast one
     if (P.vy <= 0) P.bouncing = false;
     if (P.gliding && P.vy < -2.3) P.vy = lerp(P.vy, -2.3, Math.min(1, dt * 7));   // the leaf catches the air
-    if (P.jetting) { const up = input.jumpHeld || input.gpJump, dn = keys.x || input.diveHeld || input.gpDive; P.vy = P.jetVy = lerp(P.jetVy || 0, (up && !dn ? (P.y > 6000 ? 0 : 10) : dn && !up ? -11 : 0) * (1 + clamp(P.y - 660, 0, 1300) * .011) + (up || dn ? 0 : Math.sin(LV.t * 2.2) * .35), Math.min(1, dt * 4.5));   // the thinner the air, the faster he goes   // no gravity with the jet lit: hold Jump to climb, Dive to drop, neither to hover
+    if (P.jetting) { const up = input.jumpHeld || input.gpJump, dn = keys.dive || input.diveHeld || input.gpDive; P.vy = P.jetVy = lerp(P.jetVy || 0, (up && !dn ? (P.y > 6000 ? 0 : 10) : dn && !up ? -11 : 0) * (P.burn ? 2.2 : 1) * (1 + clamp(P.y - 660, 0, 1300) * .011) + (up || dn ? 0 : Math.sin(LV.t * 2.2) * .35), Math.min(1, dt * 4.5));   // the thinner the air, the faster he goes   // no gravity with the jet lit: hold Jump to climb, Dive to drop, neither to hover
       if (!TEST_GEAR && !LV.jet.free) LV.jet.fuel = Math.max(0, LV.jet.fuel - dt / (20 * (LV.jet.cap || 1))); }   // twenty seconds of burn on a full tank
   }
   // wind gusts
@@ -11348,11 +11369,14 @@ function climbGlidePose(dt, t) {
   }
   P.jetK = lerp(P.jetK || 0, P.jetting && on ? 1 : 0, Math.min(1, dt * 8));
   if (P.jetK > .05) {   // jet pack: standing on the flames when he hovers; on the move he lies out flat, head up, one fist leading and the other arm swept back
-    const k = P.jetK, L = (P.jetLean = lerp(P.jetLean || 0, clamp((Math.hypot(P.vx, P.vz) - 1.5) / 7, 0, 1), Math.min(1, dt * 4))) * k, turn = clamp(angDiff(S.root.rotation.y, P.face) * 4, -.5, .5), a0 = S.arms[0], a1 = S.arms[1];
+    const k = P.jetK, L = (P.jetLean = lerp(P.jetLean || 0, P.burn ? 1 : clamp((Math.hypot(P.vx, P.vz) - 1.5) / 7, 0, 1), Math.min(1, dt * (P.burn ? 9 : 4)))) * k, turn = clamp(angDiff(S.root.rotation.y, P.face) * 4, -.5, .5), a0 = S.arms[0], a1 = S.arms[1];
     PIVOT.rotation.x += 1.18 * L + Math.sin(t * 2.1) * .03 * k + clamp(-(P.jetVy || 0) * .035, -.3, .3) * L; PIVOT.rotation.z += -turn * .7 * L; S.head.rotation.x = -.8 * L;   // nose up when he climbs, down when he drops
-    if (P.roll) { const u = clamp(P.roll.t / .6, 0, 1), e = u * u * (3 - 2 * u); S.model.rotation.y = P.roll.dir * e * Math.PI * 2; P.rolled = true; } else if (P.rolled) { S.model.rotation.y = 0; P.rolled = false; }
+    if (P.roll) { const u = clamp(P.roll.t / .6, 0, 1), e = u * u * (3 - 2 * u), a = -P.roll.dir * e * Math.PI * 2; if (P.roll.flat) S.model.rotation.y = a; else { PIVOT.rotation.z += a; S.model.rotation.y = 0; } P.rolled = true; }
+    else if (k > .05) { P.bank = lerp(P.bank || 0, clamp(angDiff(S.root.rotation.y, P.face) * 7, -1.15, 1.15), Math.min(1, dt * 5)); S.model.rotation.y = -P.bank * L; a0.rotation.z -= P.bank * .5 * L; a1.rotation.z -= P.bank * .5 * L; P.rolled = true; }   // he banks hard into a turn, like a plane, arms tipping with him   // flying flat he spins about his own length; hovering upright he tumbles sideways, head over heels, towards the key
+    else if (P.rolled) { S.model.rotation.y = 0; P.rolled = false; }
     a1.rotation.x = lerp(a1.rotation.x, lerp(-.35, -Math.PI + .12, L), k); a1.rotation.z = lerp(a1.rotation.z, lerp(.55, .08, L), k); elbow(a1, lerp(.45, .04, L));
     a0.rotation.x = lerp(a0.rotation.x, lerp(-.35, .5, L), k); a0.rotation.z = lerp(a0.rotation.z, lerp(-.55, -.28, L), k); elbow(a0, lerp(.45, .12, L));
+    if (P.burn) { a1.rotation.x = -Math.PI + .08; a0.rotation.x = -Math.PI + .08; a0.rotation.z = a1.rotation.z = 0; if (a0.elbow) a0.elbow.rotation.x = a1.elbow.rotation.x = 0; }   // both fists out in front
     S.legs.forEach((l, i) => { l.rotation.x = lerp(l.rotation.x, lerp(.12 + Math.sin(t * 5 + i * 3) * .14, .2 + Math.sin(t * 11 + i * 3) * .04, L), k); knee(l, lerp(.55, .1, L)); });
   } else { P.jetLean = 0; if (P.rolled) { S.model.rotation.y = 0; P.rolled = false; } }
   P.vineK = lerp(P.vineK || 0, P.vine && on ? 1 : 0, Math.min(1, dt * 12));
