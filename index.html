@@ -11136,7 +11136,7 @@ function step(dt, gp) {
     P.vy = Math.max(P.vy - g * (LV.lowG || 1) * dt, P.mode === 'fall' ? -24 : -30 - (LV.jet ? Math.max(0, P.y - 660) * .12 : 0));   // the moon has low gravity; a fall from the edge of space is a fast one
     if (P.vy <= 0) P.bouncing = false;
     if (P.gliding && P.vy < -2.3) P.vy = lerp(P.vy, -2.3, Math.min(1, dt * 7));   // the leaf catches the air
-    if (P.jetting) { const up = input.jumpHeld || input.gpJump, dn = keys.dive || input.diveHeld || input.gpDive; P.vy = P.jetVy = lerp(P.jetVy || 0, (up && !dn ? (P.y > (LV.jet.ceil || 6000) ? 0 : 10) : dn && !up ? -11 : 0) * (P.burn ? 2.2 : 1) * (1 + clamp(P.y - 660, 0, 1300) * .011) + (up || dn ? 0 : Math.sin(LV.t * 2.2) * .35), Math.min(1, dt * 4.5));   // the thinner the air, the faster he goes   // no gravity with the jet lit: hold Jump to climb, Dive to drop, neither to hover
+    if (P.jetting) { const up = input.jumpHeld || input.gpJump, dn = keys.dive || input.diveHeld || input.gpDive; P.vy = P.jetVy = lerp(P.jetVy || 0, (up && !dn ? (P.y > (LV.jet.ceil || 6000) ? 0 : 19) : dn && !up ? -21 : 0) * (P.burn ? 2.2 : 1) * (1 + clamp(P.y - 660, 0, 1300) * .011) + (up || dn ? 0 : Math.sin(LV.t * 2.2) * .35), Math.min(1, dt * 5.5));   // the thinner the air, the faster he goes   // no gravity with the jet lit: hold Jump to climb, Dive to drop, neither to hover
       if (!TEST_GEAR && !LV.jet.free) LV.jet.fuel = Math.max(0, LV.jet.fuel - dt / (20 * (LV.jet.cap || 1))); }   // twenty seconds of burn on a full tank
   }
   // wind gusts
