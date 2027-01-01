@@ -11661,7 +11661,7 @@ function updateCamera(dt, gp) {
   const want = under ? Math.min(camDistWant, 6.5) : seaRide ? Math.max(camDistWant, LV.sea.a.kind === 'whale' ? 19 : 10) : flying ? Math.max(camDistWant, 11) : camDistWant;
   camTgt.x = lerp(camTgt.x, P.x, Math.min(1, dt * 14));
   camTgt.z = lerp(camTgt.z, P.z, Math.min(1, dt * 14));
-  camTgt.y = lerp(camTgt.y, P.y + (P.mode === 'deer' ? 3 : 1.6), Math.min(1, dt * (P.grounded || flying ? 7 : under ? 12 : 2.5)));
+  camTgt.y = lerp(camTgt.y, P.y + (P.mode === 'deer' ? 3 : 1.6), Math.min(1, dt * (P.jetting ? Math.max(12, Math.abs(P.vy) * .7) : P.grounded || flying ? 7 : under ? 12 : Math.max(2.5, Math.abs(P.vy) * .35))));   // the faster he climbs or falls, the harder the camera chases, so a jet pack climb or a long drop never leaves the frame
   const dir = new V3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
   camRay.origin.copyFrom(camTgt); camRay.direction.copyFrom(dir); camRay.length = want;
   const hit = scene.pickWithRay(camRay, m => m.isPickable);
