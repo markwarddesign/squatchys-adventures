@@ -7902,6 +7902,66 @@ function buildCanyon() {
 function caveDark(ms, lamps) { ms.forEach(m => { sun.excludedMeshes.push(m); hemi.excludedMeshes.push(m); });
   LV.disposables.push({ dispose() { const s = new Set(ms); sun.excludedMeshes = sun.excludedMeshes.filter(m => !s.has(m)); hemi.excludedMeshes = hemi.excludedMeshes.filter(m => !s.has(m)); } });
   return (lamps || []).slice(0, LOW_END ? 2 : 4).map(([x, y, z, c, k, rg], i) => { const l = new BABYLON.PointLight('caveL' + i, new V3(x, y, z), scene); l.diffuse = hex(c); l.specular = C3.Black(); l.intensity = k; l.range = rg; l.includedOnlyMeshes = ms; LV.disposables.push(l); return l; }); }
+// the satchel: the bag on his hip, its button and its window. It goes with him to every place
+function satchelKit() {
+  const sat = new BABYLON.TransformNode('satchel', scene); sat.parent = squatchy.torso; sat.setEnabled(false);   // on his body, so it sits, leans and breathes with him
+  { const lea = mat('#8a5a34'), leaD = mat('#62401f'), brass = mat('#e0b040', { spec:.9 }), pt = (m, px, py, pz, mm, sx, sy, sz) => { m.parent = sat; m.position.set(px, py, pz); m.material = mm; m.scaling.set(sx, sy, sz); m.isPickable = false; return m; };
+    pt(sphere(1, 12), -.5, -.3, .08, lea, .34, .56, .66); pt(sphere(1, 12), -.55, -.18, .08, leaD, .3, .36, .7);   // the bag, and its flap folded over the top
+    pt(box(1, 1, 1, brass), -.7, -.3, .08, brass, .04, .12, .12); pt(box(1, 1, 1, leaD), -.685, -.25, .08, leaD, .03, .3, .07);   // buckle and its tab
+    const st = BABYLON.MeshBuilder.CreateTorus('satStrap', { diameter:1.72, thickness:.075, tessellation:28 }, scene); pt(st, 0, .17, .02, leaD, .78, 1, .52); st.rotation.set(0, 0, .85); }
+  const sbtn = document.createElement('button'); sbtn.className = 'round'; sbtn.id = 'satBtn'; sbtn.setAttribute('aria-label', 'Satchel'); sbtn.style.position = 'relative'; sbtn.style.display = 'none'; $('hudR').insertBefore(sbtn, $('pauseBtn'));
+  const sst = document.createElement('style'); sst.textContent = '@media (max-width:560px){#satBtn{position:fixed !important;top:64px;right:14px;z-index:5}}'; document.head.appendChild(sst);   // on a phone the top row is full, so it sits under the pause button
+  const sp = document.createElement('div'); sp.id = 'satPanel'; sp.style.display = 'none';
+  sst.textContent += `
+#satPanel{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(12,20,40,.45) 0%,rgba(8,14,30,.74) 100%);z-index:70;padding:12px;box-sizing:border-box}
+#satPanel .sc{width:min(460px,100%);max-height:calc(100% - 8px);display:flex;flex-direction:column;border-radius:20px;border:3px solid #f6b81c;overflow:hidden;box-shadow:0 14px 40px rgba(0,0,0,.5);font-family:Fredoka,sans-serif;color:#2b1d12}
+#satPanel .sh{display:flex;align-items:center;gap:10px;padding:12px 14px 12px 16px;background:radial-gradient(ellipse at 30% 0%,#2e4a86 0%,#1a2b56 60%,#111d3e 100%);border-bottom:3px solid #f6b81c;color:#fff6e0}
+#satPanel .sh .ic{font-size:30px;line-height:1;filter:drop-shadow(0 2px 2px rgba(0,0,0,.4))}
+#satPanel .sh b{font-size:22px;font-weight:700;letter-spacing:.01em}
+#satPanel .sh small{display:block;font-size:13px;font-weight:600;color:#ffd45a}
+#satPanel .sx{margin-left:auto;width:44px;height:44px;border-radius:50%;border:2px solid #f6b81c;background:rgba(255,255,255,.08);color:#ffd45a;font:700 20px Fredoka,sans-serif;cursor:pointer}
+#satPanel .sx:hover,#satPanel .sx:focus-visible{background:#3c5ca0;outline:none}
+#satPanel .sb{padding:14px 16px 6px;background:linear-gradient(180deg,#fffaf0,#f7ead0);overflow-y:auto}
+#satPanel h4{margin:0 0 7px;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#8a6a3a;display:flex;justify-content:space-between}
+#satPanel .sg{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;margin-bottom:14px}
+#satPanel .st{position:relative;min-height:88px;padding:8px 4px 7px;border-radius:14px;border:2px solid #e6cf9c;background:#fff;font:600 12.5px/1.2 Fredoka,sans-serif;color:#2b1d12;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;box-shadow:0 3px 0 #e6cf9c;transition:transform .08s}
+#satPanel .st i{font-style:normal;font-size:30px;line-height:1}
+#satPanel .st:hover,#satPanel .st:focus-visible{transform:translateY(-2px);border-color:#f6b81c;outline:none}
+#satPanel .st.on{background:linear-gradient(180deg,#ffe07a,#f6b01c);border-color:#a86a08;box-shadow:0 3px 0 #a86a08}
+#satPanel .st.no{background:#f1e6cc;border-style:dashed;box-shadow:none;color:#9a8460}
+#satPanel .st.no i{filter:grayscale(1) opacity(.35)}
+#satPanel .st.done{background:#eef6e6;border-color:#9cc48a;box-shadow:0 3px 0 #9cc48a}
+#satPanel .st em{position:absolute;top:-7px;right:-5px;font-style:normal;font-size:11px;font-weight:700;padding:2px 7px;border-radius:9px;background:#1a2b56;color:#fff6e0;border:1.5px solid #f6b81c}
+#satPanel .st.done em{background:#1f7a32;border-color:#eef6e6}
+#satPanel .sf{padding:10px 16px 14px;background:#f7ead0;border-top:2px solid #e6cf9c}
+#satPanel #satHint{min-height:34px;font-size:14px;font-weight:600;line-height:1.25;color:#5a4630;margin-bottom:9px}
+#satPanel #satMap{width:100%;min-height:46px;font:700 17px Fredoka,sans-serif;color:#2b1d12;background:linear-gradient(180deg,#ffe07a,#f6b01c);border:2px solid #fff0b0;border-radius:12px;box-shadow:0 4px 0 #a86a08;cursor:pointer}
+@media (max-width:420px){#satPanel .sg{grid-template-columns:repeat(3,1fr)}#satPanel .st{min-height:82px}}`;
+  sp.innerHTML = '<div class="sc" role="dialog" aria-label="Satchel"><div class="sh"><span class="ic">🎒</span><div><b>Satchel</b><small id="satSub"></small></div><button class="sx" id="satClose" aria-label="Close">✕</button></div><div class="sb" id="satList"></div><div class="sf"><div id="satHint"></div><button id="satMap">🗺️ Take the trophies home</button></div></div>';
+  document.body.appendChild(sp);
+  return { sat, sbtn, sst, sp };
+}
+const SAT_TR = [['burger', 'Golden Burger'], ['star', 'Evel Knievel\'s star'], ['medal', 'Perrine Bridge medal'], ['fish', 'Trophy salmon'], ['crystal', 'Shoshone crystal'], ['pearl', 'Coulee pearl'], ['helmet', 'BASE jumper\'s helmet']];
+// away from the canyon he still carries it: the same bag and window, showing what he has. (The canyon builds its own, with the disguises and jet pack live.)
+function travelSatchel() {
+  const SV = SAVE.sneak = SAVE.sneak || {}; SV.tr = SV.tr || {}; const { sat, sbtn, sst, sp } = satchelKit(), TRI = { burger:'🍔', star:'⭐', medal:'🏅', fish:'🐟', crystal:'💎', pearl:'🔮', helmet:'⛑️' };
+  const KIT = [['coat', '🧥', 'Coat and hat'], ['bush', '🌳', 'Bush'], ['box', '📦', 'Cardboard box']], esc = t => t.replace(/"/g, '&quot;');
+  const tile = (cls, ic, name, tag, h) => `<button class="st ${cls}" data-h="${esc(h)}"><i>${ic}</i>${name}${tag ? `<em>${tag}</em>` : ''}</button>`;
+  const has = () => (SV.bag || []).length > 0 || Object.keys(ownKit()).length > 0;
+  const ui = () => { const own = ownKit(), bag = SV.bag || [], n = bag.filter(id => !SV.tr[id]).length, kit = KIT.filter(q => own[q[0]]).length, done = SAT_TR.filter(q => SV.tr[q[0]]).length; sbtn.style.display = has() ? '' : 'none';
+    sbtn.innerHTML = '🎒' + (n ? `<span style="position:absolute;top:-5px;right:-5px;background:#c8342e;color:#fff;border-radius:10px;font-size:11px;min-width:18px;height:18px;line-height:18px;font-weight:800">${n}</span>` : '');
+    sp.querySelector('#satMap').style.display = 'none'; sp.querySelector('#satSub').textContent = `${kit + (own.jet ? 1 : 0)} things to use · ${n} ${n === 1 ? 'trophy' : 'trophies'} to take home`;
+    sp.querySelector('#satList').innerHTML = `<h4>Disguises<span>${kit} of ${KIT.length}</span></h4><div class="sg">` + KIT.map(([k, ic, nm]) => own[k] ? tile('', ic, nm, '', 'Packed away. Nobody is hunting you here: disguises are for sneaking round Twin Falls.') : tile('no', ic, '???', '', 'Not found yet. They turn up in Twin Falls, in Snake River Canyon.')).join('')
+      + '</div><h4>Gear</h4><div class="sg">' + (own.jet ? tile('', '🚀', 'Jet pack', '', 'Packed away. Its fuel drums are in Snake River Canyon, so that is where it flies for now.') : tile('no', '🚀', '???', '', 'Something for getting about. Finish four jobs in Snake River Canyon and listen out.'))
+      + `</div><h4>Trophies<span>${done} of ${SAT_TR.length} on the shelf</span></h4><div class="sg">` + SAT_TR.map(([id, nm]) => SV.tr[id] ? tile('done', TRI[id], nm, '✓', nm + ' is on your trophy shelf.') : bag.includes(id) ? tile('on', TRI[id], nm, 'HERE', nm + ' is in the satchel. It goes on the shelf in your hideout behind Shoshone Falls.') : tile('no', TRI[id], '???', '', 'Not found yet. The trophies are out in Snake River Canyon.')).join('') + '</div>';
+    sp.querySelector('#satHint').textContent = 'Your satchel goes everywhere with you. Tap anything to see what it is.'; };
+  const open = on => { ui(); sp.style.display = on ? 'flex' : 'none'; if (on) sp.querySelector('#satClose').focus(); };
+  const hint = e => { const el = e.target.closest && e.target.closest('.st'); if (el && el.dataset.h) sp.querySelector('#satHint').textContent = el.dataset.h; }; sp.addEventListener('click', hint); sp.addEventListener('pointerover', hint);
+  const key = e => { if (e.key === 'Escape' && sp.style.display !== 'none') { e.stopPropagation(); e.preventDefault(); open(false); } }; addEventListener('keydown', key, true);
+  sbtn.onclick = () => open(sp.style.display === 'none'); sp.onclick = e => { if (e.target === sp) open(false); }; sp.querySelector('#satClose').onclick = () => open(false);
+  LV.anims.push(() => { const on = has() && !(LV.place && LV.place.id === 'space'); if (sat.isEnabled(false) !== on) sat.setEnabled(on); });   // his spacesuit covers it on the Moon
+  LV.disposables.push({ dispose() { removeEventListener('keydown', key, true); sat.dispose(); sbtn.remove(); sp.remove(); sst.remove(); } }); LV.satUI = ui; ui();
+}
 function canyonHideout(door) {
   const SX = door.x + 40, SZ = door.z, SY = 320, W = 22, D = 15, CEIL = 14, r = rng(4242), rr = (a, b) => a + r() * (b - a);
   const inn = new BABYLON.TransformNode('hideout', scene); inn.parent = LV.root; const out = new BABYLON.TransformNode('hideDoor', scene); out.parent = LV.root;
@@ -8062,41 +8122,7 @@ function canyonHideout(door) {
     if (SV.tr[t.id]) { g.position.set(...t.slot); g.scaling.setAll(.9); t.beam.setEnabled(false); g.setEnabled(false); } else g.position.set(...t.home); });
   LV.trophies = TR; let tcool = 0; const bag = TR.filter(t => !SV.tr[t.id] && (SV.bag || []).includes(t.id));
   // a leather satchel on his hip, with the strap across his chest: it shows once there is something in it
-  const sat = new BABYLON.TransformNode('satchel', scene); sat.parent = squatchy.torso; sat.setEnabled(false);   // on his body, so it sits, leans and breathes with him
-  { const lea = mat('#8a5a34'), leaD = mat('#62401f'), brass = mat('#e0b040', { spec:.9 }), pt = (m, px, py, pz, mm, sx, sy, sz) => { m.parent = sat; m.position.set(px, py, pz); m.material = mm; m.scaling.set(sx, sy, sz); m.isPickable = false; return m; };
-    pt(sphere(1, 12), -.5, -.3, .08, lea, .34, .56, .66); pt(sphere(1, 12), -.55, -.18, .08, leaD, .3, .36, .7);   // the bag, and its flap folded over the top
-    pt(box(1, 1, 1, brass), -.7, -.3, .08, brass, .04, .12, .12); pt(box(1, 1, 1, leaD), -.685, -.25, .08, leaD, .03, .3, .07);   // buckle and its tab
-    const st = BABYLON.MeshBuilder.CreateTorus('satStrap', { diameter:1.72, thickness:.075, tessellation:28 }, scene); pt(st, 0, .17, .02, leaD, .78, 1, .52); st.rotation.set(0, 0, .85); }
-  const sbtn = document.createElement('button'); sbtn.className = 'round'; sbtn.id = 'satBtn'; sbtn.setAttribute('aria-label', 'Satchel'); sbtn.style.position = 'relative'; sbtn.style.display = 'none'; $('hudR').insertBefore(sbtn, $('pauseBtn'));
-  const sst = document.createElement('style'); sst.textContent = '@media (max-width:560px){#satBtn{position:fixed !important;top:64px;right:14px;z-index:5}}'; document.head.appendChild(sst);   // on a phone the top row is full, so it sits under the pause button
-  const sp = document.createElement('div'); sp.id = 'satPanel'; sp.style.display = 'none';
-  sst.textContent += `
-#satPanel{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(12,20,40,.45) 0%,rgba(8,14,30,.74) 100%);z-index:70;padding:12px;box-sizing:border-box}
-#satPanel .sc{width:min(460px,100%);max-height:calc(100% - 8px);display:flex;flex-direction:column;border-radius:20px;border:3px solid #f6b81c;overflow:hidden;box-shadow:0 14px 40px rgba(0,0,0,.5);font-family:Fredoka,sans-serif;color:#2b1d12}
-#satPanel .sh{display:flex;align-items:center;gap:10px;padding:12px 14px 12px 16px;background:radial-gradient(ellipse at 30% 0%,#2e4a86 0%,#1a2b56 60%,#111d3e 100%);border-bottom:3px solid #f6b81c;color:#fff6e0}
-#satPanel .sh .ic{font-size:30px;line-height:1;filter:drop-shadow(0 2px 2px rgba(0,0,0,.4))}
-#satPanel .sh b{font-size:22px;font-weight:700;letter-spacing:.01em}
-#satPanel .sh small{display:block;font-size:13px;font-weight:600;color:#ffd45a}
-#satPanel .sx{margin-left:auto;width:44px;height:44px;border-radius:50%;border:2px solid #f6b81c;background:rgba(255,255,255,.08);color:#ffd45a;font:700 20px Fredoka,sans-serif;cursor:pointer}
-#satPanel .sx:hover,#satPanel .sx:focus-visible{background:#3c5ca0;outline:none}
-#satPanel .sb{padding:14px 16px 6px;background:linear-gradient(180deg,#fffaf0,#f7ead0);overflow-y:auto}
-#satPanel h4{margin:0 0 7px;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#8a6a3a;display:flex;justify-content:space-between}
-#satPanel .sg{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;margin-bottom:14px}
-#satPanel .st{position:relative;min-height:88px;padding:8px 4px 7px;border-radius:14px;border:2px solid #e6cf9c;background:#fff;font:600 12.5px/1.2 Fredoka,sans-serif;color:#2b1d12;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;box-shadow:0 3px 0 #e6cf9c;transition:transform .08s}
-#satPanel .st i{font-style:normal;font-size:30px;line-height:1}
-#satPanel .st:hover,#satPanel .st:focus-visible{transform:translateY(-2px);border-color:#f6b81c;outline:none}
-#satPanel .st.on{background:linear-gradient(180deg,#ffe07a,#f6b01c);border-color:#a86a08;box-shadow:0 3px 0 #a86a08}
-#satPanel .st.no{background:#f1e6cc;border-style:dashed;box-shadow:none;color:#9a8460}
-#satPanel .st.no i{filter:grayscale(1) opacity(.35)}
-#satPanel .st.done{background:#eef6e6;border-color:#9cc48a;box-shadow:0 3px 0 #9cc48a}
-#satPanel .st em{position:absolute;top:-7px;right:-5px;font-style:normal;font-size:11px;font-weight:700;padding:2px 7px;border-radius:9px;background:#1a2b56;color:#fff6e0;border:1.5px solid #f6b81c}
-#satPanel .st.done em{background:#1f7a32;border-color:#eef6e6}
-#satPanel .sf{padding:10px 16px 14px;background:#f7ead0;border-top:2px solid #e6cf9c}
-#satPanel #satHint{min-height:34px;font-size:14px;font-weight:600;line-height:1.25;color:#5a4630;margin-bottom:9px}
-#satPanel #satMap{width:100%;min-height:46px;font:700 17px Fredoka,sans-serif;color:#2b1d12;background:linear-gradient(180deg,#ffe07a,#f6b01c);border:2px solid #fff0b0;border-radius:12px;box-shadow:0 4px 0 #a86a08;cursor:pointer}
-@media (max-width:420px){#satPanel .sg{grid-template-columns:repeat(3,1fr)}#satPanel .st{min-height:82px}}`;
-  sp.innerHTML = '<div class="sc" role="dialog" aria-label="Satchel"><div class="sh"><span class="ic">🎒</span><div><b>Satchel</b><small id="satSub"></small></div><button class="sx" id="satClose" aria-label="Close">✕</button></div><div class="sb" id="satList"></div><div class="sf"><div id="satHint"></div><button id="satMap">🗺️ Take the trophies home</button></div></div>';
-  document.body.appendChild(sp);
+  const { sat, sbtn, sst, sp } = satchelKit();
   const KITN = { coat:'🧥 Coat, hat and glasses', bush:'🌳 Bush', box:'📦 Cardboard box' }, TRI = { burger:'🍔', star:'⭐', medal:'🏅', fish:'🐟', crystal:'💎', pearl:'🔮', helmet:'⛑️' };
   const KIT = [['coat', '🧥', 'Coat and hat', 'Walk, don\'t run, and keep your distance.'], ['bush', '🌳', 'Bush', 'Hold still when anyone looks your way.'], ['box', '📦', 'Cardboard box', 'Hold still when anyone looks your way.']];
   const cap = t => t.replace(/^(the|an?) /, '').replace(/^./, c => c.toUpperCase()), esc = t => t.replace(/"/g, '&quot;');
@@ -11737,7 +11763,7 @@ function loadPlace(p) {
     berries:[], cones:[], shrooms:[], camps:[], tips:[], movers:[], crumbles:[], sinks:[], blinks:[], reveals:[], crystals:[], hazards:[], winds:[], watchers:[], bushes:[],
     keep:[], disposables:[], anims:[], grassAreas:[], flutter:[], npcs:[], items:[], talks:[], trailheads:[], paths:[], rings2:[], quest:null, pads:[], rings:[], flags:[], yetis:[], shelf:[], balloons:[], falls:0, caught:0, hits:0, stings:0, berriesGot:0, conesGot:0, cp:null, goal:null, won:false };
   applyTheme(th, env);
-  camera.maxZ = 700; sky.scaling.setAll(1); p.build();   // a level can see farther (the canyon does)
+  camera.maxZ = 700; sky.scaling.setAll(1); p.build(); if (!LV.satUI) travelSatchel();   // a level can see farther (the canyon does)
   santaSuit(squatchy, !!p.xmas);   // a little Santa suit at the North Pole
   if (!LV.swim && th.water && !th.lantern && LV.waterY > -3) {   // Squatchy can swim anywhere there's water at ground level, not just at home
     LV.swim = true; LV.levelSwim = true;
