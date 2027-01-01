@@ -679,6 +679,7 @@ lkA=texture2D(lkNoise,lkW.xz/46.).r; lkB=texture2D(lkNoise,lkW.xz/5.7).g; lkC=te
   rock*=mix(1.,.55+.75*lkR,.8); { float fl=fract((lkW.y+lkA*14.)/17.); rock*=.62+.38*smoothstep(0.,.14,fl)*smoothstep(1.,.93,fl); }
   vec3 c=mix(soil,rock,lkCliff); float wl=lkAt(lkW.xz).b; c*=mix(vec3(1.),vec3(.45,.5,.48),smoothstep(wl+2.4,wl+.2,lkW.y)*step(wl-.3,lkW.y));
   surfaceAlbedo=c; }
+${TOON ? '{ float ly=lkW.y+(lkA-.5)*4.5+(texture2D(lkNoise,lkW.xz/210.).g-.5)*9., fl=fract(ly/17.), wl=lkAt(lkW.xz).b; vec3 rock=mix(vec3(.215,.165,.125),vec3(.3,.235,.18),step(.5,fract(ly/34.))); rock=mix(rock,vec3(.33,.2,.125),step(.66,texture2D(lkNoise,vec2(floor(ly/17.)/9.3,.3)).r)); rock*=mix(.68,1.,step(.1,fl)); rock*=mix(.84,1.,step(.3,lkRk(lkW,lkSide))+smoothstep(60.,140.,lkDist)); vec3 soil=surfaceAlbedo*mix(.9,1.08,step(.5,lkA)); vec3 c=mix(soil,rock,smoothstep(.42,.58,lkCliff)); c*=mix(vec3(1.),vec3(.5,.56,.54),step(lkW.y,wl+1.2)*step(wl-.3,lkW.y)); surfaceAlbedo=c; }' : ''}
 #endif
 `; out.CUSTOM_FRAGMENT_BEFORE_LIGHTS = `
 #ifdef LOOKG
@@ -688,6 +689,7 @@ lkA=texture2D(lkNoise,lkW.xz/46.).r; lkB=texture2D(lkNoise,lkW.xz/5.7).g; lkC=te
   if(lkCliff*amp>.02){ float r0=lkRk(lkW,lkSide), bt=(lkRk(lkW+T*e,lkSide)-r0)/e, by=(lkRk(lkW+vec3(0.,e,0.),lkSide)-r0)/e; gr=(T*bt+vec3(0.,by,0.))*lkCliff*2.1*amp; }
 #endif
   float f=smoothstep(35.,4.,lkDist)*(1.-lkCliff); if(f>0.) gr+=vec3(texture2D(lkNoise,vec2(lkW.x+.12,lkW.z)/1.3).b-lkC,0.,texture2D(lkNoise,vec2(lkW.x,lkW.z+.12)/1.3).b-lkC)*1.1*f;
+  ${TOON ? 'gr=vec3(0.);' : ''}
   normalW=normalize(lkN0-(gr-lkN0*dot(gr,lkN0))); }
 #endif
 `; }
