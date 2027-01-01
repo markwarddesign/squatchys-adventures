@@ -97,7 +97,7 @@
   #title .story { padding:12px 22px; max-width:600px; margin:0 auto; text-align:center; }
   #title .story p { color:#e8e0cc; margin:6px 0; font-size:16px; line-height:1.45; } #title .story b { color:#ffd45a; }
   #title .prof { background:rgba(255,248,234,.92); }
-  #title .btns { flex-direction:row; justify-content:center; flex-wrap:wrap; gap:12px; } #title .btns .big { min-width:220px; }
+  #title .btns { flex-direction:row; justify-content:center; flex-wrap:wrap; gap:12px; } #title .btns .big { min-width:200px; }
   #title #titleGo { font-size:24px; padding:15px 38px 16px; min-width:300px; }
   /* the pause card: solid, never see-through. A deep night-blue side where the night-trail logo glows, and a warm cream page with dark ink for the chapter info */
   #pause .card { max-width:880px; display:grid; grid-template-columns:280px 1fr; gap:0; padding:0; text-align:left; align-items:stretch; overflow:hidden auto;
@@ -342,7 +342,7 @@
 
 <div id="mapScreen">
   <canvas id="mapC"></canvas>
-  <button id="mapBack">‹ Back to the valley</button>
+  <button id="mapBack">‹ Back to the canyon</button>
   <button class="round" id="mapMute" aria-label="Sound">♪</button>
   <button id="mapClub">‹ Game Clubhouse</button>
   <div id="placeCard">
@@ -359,15 +359,14 @@
 <div class="overlay" id="title"><div class="scene" id="titleScene" aria-hidden="true"></div><div class="card">
   <div class="logo" data-logo></div>
   <h2>Keep the Secret!</h2>
-  <div class="story glass"><p>A photographer called <b>Penny Flash</b> has come to Squatch Valley with a bag full of trail cameras. If she gets one clear photo, folks will come looking for squatches forever!</p>
-  <p>Explore the valley, help your woodland friends, and knock Penny's cameras over <b>from behind</b>. From the salmon falls to the Snake River Canyon and the yetis' mountain, <b>keep the squatch secret safe</b>.</p></div>
+  <div class="story glass"><p>Squatchy is a young bigfoot with a hideout behind the falls of the <b>Snake River Canyon</b> in Twin Falls, Idaho. Sneak through town in disguise, slip down the old storm tunnels, climb the canyon walls, and <b>keep the squatch secret safe</b>.</p></div>
   <p class="keys"><button class="howBtn" id="titleHow">🎮 How to play</button> <button class="howBtn toonBtn" style="margin-top:6px"></button></p>
   <div class="prof" id="titleProf"></div>
-  <div class="btns"><button class="big" id="titleGo">Start the adventure</button><button class="big home" id="titleClub">‹ Game Clubhouse</button></div>
+  <div class="btns"><button class="big" id="titleGo">Start the adventure</button><button class="big home" id="titleClassic">🗺&nbsp; Classic adventures</button><button class="big home" id="titleClub">‹ Game Clubhouse</button></div>
 </div></div>
 
 <div class="overlay" id="pause"><div class="card"><div class="side"><div class="logo" data-logo></div><div class="pLabel">Paused</div>
-  <div class="btns"><button class="big" id="resumeBtn">▶&nbsp; Resume</button><button class="big alt" id="restartBtn">↻&nbsp; Start over</button><button class="big home" id="toMapBtn">⌂&nbsp; Squatch Valley</button><button class="big home" id="travelBtn">🗺&nbsp; Map</button><button class="big home" id="pauseClub">‹&nbsp; Game Clubhouse</button></div>
+  <div class="btns"><button class="big" id="resumeBtn">▶&nbsp; Resume</button><button class="big alt" id="restartBtn">↻&nbsp; Start over</button><button class="big home" id="toMapBtn">⌂&nbsp; Squatch Valley</button><button class="big home" id="travelBtn">🗺&nbsp; Classic adventures</button><button class="big home" id="pauseClub">‹&nbsp; Game Clubhouse</button></div>
   <p class="keys"><button class="howBtn" id="pauseHow">🎮 How to play</button> <button class="howBtn toonBtn" style="margin-top:6px"></button> <button class="howBtn" id="fpsBtn"></button></p></div>
   <div class="info"><div id="pauseCh"></div><h2 id="pauseSub"></h2><p id="pauseStory"></p><div class="goals" id="pauseGoals"></div><div class="pStats" id="pauseStats"></div></div>
 </div></div>
@@ -4137,7 +4136,7 @@ async function lookStart(jump) {   // jump: skip the title and go straight to th
   $('loading').style.display = 'none';
   await dem; await land;
   if (new URLSearchParams(location.search).has('canyon')) startPlace(SNAKE);
-  else if (jump) startPlace(VALLEY); else { state = 'title'; $('title').classList.add('on'); refreshTitle(); }
+  else if (jump) startPlace(SNAKE); else { state = 'title'; $('title').classList.add('on'); refreshTitle(); }
 }
 let LOOK_TREE = null;
 // place one kit model: h = how tall it should stand, r = how wide its solid trunk or body is (0 = walk through)
@@ -5450,9 +5449,9 @@ const VALLEY = { id:'valley', name:'Squatch Valley', where:'Home', theme:'day', 
 const HOME = VALLEY;
 const HIGH = { id:'high', name:'The High Country', where:'Frostpine Pass', theme:'look', node:[905, 160], hub:true, opens:6, hint:'Opens after Chapter 6: Perrine Bridge. Then take the Frost Trail south out of Squatch Valley, or come straight here from the map.', blurb:'A snowy pass among the peaks: trails up to Yeti Mountain and Frosty Peak, Santa\'s sleigh to the North Pole, a frozen pond and a sledding hill.', build:buildHigh };
 const SHORE_IDS = ['island', 'jungle', 'reef', 'space'];
-const GOODING = { id:'gooding', name:'The Eagle Tree', where:'Gooding · Little Wood River', theme:'look', node:[668, 236], hub:true, opens:0, hint:'Come straight here from the map.', goals:() => { const e = SAVE.eagle || {}, n = (e.got || []).filter(Boolean).length; return [{ text:`Catch 5 trout for the eaglets${n && n < 5 ? ' (' + n + '/5)' : ''}`, done:n >= 5 }, { text:'Climb the Eagle Tree and feed them', done:!!e.fed }, { text:'Ride Skye through 8 sky rings', done:!!e.rings }]; }, blurb:'A giant old cottonwood on the Little Wood River, where the bald eagles gather every winter. Feed the hungry eaglets and the biggest eagle of all will take you flying.', build:buildGooding };
+const GOODING = { id:'gooding', name:'The Eagle Tree', where:'Gooding · Little Wood River', theme:'look', node:[668, 236], hub:true, opens:0, hint:'Half an hour up the highway from the canyon.', goals:() => { const e = SAVE.eagle || {}, n = (e.got || []).filter(Boolean).length; return [{ text:`Catch 5 trout for the eaglets${n && n < 5 ? ' (' + n + '/5)' : ''}`, done:n >= 5 }, { text:'Climb the Eagle Tree and feed them', done:!!e.fed }, { text:'Ride Skye through 8 sky rings', done:!!e.rings }]; }, blurb:'A giant old cottonwood on the Little Wood River, where the bald eagles gather every winter. Feed the hungry eaglets and the biggest eagle of all will take you flying.', build:buildGooding };
 const FAR = { id:'far', name:'The Far Shores', where:'Driftwood Bay', theme:'look', node:[212, 352], hub:true, opens:2, hint:'Opens after Chapter 2: Salmon Falls. Then take the ferry from Hidden Lake Dock in Squatch Valley, or come straight here from the map.', blurb:'A sunny beach of piers and boats: the ferry home, a rowboat to Secret Island, Bob\'s seaplane to Banana Jungle, the dive flag over Coral Cove and a launch pad to the Moon.', build:buildFar };
-const hubOf = p => p && (ACTS[2].ids.includes(p.id) || (p.xmas && SAVE.sleighFrom === 'high')) ? HIGH : p && SHORE_IDS.includes(p.id) && SAVE.shoreFrom === 'far' ? FAR : VALLEY;
+const hubOf = p => p && p.id === 'gooding' ? SNAKE : p && (ACTS[2].ids.includes(p.id) || (p.xmas && SAVE.sleighFrom === 'high')) ? HIGH : p && SHORE_IDS.includes(p.id) && SAVE.shoreFrom === 'far' ? FAR : VALLEY;
 // one journey, told as chapters: each place picks up where Penny's trail left off, and points on to the next
 const CHAPTERS = {   // t: title, s: the story so far (map card), n: where the trail leads next (win screen), side: the side trip this chapter opens up
   meadow:{ t:'Chapter 1 · The First Camera', s:'Penny Flash has hidden trail cameras all over Clover\'s meadow. Knock them over before she checks them!', n:'Penny\'s muddy boot prints lead down to Rushing Creek… and one of her waterproof cameras just sank in the lily pond. Something down there is glowing!', side:'grotto' },
@@ -8537,13 +8536,15 @@ function canyonMap(door, move) {
   const PL = [['🏠 Hideout', door.x + 10, door.z, 'hide'], ['Shoshone Falls pool', door.x - 30, door.z], ['Shoshone lookout', ...rimAt(CN_SHOSH - 12 * CK)], ['Pillar Falls', ...bank(CN_PILLAR - 30)], ['Knievel jump', CN_KNIEVEL[0] - 12, CN_KNIEVEL[1] - 10],
     ['Bridge trail', 36, 8.1], ['Up-N-Over Burger', -1, -70], ['Costco', -297, -312.4], ['Paddle Shack', -86 * CK + 6, 1.8 * CK - 6], ['Coulee Falls cave', CN_PCF[0] + 30, CN_PCF[1] - 45]];
   const wrap = document.createElement('div'); wrap.style.cssText = 'position:fixed;inset:0;z-index:40;display:none;background:rgba(24,18,12,.86);flex-direction:column;align-items:center;justify-content:center;gap:10px;font-family:Fredoka,sans-serif';
-  wrap.innerHTML = '<div style="color:#ffe9b8;font-weight:800;font-size:20px">Snake River Canyon · tap a place to go there</div><div id="cmScroll" style="max-width:96vw;overflow:auto;border:3px solid #c9a35a;border-radius:14px;background:#2a2118"><div id="cmIn" style="position:relative;height:min(62vh,520px);aspect-ratio:' + C + '/' + R + '"></div></div><button id="cmClose" style="font:800 16px Fredoka,sans-serif;padding:8px 22px;border-radius:999px;border:2px solid #c9a35a;background:#3b2a1e;color:#ffe9b8">Close</button>';
+  wrap.innerHTML = '<div style="color:#ffe9b8;font-weight:800;font-size:20px">Snake River Canyon · tap a place to go there</div><div id="cmScroll" style="max-width:96vw;overflow:auto;border:3px solid #c9a35a;border-radius:14px;background:#2a2118"><div id="cmIn" style="position:relative;height:min(62vh,520px);aspect-ratio:' + C + '/' + R + '"></div></div><div id="cmTrips" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center;max-width:96vw"><span style="color:#ffe9b8;font-weight:700;font-size:14px">Trips out of the canyon:</span></div><button id="cmClose" style="font:800 16px Fredoka,sans-serif;padding:8px 22px;border-radius:999px;border:2px solid #c9a35a;background:#3b2a1e;color:#ffe9b8">Close</button>';
   document.body.appendChild(wrap); const inn = wrap.querySelector('#cmIn'); cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%'; inn.appendChild(cv);
   const pin = (label, x, z, css) => { const b = document.createElement('button'); b.textContent = label; b.style.cssText = 'position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font:700 12px Fredoka,sans-serif;padding:3px 9px;border-radius:999px;border:2px solid #3b2a1e;background:#ffe9b8;color:#3b2a1e;cursor:pointer;' + (css || ''); b.style.left = px(x) / C * 100 + '%'; b.style.top = pz(z) / R * 100 + '%'; inn.appendChild(b); return b; };
   const open = on => { wrap.style.display = on ? 'flex' : 'none'; if (on) { you.style.left = px(LV.inHide ? door.x + 10 : P.x) / C * 100 + '%'; you.style.top = pz(LV.inHide ? door.z : P.z) / R * 100 + '%'; stars.forEach(([el, t]) => { el.style.display = SAVE.sneak && SAVE.sneak.tr && SAVE.sneak.tr[t.id] ? 'none' : ''; }); const sc = wrap.querySelector('#cmScroll'); sc.scrollLeft = px(P.x) / C * inn.clientWidth - sc.clientWidth / 2; } };
   const go = (x, z, kind) => { const H = LV.heat || {}; if (H.state === 'hunt' || H.caged || H.inStore) { toast('Not now: lose them first!', 2.5); return; } if (P.mode !== 'walk' || P.climbing) { toast('Hop out first, then use the map.', 2.5); return; }
     open(false); respawnFade(() => { if (kind === 'hide') { LV.hideGo(); return; } if (LV.inHide) LV.hideLeave(); const y = Math.max(canyonH(x, z), G.wet[cnCell(x, z)] ? canyonWaterAt(x, z) - .6 : -1e9) + .4; move(x, y, z, P.face); }); };
   PL.forEach(([n, x, z, kind], i) => { pin(n, x, z, (i % 2 ? 'margin-top:-16px;' : 'margin-top:16px;') + (kind ? 'background:#ffd23f;' : '')).onclick = () => go(x, z, kind); const d = pin('', x, z, 'padding:0;width:10px;height:10px;background:#c8342e;border-color:#fff;pointer-events:none'); });
+  [['🦅 The Eagle Tree · Gooding', GOODING]].forEach(([label, place]) => { const b = document.createElement('button'); b.textContent = label; b.style.cssText = 'font:700 14px Fredoka,sans-serif;padding:6px 14px;border-radius:999px;border:2px solid #3b2a1e;background:#ffd23f;color:#3b2a1e;cursor:pointer'; wrap.querySelector('#cmTrips').appendChild(b);
+    b.onclick = () => { const H = LV.heat || {}; if (H.state === 'hunt' || H.caged || H.inStore) { toast('Not now: lose them first!', 2.5); return; } if (P.mode !== 'walk' || P.climbing) { toast('Hop out first, then use the map.', 2.5); return; } open(false); sfx.click(); startPlace(place); }; });   // new places branch off the canyon from here
   const stars = (LV.trophies || []).map(t => [pin('🏆', t.at[0], t.at[1], 'background:none;border:none;font-size:15px;padding:0;pointer-events:none'), t]);
   const you = pin('🦶 you', 0, 0, 'background:#7a4fa8;color:#fff;border-color:#fff;pointer-events:none;z-index:2');
   const btn = document.createElement('button'); btn.className = 'round'; btn.id = 'cmapBtn'; btn.setAttribute('aria-label', 'Map'); btn.textContent = '🗺️'; $('hudR').insertBefore(btn, $('pauseBtn')); btn.onclick = () => open(wrap.style.display === 'none');
@@ -9380,7 +9381,7 @@ function eagleMake(s, o = {}) {
     flap(a, amp) { wings.forEach(w => { w.sh.rotation.z = w.sd * (Math.sin(a) * amp + .1); w.ow.rotation.z = w.sd * (Math.sin(a - .95) * amp * .85 - .04); w.sh.rotation.y = w.sd * Math.cos(a) * amp * .12; }); } };
   E.setMode(!!o.fly && !o.perch); return E; }
 function buildGooding() {
-  LV.hub2 = true; LV.hubOwnJobs = true; LV.swim = true; LV.swimBox = [-150, 150, -150, 150]; LV.climb = true; LV.glide = true; LV.startSeason = 3; LV.noSeasonTurn = true; LV.startHour = 10.5; P.eagle = false;
+  LV.hub2 = true; LV.hubOwnJobs = true; LV.homeBtn = true; LV.swim = true; LV.swimBox = [-150, 150, -150, 150]; LV.climb = true; LV.glide = true; LV.startSeason = 3; LV.noSeasonTurn = true; LV.startHour = 10.5; P.eagle = false;
   const H = goodH, wy = LV.waterY, rnd = (a, b) => a + Math.random() * (b - a), spot = (x, z, face) => ({ x, y:H(x, z) + .1, z, face }), MB = BABYLON.MeshBuilder, V3 = BABYLON.Vector3;
   const SV = SAVE.eagle = SAVE.eagle || {}; SV.got = SV.got || [];
   LV.waterTint = '#3d6f8c'; lookWater().albedoColor = hex(LV.waterTint);   // cold winter river
@@ -9389,8 +9390,8 @@ function buildGooding() {
   scene.meshes.forEach(m => { if (m.name === 'ridge' || m.name === 'planet') m.setEnabled(false); });   // a real Idaho sky; and from an eagle's back the painted ridges would show as a hoop
   GOOD_PATHS.forEach((pts, k) => { for (let i = 0; i < pts.length - 1; i++) { const [x0, z0] = pts[i], [x1, z1] = pts[i + 1]; LV.paths.push([x0, z0, x1, z1, k === 1 ? 7 : 3.4]); for (let j = 0; j < 4; j++) LV.keep.push([lerp(x0, x1, j / 4), lerp(z0, z1, j / 4), k === 1 ? 5 : 2.4]); } });
   LV.home = LV.cp = spot(0, -58, 0);
-  actGate({ n:'Home', name:'Squatch Valley', col:'#3f9a4a', dk:'#26702f' }, 0, -82, 'Back down the highway');
-  LV.portals = [{ x:0, z:-84, r:2.6, to:VALLEY, msg:'Back down the highway to Squatch Valley...' }];
+  actGate({ n:'Home', name:'Snake River Canyon', col:'#c9803a', dk:'#8a5424' }, 0, -82, 'Back down the highway');
+  LV.portals = [{ x:0, z:-84, r:2.6, to:SNAKE, msg:'Back down the highway to Twin Falls...' }];
 
   // ---- cottonwoods: bare winter trees grown from tapering limbs, with snow lying along the tops of the boughs
   const barkM = mat('#8d7c6c', { spec:.1 }), snowM = mat('#f6f9fd', { spec:.25, emit:'#50565e' });
@@ -10955,7 +10956,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Equal' || e.code === 'NumpadAdd') zoomCam(-2.5);
   if (e.code === 'KeyM') toggleMute();
   if (e.code === 'Escape' || e.code === 'KeyP') togglePause();
-  if ((e.code === 'Enter' || e.code === 'Space') && state === 'title') { initAudio(); openMap(SAVE.intro ? undefined : 0); }
+  if ((e.code === 'Enter' || e.code === 'Space') && state === 'title') { initAudio(); startPlace(SNAKE); }
 });
 addEventListener('keyup', e => {
   if (KEY_MOVE[e.code]) { keys[KEY_MOVE[e.code]] = false; if (KEY_MOVE[e.code] === 'f') input.burnHold = false; }
@@ -12566,7 +12567,7 @@ function renderProf() {
   } else el.innerHTML = `<div class="ic">👤</div><div><b>Playing as a guest</b><span>Sign in to keep your adventure on any device.</span></div><button>${window.Clubhouse ? 'Sign in' : cloudNote === 'offline' ? 'Offline' : 'Connecting…'}</button>`;
   el.querySelector('button').onclick = openProfile;
 }
-function refreshTitle() { $('titleGo').textContent = SAVE.intro ? '🗺️ Open the map' : 'Start the adventure'; renderProf(); }
+function refreshTitle() { $('titleGo').textContent = SAVE.sneak && Object.keys(SAVE.sneak).length ? '▶ Keep playing' : 'Start the adventure'; renderProf(); }
 function openProfile() {
   if (!window.Clubhouse) { toast('Profiles need an internet connection', 2); return; }
   initAudio(); sfx.click(); cloudPush(true);
@@ -12690,7 +12691,7 @@ function togglePause() {
       $('pauseStats').innerHTML = (LV.hub || LV.hub2 ? '' : tile('🌰', `${LV.conesGot}/3`, 'Pinecones here')) + tile('🫐', LV.berriesGot || 0, 'Berries') + tile('📖', `${chDone}/${PLACES.length}`, 'Chapters done') + tile('🧭', `${trips}/${WORLDS.length}`, 'Side trips found'); }
     $('pauseGoals').innerHTML = p.chal ? goalLines(p, [false, LV.conesGot === 3, p.chal.ok()]).slice(1).join('<br>') : mainObjective();
     $('restartBtn').style.display = p.chal ? '' : 'none';
-    $('toMapBtn').style.display = LV.hub || LV.hub2 ? 'none' : ''; $('toMapBtn').innerHTML = '⌂&nbsp; ' + hubOf(p).name;
+    { const hm = pauseHome(); $('toMapBtn').style.display = hm ? '' : 'none'; if (hm) $('toMapBtn').innerHTML = '⌂&nbsp; ' + hm.name; }
     $('pause').classList.add('on');
   } else if (state === 'paused') { state = 'play'; $('pause').classList.remove('on'); $('howto').classList.remove('on'); }
 }
@@ -12734,7 +12735,8 @@ $('talk').addEventListener('pointerdown', e => { e.preventDefault(); initAudio()
 $('camBtn').onclick = () => { initAudio(); cycleCam(); };
 $('resumeBtn').onclick = togglePause;
 $('restartBtn').onclick = () => { sfx.click(); startPlace(LV.place); };
-$('toMapBtn').onclick = () => { sfx.click(); $('pause').classList.remove('on'); startPlace(hubOf(LV.place)); };
+const pauseHome = () => LV.place === SNAKE ? null : (LV.hub || LV.hub2) && !LV.homeBtn ? SNAKE : hubOf(LV.place);   // a level goes back to its hub; every hub goes back to the canyon, which is home
+$('toMapBtn').onclick = () => { sfx.click(); $('pause').classList.remove('on'); startPlace(pauseHome()); };
 $('travelBtn').onclick = () => { sfx.click(); $('pause').classList.remove('on'); openMap(); };
 // back to the Game Clubhouse from anywhere: save first (the adventure picks up from the valley next time), then leave
 function toClubhouse() { try { sfx.click(); persist(); if (typeof cloudPush === 'function') cloudPush(true); } catch (e) {} setTimeout(() => { location.href = 'https://markwarddesign.github.io/'; }, 250); }
@@ -12832,8 +12834,10 @@ $('titleClub').onclick = $('pauseClub').onclick = $('mapClub').onclick = toClubh
     <path d="M0 680 L180 580 L330 650 L500 560 L640 640 L800 590 L960 660 L1120 570 L1290 650 L1450 590 L1600 640 L1600 900 L0 900 Z" fill="#4c6491"/>
     <rect y="560" width="1600" height="200" fill="url(#tsMist)"/>
     ${pines(780, 70, -20, 1620, 60, 120, '#284a3a', 3)}<rect y="700" width="1600" height="120" fill="url(#tsMist)"/>${pines(860, 52, -40, 1640, 90, 190, '#16301f', 4)}${pines(920, 34, -60, 1660, 140, 260, '#0b1b12', 8)}${ff}</svg>`; }
-$('titleGo').onclick = () => { initAudio(); sfx.click(); openMap(SAVE.intro ? undefined : 0); };   // the map comes first: a new player lands on home, Squatch Valley; after that it opens on the furthest place reached
-$('mapBack').onclick = () => { sfx.click(); startPlace(VALLEY); };
+$('titleGo').onclick = () => { initAudio(); sfx.click(); startPlace(SNAKE); };   // the game is the Snake River Canyon now; new places branch off it
+$('titleClassic').onclick = () => { initAudio(); sfx.click(); openMap(SAVE.intro ? undefined : 0); };   // the old valley map and all its levels, kept to play any time
+//   // the map comes first: a new player lands on home, Squatch Valley; after that it opens on the furthest place reached
+$('mapBack').onclick = () => { sfx.click(); startPlace(SNAKE); };
 $('mapMute').onclick = () => { initAudio(); toggleMute(); };
 $('mapMute').textContent = muted ? '✕' : '♪';
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') togglePause(); });
