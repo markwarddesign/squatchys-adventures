@@ -2419,6 +2419,7 @@ const CAST = {
   bob:{ name:'Cousin Bob', bg:'#c93a30', img:faceURL(BOB_COL) },
   zib:{ name:'Zib', bg:'#3a7a2a', emoji:'👽' },
   hoot:{ name:'Professor Hoot', bg:'#8a5a34', emoji:'🦉' },
+  skye:{ name:'Skye', bg:'#5a4632', emoji:'🦅' },
   clover:{ name:'Clover', bg:'#cfc3d8', emoji:'🐰' },
   ollie:{ name:'Ollie', bg:'#6b4a30', emoji:'🦦' },
   bram:{ name:'Bram', bg:'#7a4a2a', emoji:'🦫' },
@@ -4114,7 +4115,7 @@ async function lookStart(jump) {   // jump: skip the title and go straight to th
   await Promise.all(KIT_LIST.map(async n => { const i = n.lastIndexOf('/'); KIT_CACHE[n.slice(i + 1)] = await BABYLON.SceneLoader.LoadAssetContainerAsync(KIT + n.slice(0, i + 1), n.slice(i + 1) + '.gltf', scene); }));
   LOOK_TRAILS.forEach(([x, z], i) => { TRAILS[i].x = x; TRAILS[i].z = z; });
   [6, 7].forEach(i => { TRAILS[i].x = HIGH_GATE[0]; TRAILS[i].z = HIGH_GATE[1]; });   // Act III's trails start in the High Country, up the Frost Trail
-  ENV.high = { floor:-14, waterY:-20, killY:-30 }; ENV.far = { floor:-14, waterY:-.7, killY:-13 }; NODES.push(HIGH, SNAKE, FAR); ICONS.high = '🏔️'; ICONS.canyon = '🏞️'; ICONS.far = '🏝️';   // the walkable hub worlds
+  ENV.high = { floor:-14, waterY:-20, killY:-30 }; ENV.far = { floor:-14, waterY:-.7, killY:-13 }; NODES.push(HIGH, SNAKE, FAR, GOODING); ENV.gooding = { floor:-14, waterY:-.9, killY:-13 }; ICONS.gooding = '🦅'; ICONS.high = '🏔️'; ICONS.canyon = '🏞️'; ICONS.far = '🏝️';   // the walkable hub worlds
   Object.assign(VALLEY, { theme:'look', build:buildLook }); ENV.valley = ENV.look;
   Object.assign(PLACES[0], { theme:'look', build:buildMeadowNew, chal:{ text:'Finish in under 3:00', ok:() => LV.time < 180, hud:() => `⏱ under 3:00` } }); ENV.meadow = ENV.look; STORY.meadow.extra = meadowExtraNew;
   Object.assign(PLACES[1], { theme:'look', build:buildSalmonNew }); ENV.salmon = { floor:-14, waterY:-.7, killY:-13 }; STORY.salmon.extra = salmonExtraNew;
@@ -5449,6 +5450,7 @@ const VALLEY = { id:'valley', name:'Squatch Valley', where:'Home', theme:'day', 
 const HOME = VALLEY;
 const HIGH = { id:'high', name:'The High Country', where:'Frostpine Pass', theme:'look', node:[905, 160], hub:true, opens:6, hint:'Opens after Chapter 6: Perrine Bridge. Then take the Frost Trail south out of Squatch Valley, or come straight here from the map.', blurb:'A snowy pass among the peaks: trails up to Yeti Mountain and Frosty Peak, Santa\'s sleigh to the North Pole, a frozen pond and a sledding hill.', build:buildHigh };
 const SHORE_IDS = ['island', 'jungle', 'reef', 'space'];
+const GOODING = { id:'gooding', name:'The Eagle Tree', where:'Gooding · Little Wood River', theme:'look', node:[668, 236], hub:true, opens:0, hint:'Come straight here from the map.', goals:() => { const e = SAVE.eagle || {}, n = (e.got || []).filter(Boolean).length; return [{ text:`Catch 5 trout for the eaglets${n && n < 5 ? ' (' + n + '/5)' : ''}`, done:n >= 5 }, { text:'Climb the Eagle Tree and feed them', done:!!e.fed }, { text:'Ride Skye through 8 sky rings', done:!!e.rings }]; }, blurb:'A giant old cottonwood on the Little Wood River, where the bald eagles gather every winter. Feed the hungry eaglets and the biggest eagle of all will take you flying.', build:buildGooding };
 const FAR = { id:'far', name:'The Far Shores', where:'Driftwood Bay', theme:'look', node:[212, 352], hub:true, opens:2, hint:'Opens after Chapter 2: Salmon Falls. Then take the ferry from Hidden Lake Dock in Squatch Valley, or come straight here from the map.', blurb:'A sunny beach of piers and boats: the ferry home, a rowboat to Secret Island, Bob\'s seaplane to Banana Jungle, the dive flag over Coral Cove and a launch pad to the Moon.', build:buildFar };
 const hubOf = p => p && (ACTS[2].ids.includes(p.id) || (p.xmas && SAVE.sleighFrom === 'high')) ? HIGH : p && SHORE_IDS.includes(p.id) && SAVE.shoreFrom === 'far' ? FAR : VALLEY;
 // one journey, told as chapters: each place picks up where Penny's trail left off, and points on to the next
@@ -9338,6 +9340,161 @@ function beachHut(x, z, rot, top) {
   const m = merge(parts); m.position.set(x, top, z); m.rotation.y = rot; finish(m);
   addCyl(x, z, 2.4, top + 2.7, top - 1, { noClimb:true });
 }
+/* ---------- Gooding: the Eagle Tree on the Little Wood River ---------- */
+const GOOD_PATHS = [[[0, -84], [0, -62], [-3, -40], [-8, -16], [-10, 2]], [[-140, -68], [-60, -66], [0, -67], [70, -66], [140, -68]], [[-10, 2], [8, 6], [24, 2]]];
+const goodPathD = (x, z) => { let b = 1e9; for (const p of GOOD_PATHS) b = Math.min(b, polyD(p, x, z)); return b; };
+const goodRiverX = z => 40 + 16 * Math.sin(z * .035) + 6 * Math.sin(z * .09 + 1);
+function goodH(x, z) {
+  const n = fbm(x * .02, 3.3, z * .02), r = Math.hypot(x, z), dR = Math.abs(x - goodRiverX(z));
+  let h = n * 1.3 + sstep(108, 142, r) * (14 + n * 22) + 1.5 * Math.exp(-((x + 10) ** 2 + (z - 12) ** 2) / 320);   // snowy fields, a low knoll under the tree, buttes all round
+  h = lerp(h, .25, 1 - sstep(4, 12, polyD(GOOD_PATHS[1], x, z)));                                                    // the county road runs level
+  return lerp(-2.7, h, sstep(3.5, 11, dR));                                                                          // the river cuts right through, hills and all
+}
+// A bald eagle. Forward is +z. o.fly builds wings that flap; every eagle can fold up and perch. o.lite leaves off the toes and talons (for the ones far up the tree)
+function eagleMake(s, o = {}) {
+  const n = new BABYLON.TransformNode('eagle', scene); n.parent = LV.root; markDyn(n); n.scaling.setAll(s);
+  const core = new BABYLON.TransformNode('eagleCore', scene); core.parent = n; const neck = new BABYLON.TransformNode('eagleNeck', scene); neck.parent = core; neck.position.set(0, .3, 1.0); const head = new BABYLON.TransformNode('eagleHead', scene); head.parent = neck;
+  const br = mat('#503624', { spec:.15 }), brD = mat('#33231a', { spec:.15 }), brL = mat('#6e4e32', { spec:.15 }), wh = mat('#f7f4ec', { spec:.2, emit:'#34322e' }), yl = mat('#f4b830', { spec:.5, emit:'#3a2806' }), blk = mat('#14110e', { spec:.8 });
+  const all = [], P_ = (m, par, x, y, z, mt, sx = 1, sy = 1, sz = 1) => { m.parent = par; m.position.set(x, y, z); m.scaling.set(sx, sy, sz); m.material = mt; m.isPickable = false; if (o.cast) shadows.addShadowCaster(m); all.push(m); return m; };
+  const fe = (par, x, y, z, len, wid, ry, mt, th = .04) => { const f = P_(sphere(1, 8), par, x + Math.sin(ry) * len / 2, y, z + Math.cos(ry) * len / 2, mt, wid, th, len); f.rotation.y = ry; return f; };   // one feather: a long flat leaf, rooted at x,y,z and pointing along ry
+  P_(sphere(1, 14), core, 0, 0, 0, br, .78, .68, 1.7); P_(sphere(1, 12), core, 0, -.08, .42, brL, .66, .56, .92); P_(sphere(1, 12), core, 0, .11, .2, brD, .7, .5, 1.05);   // body, paler chest, dark mantle
+  P_(sphere(1, 12), core, 0, .17, .8, wh, .6, .58, .7);   // white neck ruff, running down into the shoulders
+  P_(sphere(1, 14), head, 0, 0, 0, wh, .5, .47, .56); P_(sphere(1, 10), head, 0, -.14, -.12, wh, .44, .4, .44);   // head, and the hackles down the back of the neck
+  { const b1 = P_(cylT(.05, .21, .36, 10), head, 0, -.03, .36, yl, 1, 1, .82); b1.rotation.x = Math.PI / 2; const hk = P_(cylT(.11, 0, .18, 8), head, 0, -.13, .51, yl); hk.rotation.x = .4; P_(sphere(1, 8), head, 0, -.1, .3, yl, .15, .07, .2);   // the big hooked beak
+    for (const sd of [-1, 1]) { P_(sphere(.1, 8), head, sd * .17, .05, .17, yl); P_(sphere(.055, 8), head, sd * .2, .05, .2, blk); const bw = P_(sphere(1, 8), head, sd * .15, .12, .17, wh, .22, .07, .24); bw.rotation.x = .4; bw.rotation.z = sd * -.25; } }   // yellow eyes under a stern white brow
+  for (let i = -2; i <= 2; i++) fe(core, i * .07, .02, -.78, .9, .32, Math.PI + i * .17, wh);   // white fan of a tail
+  const feet = []; for (const sd of [-1, 1]) { P_(sphere(1, 10), core, sd * .19, -.3, -.05, br, .32, .48, .36);   // feathered thighs
+    feet.push(P_(cylT(.09, .11, .36, 8), n, sd * .16, .18, 0, yl));
+    if (o.lite) feet.push(P_(sphere(1, 8), n, sd * .16, .04, .06, yl, .2, .08, .3));
+    else for (const [tx, tz, ry] of [[-.07, .12, -.35], [0, .15, 0], [.07, .12, .35], [0, -.1, Math.PI]]) { const t = P_(cylT(.04, .055, .2, 6), n, sd * .16 + tx, .035, tz, yl); t.rotation.set(Math.PI / 2, ry, 0); const c = P_(cylT(0, .045, .1, 6), n, sd * .16 + tx + Math.sin(ry) * .13, .02, tz + Math.cos(ry) * .13, blk); c.rotation.set(Math.PI / 2 + .5, ry, 0); feet.push(t, c); } }
+  const fold = []; for (const sd of [-1, 1]) { fold.push(P_(sphere(1, 12), core, sd * .37, .03, -.12, brD, .25, .62, 1.62), P_(sphere(1, 10), core, sd * .38, .12, .28, br, .2, .4, .7), fe(core, sd * .2, .07, -.72, .72, .2, Math.PI + sd * .13, brD)); }   // wings folded along his sides, tips crossed over the tail
+  const wings = [];
+  if (o.fly) for (const sd of [-1, 1]) { const sh = new BABYLON.TransformNode('eagleWing', scene); sh.parent = core; sh.position.set(sd * .34, .16, .3); const ow = new BABYLON.TransformNode('eagleHand', scene); ow.parent = sh; ow.position.set(sd * 1.2, 0, 0);
+    P_(sphere(1, 12), sh, sd * .6, 0, 0, br, 1.3, .11, .64); P_(sphere(1, 10), sh, sd * .5, .035, .12, brL, 1.02, .09, .36);   // the arm of the wing: coverts, with a paler leading edge
+    for (let i = 0; i < 6; i++) { const t = i / 5; fe(sh, sd * (.12 + t * 1.02), -.03, -.12, .74 - t * .06, .3, Math.PI - sd * (-.06 + t * .16), brD); }   // secondaries, trailing behind
+    P_(sphere(1, 12), ow, sd * .42, 0, .04, br, .98, .1, .5);
+    for (let i = 0; i < 7; i++) { const t = i / 6; fe(ow, sd * (.12 + t * .72), -.03, -.06 + t * .14, .92 + Math.sin(t * 2.4) * .34, .19, Math.PI - sd * (.14 + t * 1.22), brD); }   // seven long primaries, spread like fingers at the tip
+    wings.push({ sh, ow, sd }); }
+  const E = { n, core, head, wings, ph:Math.random() * 6.283, fly:null, all,
+    setMode(fly) { if (E.fly === fly) return; E.fly = fly; wings.forEach(w => w.sh.setEnabled(fly)); fold.forEach(m => m.setEnabled(!fly)); feet.forEach(m => m.setEnabled(!fly)); core.rotation.x = fly ? 0 : -.92; neck.rotation.x = fly ? 0 : .92; neck.position.set(0, fly ? .3 : .34, fly ? 1.0 : .92); core.position.set(0, fly ? 0 : .8, fly ? 0 : -.12); },
+    flap(a, amp) { wings.forEach(w => { w.sh.rotation.z = w.sd * (Math.sin(a) * amp + .1); w.ow.rotation.z = w.sd * (Math.sin(a - .95) * amp * .85 - .04); w.sh.rotation.y = w.sd * Math.cos(a) * amp * .12; }); } };
+  E.setMode(!!o.fly && !o.perch); return E; }
+function buildGooding() {
+  LV.hub2 = true; LV.hubOwnJobs = true; LV.swim = true; LV.swimBox = [-150, 150, -150, 150]; LV.climb = true; LV.glide = true; LV.startSeason = 3; LV.noSeasonTurn = true; LV.startHour = 10.5; P.eagle = false;
+  const H = goodH, wy = LV.waterY, rnd = (a, b) => a + Math.random() * (b - a), spot = (x, z, face) => ({ x, y:H(x, z) + .1, z, face }), MB = BABYLON.MeshBuilder, V3 = BABYLON.Vector3;
+  const SV = SAVE.eagle = SAVE.eagle || {}; SV.got = SV.got || [];
+  LV.waterTint = '#3d6f8c'; lookWater().albedoColor = hex(LV.waterTint);   // cold winter river
+  landGround({ H, zone:() => KN_ZONE, pathD:goodPathD, noSand:true, noGrass:true, pal:{ g1:'#eef3fa', g2:'#e3ebf5', g3:'#f8fbff', dirt:'#b3bccb', rock:'#dde4ee', rock2:'#d0d9e6', high:'#f4f8fc' } });
+  LV.paintGround = null; lookSky(); snowPrints(H);
+  scene.meshes.forEach(m => { if (m.name === 'ridge' || m.name === 'planet') m.setEnabled(false); });   // a real Idaho sky; and from an eagle's back the painted ridges would show as a hoop
+  GOOD_PATHS.forEach((pts, k) => { for (let i = 0; i < pts.length - 1; i++) { const [x0, z0] = pts[i], [x1, z1] = pts[i + 1]; LV.paths.push([x0, z0, x1, z1, k === 1 ? 7 : 3.4]); for (let j = 0; j < 4; j++) LV.keep.push([lerp(x0, x1, j / 4), lerp(z0, z1, j / 4), k === 1 ? 5 : 2.4]); } });
+  LV.home = LV.cp = spot(0, -58, 0);
+  actGate({ n:'Home', name:'Squatch Valley', col:'#3f9a4a', dk:'#26702f' }, 0, -82, 'Back down the highway');
+  LV.portals = [{ x:0, z:-84, r:2.6, to:VALLEY, msg:'Back down the highway to Squatch Valley...' }];
+
+  // ---- cottonwoods: bare winter trees grown from tapering limbs, with snow lying along the tops of the boughs
+  const barkM = mat('#8d7c6c', { spec:.1 }), snowM = mat('#f6f9fd', { spec:.25, emit:'#50565e' });
+  const limb = (out, snow, p0, dir, L, r0, r1, bend, depth, rs, perch) => { const pts = [], n = 7, up = new V3(0, 1, 0), side = V3.Cross(dir, up).normalize(); let d = dir.clone();
+    for (let i = 0; i <= n; i++) { const u = i / n; pts.push(i ? pts[i - 1].add(d.scale(L / n)) : p0.clone()); d = d.add(up.scale(bend / n)).add(side.scale((rs() - .5) * (bend ? .35 : .05))).normalize(); }
+    const rad = i => lerp(r0, r1, i / n); out.push(MB.CreateTube('limb', { path:pts, radiusFunction:i => rad(i), tessellation:depth > 1 ? 10 : 6, cap:BABYLON.Mesh.CAP_END }, scene));
+    if (snow && r0 > .16) snow.push(MB.CreateTube('limbSnow', { path:pts.slice(1).map((p, i) => p.add(new V3(0, rad(i + 1) * .62, 0))), radiusFunction:i => rad(i + 1) * .66, tessellation:6, cap:BABYLON.Mesh.CAP_ALL }, scene));
+    if (perch && depth >= 1 && r0 > .3) { const i = 3 + (rs() * 3 | 0); perch.push({ p:pts[i].add(new V3(0, rad(i) * .95, 0)), yaw:Math.atan2(side.x, side.z) + (rs() > .5 ? Math.PI : 0) }); }
+    if (depth > 0) { const kids = depth > 1 ? 3 : 2; for (let k = 0; k < kids; k++) { const i = 3 + k + (rs() * 2 | 0), u = Math.min(n, i), a = rs() * 6.283, nd = d.scale(.75).add(side.scale(Math.cos(a) * .7)).add(up.scale(.25 + Math.abs(Math.sin(a)) * .5)).normalize(); limb(out, snow, pts[u], nd, L * (.5 + rs() * .2), rad(u) * .72, rad(u) * .2, bend * .6 + .2, depth - 1, rs, perch); } }
+    return pts; };
+  const cotton = (x, z, h, big) => { const rs = rng(Math.round(x * 7 + z * 13) + 5), out = [], snow = [], perch = big ? [] : null, y0 = H(x, z) - .4, r0 = big ? 2.15 : h * .055, base = new V3(x, y0, z);
+    const tp = limb(out, null, base, big ? new V3(0, 1, 0) : new V3((rs() - .5) * .16, 1, (rs() - .5) * .16).normalize(), h, r0, r0 * (big ? .78 : .5), 0, 0, rs, null), top = tp[tp.length - 1];
+    out.push(at(cylT(r0 * 2.1, r0 * 3.5, h * .09, 14, barkM), x, y0 + h * .045, z));   // the flare of the roots
+    const nL = big ? 9 : 5; for (let i = 0; i < nL; i++) { const a = i / nL * 6.283 + rs() * .6, low = big && i < 3, from = low ? tp[2 + i] : tp[tp.length - (big ? 2 : 1) - (i % 2)], el = low ? .2 : big ? .3 + rs() * .3 : .22 + rs() * .55;
+      limb(out, snow, from, new V3(Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el)), h * (big ? .72 : .5) * (.8 + rs() * .4), r0 * (low ? .4 : .5), r0 * .12, low ? .4 : .45, big ? 2 : 1, rs, perch); }
+    const m = BABYLON.Mesh.MergeMeshes(out, true, true); m.material = barkM; finish(m, { cast:true }); const sn = BABYLON.Mesh.MergeMeshes(snow, true, true); sn.material = snowM; finish(sn, { cast:false });
+    addCyl(x, z, r0 * .95, top.y, y0 - 1); LV.keep.push([x, z, r0 * 3 + 2]); return { top, perch }; };
+  const TREE = cotton(-10, 12, 23, true), TX = TREE.top.x, TZ = TREE.top.z, NY = TREE.top.y;
+  for (const [x, z, h] of [[30, -34, 11], [52, -6, 13], [27, 30, 10], [50, 58, 12], [29, 84, 11], [58, -70, 10], [-52, 40, 12], [-70, -20, 11], [-34, 78, 10]]) if (Math.abs(x - goodRiverX(z)) > 7) cotton(x, z, h, false);
+  // the nest: a great heap of sticks in the crown of the tree, lined with dry grass
+  { const stick = mat('#6d5440', { spec:.05 }), straw = mat('#c8b27a', { spec:.05 }), parts = [], rs = rng(77); { const core = at(MB.CreateTorus('nest', { diameter:4.5, thickness:1.1, tessellation:20 }, scene), TX, NY + .05, TZ); core.scaling.y = .8; parts.push(core); }
+    for (let i = 0; i < 150; i++) { const a = rs() * 6.283, r = 1.5 + rs() * 1.5, st = cylT(.05, .09, 1.5 + rs() * 2, 5, stick); st.position.set(TX + Math.cos(a) * r, NY - .3 + rs() * 1.05, TZ + Math.sin(a) * r); st.rotation.set(Math.PI / 2 + (rs() - .5) * .8, a + Math.PI / 2 + (rs() - .5) * 1.1, 0); parts.push(st); }
+    const m = BABYLON.Mesh.MergeMeshes(parts, true, true); m.material = stick; finish(m); const bed = at(cylT(3.5, 3.1, .3, 18, straw), TX, NY + .12, TZ); finish(bed, { cast:false }); }
+  tip(TX + 4, TZ - 6, 6, 'The Eagle Tree! Walk into the trunk and climb. The nest is right at the top.');
+
+  // ---- the farm: a county road with a pull-out, fences, a red barn, hay under snow
+  { const red = mat('#a8342a'), wht = mat('#f2efe6'), roof = mat('#5a5f68', { spec:.3 }), bx2 = 84, bz2 = -34, by = H(bx2, bz2);
+    const parts = [at(box(12, 6, 9, red), bx2, by + 3, bz2)]; const rf = cylT(0, 12.8, 4.2, 4, roof); rf.position.set(bx2, by + 8.1, bz2); rf.rotation.y = Math.PI / 4; rf.scaling.z = .78; finish(rf);
+    for (const sx of [-1, 1]) parts.push(at(box(.25, 6, .3, wht), bx2 + sx * 6, by + 3, bz2 + 4.55), at(box(.25, 6, .3, wht), bx2 + sx * 6, by + 3, bz2 - 4.55)); parts.push(at(box(3.6, 4.2, .2, wht), bx2, by + 2.1, bz2 + 4.56), at(box(3.2, .25, .24, red), bx2, by + 2.1, bz2 + 4.6), at(box(.25, 3.9, .24, red), bx2, by + 2.1, bz2 + 4.6));
+    const m = BABYLON.Mesh.MergeMeshes(parts, true, true, undefined, false, true); finish(m); addBox(bx2, bz2, 6, 4.5, by + 6, by - 1, { noClimb:true }); LV.keep.push([bx2, bz2, 10]);
+    const hay = mat('#d9c07a'); for (const [hx, hz] of [[72, -24], [75, -21], [70, -20], [94, -22]]) { const b = cylT(2.2, 2.2, 2, 14, hay); b.position.set(hx, H(hx, hz) + 1.1, hz); b.rotation.z = Math.PI / 2; b.rotation.y = hx; finish(b); const c = at(sphere(1, 10), hx, H(hx, hz) + 2.15, hz); c.scaling.set(2.1, .5, 2.3); c.material = snowM; finish(c, { cast:false }); addCyl(hx, hz, 1.2, H(hx, hz) + 2.2, -3); }
+    fence(-120, -61, -14, -61, .3); fence(14, -61, 22, -61, .3); fence(-120, -73, 120, -73, .3); fence(58, -61, 120, -61, .3);
+    const c1 = car('#3d6fa8'); c1.position.set(9, H(9, -58) + .02, -57); c1.rotation.y = 1.45; addBox(9, -57, 2.3, 1.2, H(9, -58) + 1.5, -2);
+    signBoard(-5.5, H(-5.5, -55) + 1.9, -55, 3.4, 1.5, .25, [['THE EAGLE TREE', 40], ['Bald eagles roost here all winter', 22], ['Please watch quietly', 22]], '#3b5a3a', '#fff6d8'); finish(at(cylT(.16, .16, 2.2, 6, M.wood), -5.5, H(-5.5, -55) + 1.1, -55.1)); }
+  for (let i = 0, made = 0; i < 260 && made < 46; i++) { const a = rnd(0, 6.283), r = rnd(70, 128), x = Math.cos(a) * r, z = Math.sin(a) * r; if (Math.abs(x - goodRiverX(z)) < 12 || goodPathD(x, z) < 9 || !keepClear(x, z, 3)) continue; if (kit(['tree_single_A', 'tree_single_B', 'trees_A_medium'][made % 3], x, z, rnd(5, 9), { inst:true, cast:made % 3 === 0 })) made++; }
+  for (let i = 0; i < 26; i++) { const z = rnd(-120, 120), sd = i % 2 ? 1 : -1, x = goodRiverX(z) + sd * rnd(6, 9.5), h = rnd(.6, 1.6); kit('rock_single_' + 'ABCDE'[i % 5], x, z, h, { r:h * .42, low:true, sink:h * .3, inst:true }); }
+
+  // ---- the eagles. Six sit about the tree, two ride the wind overhead, two fluffy eaglets wait in the nest, and Skye is the giant
+  const idle = []; TREE.perch.sort((a, b) => b.p.y - a.p.y).filter((q, i) => i % 3 === 0).slice(0, 6).forEach((q, i) => { const e = eagleMake(.46, { lite:true, perch:true }); e.n.position.copyFrom(q.p); e.n.rotation.y = q.yaw; idle.push(e); });
+  const fliers = [0, 1].map(i => Object.assign(eagleMake(.46, { fly:true }), { r:44 + i * 22, y:NY + 14 + i * 9, a:i * 3, w:(i ? -1 : 1) * .2 }));
+  { const fluff = mat('#b9b2a6', { spec:.05 }), yl = mat('#f4b830'), blk = mat('#14110e'); LV.chicks = [];
+    for (const [cx, cz] of [[-.7, .3], [.6, -.5]]) { const c = markDyn(new BABYLON.TransformNode('eaglet', scene)); c.parent = LV.root; c.position.set(TX + cx, NY + .3, TZ + cz); const pc = (m, x, y, z, mt, sx = 1, sy = 1, sz = 1) => { m.parent = c; m.position.set(x, y, z); m.scaling.set(sx, sy, sz); m.material = mt; m.isPickable = false; return m; };
+      pc(sphere(1, 10), 0, .3, 0, fluff, .62, .6, .7); const hd = markDyn(new BABYLON.TransformNode('eagletHead', scene)); hd.parent = c; hd.position.set(0, .68, .12); const ph = (m, x, y, z, mt, sx = 1, sy = 1, sz = 1) => { pc(m, x, y, z, mt, sx, sy, sz); m.parent = hd; return m; };
+      ph(sphere(1, 10), 0, 0, 0, fluff, .4, .38, .4); const bk = ph(cylT(0, .13, .2, 8), 0, -.02, .24, yl); bk.rotation.x = Math.PI / 2; for (const sd of [-1, 1]) ph(sphere(.07, 6), sd * .12, .05, .14, blk);
+      c.rotation.y = cx * 2; LV.chicks.push({ c, hd, ph:cx * 5 }); } }
+  const sk = eagleMake(1.5, { fly:true, cast:true }), EG = { riding:false, armed:true, cool:0, bank:0, pitch:0, a:0, amp:.2, perch:{ x:TX + 2.7, y:NY + .45, z:TZ + 1.2, yaw:-2 }, ring:0 };
+  const skPerch = () => { sk.setMode(false); sk.n.position.set(EG.perch.x, EG.perch.y, EG.perch.z); sk.n.rotation.set(0, EG.perch.yaw, 0); };
+  if (SV.fed) EG.perch = { x:6, y:H(6, -48), z:-48, yaw:Math.PI };   // once she is a friend she waits by the road, so he need not climb the tree every time
+  skPerch();
+  const ceil = NY + 70; LV.jet = { fuel:1, cap:1, free:true, lock:false, o2:1, ice:0, ceil, ok:() => EG.riding, lit() {}, toggle() { toast('No jet pack here: the eagles do the flying. 🦅', 3); } };
+
+  // ---- trout leap in the river: wade out to where one jumps and grab it
+  const SPOTS = [-34, -8, 18, 44, 70].map((z, i) => ({ x:goodRiverX(z), z, i, got:!!SV.got[i], ph:i * 1.7 })), fishN = () => SPOTS.filter(q => q.got).length;
+  LV.fishSrc = LV.fishSrc || {};
+  { const src = LV.fishSrc.trout || (LV.fishSrc.trout = fishSrc('trout')); SPOTS.forEach(q => { const f = src.clone('leapTrout'); f.parent = LV.root; markDyn(f); f.isPickable = false; f.scaling.setAll(1.7); f.setEnabled(false); q.f = f; }); fishSchool('trout', goodRiverX(5), 5, wy - 1, 9, 5, 1.1); fishSchool('trout', goodRiverX(58), 58, wy - 1, 7, 4, 1.1); }
+  tip(goodRiverX(-34) - 12, -34, 8, 'Trout are jumping! Wade out to where one leaps to grab it.');
+  // ---- eight golden rings to fly through, once Skye will carry him
+  const RINGS = [[10, NY + 6, -30, 0], [46, NY - 6, -10, .5], [44, 6, 30, 0], [40, NY + 2, 74, -.3], [-20, NY + 16, 80, 1.3], [-70, NY + 8, 30, 1.6], [-60, NY + 20, -30, 2.4], [-10, NY + 12, 12, 0]];
+  const ringM = mat('#ffd24a', { unlit:true, emit:'#ffc830' }), ringD = mat('#ffe9a8', { alpha:.28, unlit:true, emit:'#ffe090' });
+  const rings = RINGS.map(([x, y, z, yaw]) => { const r = MB.CreateTorus('eagleRing', { diameter:9, thickness:.5, tessellation:36 }, scene); r.parent = LV.root; markDyn(r); r.position.set(x, y, z); r.rotation.set(Math.PI / 2, yaw, 0); r.isPickable = false; r.applyFog = false; r.material = ringD; r.setEnabled(false); return r; });
+  const showRings = () => rings.forEach((r, i) => { const on = !!SV.fed && !SV.rings && i >= EG.ring; r.setEnabled(on); r.material = i === EG.ring ? ringM : ringD; });
+  showRings();
+
+  friend('owl', -4, -50, H(-4, -50), Math.PI, () => SV.rings ? [['hoot', 'Hoo! Sky champion! Skye will take you up whenever you like. Just walk up to her.']] : SV.fed ? [['hoot', 'Skye is waiting for you. Walk up to her and hold on tight!'], ['hoot', 'Space climbs, Shift dives, and a double tap left or right rolls. Fly her through the golden rings.']] : [['hoot', 'Hoo! Every winter the bald eagles come to this old cottonwood. Two hundred of them, some years.'], ['hoot', `The eaglets up in the nest are hungry. Catch five trout in the river (${fishN()} so far) and carry them up the tree.`], ['hoot', 'Do that, and Skye, the biggest eagle of all, might just take you flying.']]);
+  LV.hubRows = () => [{ text:`Catch trout for the eaglets (${fishN()}/5)`, done:fishN() >= 5 }, { text:'Climb the Eagle Tree and feed them', done:!!SV.fed }, { text:`Ride Skye through the sky rings (${SV.rings ? 8 : EG.ring}/8)`, done:!!SV.rings }];
+  LV.briefStory = 'Every winter the bald eagles come to one giant cottonwood on the Little Wood River. Up in its crown two eaglets are waiting for breakfast, and their mother Skye is the biggest eagle anyone has ever seen.';
+  LV.briefTips = 'Wade into the river where the trout leap. Walk into the tree trunk to climb it. On Skye: Space climbs, Shift dives, a double tap left or right rolls.';
+
+  const mount = () => { EG.riding = true; P.eagle = true; EG.armed = false; sk.setMode(true); P.x = sk.n.position.x; P.z = sk.n.position.z; P.y = sk.n.position.y + 1.6; P.grounded = false; P.onC = null; P.airT = 1; P.jetting = true; P.vy = P.jetVy = 7; P.gliding = false; sfx.whoosh && sfx.whoosh(); squatchy.cheer = .8;
+    if (!SV.rode) { SV.rode = 1; persist(); toast(`Hold on tight! ${isTouch ? 'Jump climbs, Down dives' : 'Space climbs, Shift dives'}. Land anywhere and Skye sets you down. 🦅`, 6); } };
+  const dismount = () => { EG.riding = false; P.eagle = false; EG.cool = 2.5; EG.roll = 0; armFree(squatchy); squatchy.root.rotation.x = 0; squatchy.root.rotation.z = 0; const gx = P.x + Math.cos(P.face) * 3.4, gz = P.z - Math.sin(P.face) * 3.4;   // she lands beside him, not between him and the camera
+    EG.perch = { x:gx, y:Math.max(H(gx, gz), wy + .2, P.grounded ? P.y - .05 : -99), z:gz, yaw:P.face }; skPerch(); };
+  const axes = S => { const R = BABYLON.Matrix.RotationYawPitchRoll(S.root.rotation.y, EG.pitch, EG.bank + (EG.roll || 0)); return [V3.TransformNormal(new V3(1, 0, 0), R), V3.TransformNormal(new V3(0, 1, 0), R), V3.TransformNormal(new V3(0, 0, 1), R)]; };
+  const off = (X, Y, Z, x, y, z) => new V3(P.x + X.x * x + Y.x * y + Z.x * z, P.y + X.y * x + Y.y * y + Z.y * z, P.z + X.z * x + Y.z * y + Z.z * z);
+  LV.poseFx = S => { if (!EG.riding) return; S.root.rotation.x = EG.pitch; S.root.rotation.z = EG.bank + (EG.roll || 0); const [X, Y, Z] = axes(S);
+    S.legs.forEach((l, i) => { l.rotation.x = -.5; if (l.knee) l.knee.rotation.x = 1.2; }); S.head.rotation.x = -.12;
+    S.root.computeWorldMatrix(true); S.model.computeWorldMatrix(true); S.torso.computeWorldMatrix(true); const pole = Y.scale(-1).subtractInPlace(Z);
+    S.arms.forEach(a => armReach(a, off(X, Y, Z, Math.sign(a.position.x || 1) * .23, .4, .34), pole, null)); };   // sat down in the feathers at her shoulders, a fistful of them in each hand
+  LV.disposables.push({ dispose() { P.eagle = false; armFree(squatchy); squatchy.root.rotation.x = 0; squatchy.root.rotation.z = 0; } });
+  let told = 0;
+  LV.anims.push(() => { const dt = Math.min(.05, engine.getDeltaTime() / 1000), t = LV.t;
+    idle.forEach((e, i) => { e.head.rotation.y = Math.sin(t * .5 + e.ph) * .8 + Math.sin(t * 1.7 + e.ph * 2) * .15; e.head.rotation.x = Math.sin(t * .37 + e.ph) * .12; });
+    fliers.forEach(e => { e.a += e.w * dt; e.n.position.set(TX + Math.cos(e.a) * e.r, e.y + Math.sin(t * .4 + e.ph) * 2, TZ + Math.sin(e.a) * e.r); e.n.rotation.set(0, Math.atan2(-Math.sin(e.a) * e.w, Math.cos(e.a) * e.w), -Math.sign(e.w) * .32); const g = Math.sin(t * .23 + e.ph) > .2; e.flap(t * 5 + e.ph, g ? .1 : .5); });   // circle, flap a while, then glide
+    LV.chicks.forEach(c => { const beg = !SV.fed; c.hd.rotation.x = beg ? -.5 + Math.sin(t * 7 + c.ph) * .25 : Math.sin(t * .8 + c.ph) * .15; c.hd.rotation.y = Math.sin(t * 1.1 + c.ph) * .5; c.c.position.y = NY + .3 + (beg ? Math.abs(Math.sin(t * 3.5 + c.ph)) * .08 : 0); });
+    // trout
+    SPOTS.forEach(q => { if (q.got) { if (q.f.isEnabled()) q.f.setEnabled(false); return; } const u = ((t + q.ph) % 4.2) / 1.15; if (u < 1) { q.f.setEnabled(true); q.f.position.set(q.x, wy - .35 + Math.sin(Math.PI * u) * 1.7, q.z + (u - .5) * 2.6); q.f.rotation.x = -Math.cos(Math.PI * u) * 1.15; } else if (q.f.isEnabled()) q.f.setEnabled(false);
+      if (state === 'play' && !EG.riding && Math.hypot(P.x - q.x, P.z - q.z) < 2.3 && P.y < wy + 1.4) { q.got = true; SV.got[q.i] = 1; persist(); sfx.fish && sfx.fish(); squatchy.cheer = .6; const n = fishN(); toast(n >= 5 ? 'Five trout! 🐟 Now carry them up the Eagle Tree to the nest.' : `Got one! 🐟 ${n} of 5 trout.`, 4); } });
+    // the nest
+    if (state === 'play' && !EG.riding && Math.hypot(P.x - TX, P.z - TZ) < 2.6 && P.y > NY - .6) { if (!SV.fed && fishN() >= 5) { SV.fed = 1; persist(); sfx.present(); squatchy.cheer = 1.5; showRings(); say([['skye', 'You climbed all this way to feed my little ones? Nobody has ever done that.'], ['skye', 'Then you shall see the valley the way we do. Climb on, little bigfoot.'], ['skye', 'Walk up to me whenever you want to fly. I will be waiting.']], () => { EG.armed = true; }); }
+      else if (!SV.fed && told < t) { told = t + 12; toast(`The eaglets are hungry! Catch ${5 - fishN()} more trout in the river first. 🐟`, 4); } }
+    // Skye
+    EG.cool = Math.max(0, EG.cool - dt);
+    if (!EG.riding) { const d = Math.hypot(P.x - sk.n.position.x, P.z - sk.n.position.z, P.y - sk.n.position.y); if (d > 6) EG.armed = true; sk.head.rotation.y = clamp(angDiff(sk.n.rotation.y, Math.atan2(P.x - sk.n.position.x, P.z - sk.n.position.z)), -1.1, 1.1) * (d < 14 ? 1 : 0); sk.head.rotation.x = Math.sin(t * .4) * .06;
+      if (SV.fed && EG.armed && EG.cool <= 0 && state === 'play' && d < 3.4 && P.mode === 'walk' && !P.swimming && !P.climbing) mount(); }
+    else if (!P.jetting || state !== 'play' && state !== 'talk') { if (!P.jetting) dismount(); }
+    else { const S = squatchy, turn = clamp(angDiff(S.root.rotation.y, P.face) * 4, -.6, .6), sp = Math.hypot(P.vx, P.vz), vy = P.jetVy || 0;
+      EG.bank = lerp(EG.bank, -turn * .9, Math.min(1, dt * 6)); EG.pitch = lerp(EG.pitch, clamp(-vy * .028, -.5, .5) + (sp > 3 ? .06 : 0), Math.min(1, dt * 5));
+      let roll = 0; if (P.roll) { const u = clamp(P.roll.t / .6, 0, 1), e = u * u * (3 - 2 * u); roll = -P.roll.dir * e * Math.PI * 2; }
+      EG.roll = roll; { const [X, Y, Z] = axes(S); sk.n.position.copyFrom(off(X, Y, Z, 0, -.15, -.32)); } sk.n.rotation.set(EG.pitch, S.root.rotation.y, EG.bank + roll);
+      const work = vy > 2 || sp < 4 ? 1 : vy < -3 ? 0 : .35; EG.amp = lerp(EG.amp, .16 + work * .5, Math.min(1, dt * 3)); EG.a += dt * (4.2 + work * 3.4); sk.flap(EG.a, EG.amp); sk.head.rotation.y = -turn * .5; sk.head.rotation.x = 0;
+      const r = Math.hypot(P.x, P.z); if (r > 150) { const k = (r - 150) * .6; P.vx -= P.x / r * k * dt * 20; P.vz -= P.z / r * k * dt * 20; if (r > 172) { P.x *= 172 / r; P.z *= 172 / r; } }   // the wind turns her back before the edge of the valley
+      if (SV.fed && !SV.rings && EG.ring < 8) { const [rx, ry, rz] = RINGS[EG.ring]; if (Math.hypot(P.x - rx, P.y - ry, P.z - rz) < 4.6) { EG.ring++; sfx.ring ? sfx.ring() : sfx.check(); showRings(); if (EG.ring >= 8) { SV.rings = 1; persist(); sfx.present(); squatchy.cheer = 2; toast('All eight rings! 🦅 You fly like an eagle. Skye will carry you any time now.', 7); } else toast(`Ring ${EG.ring} of 8!`, 1.6); } }
+      rings.forEach((rg, i) => { if (i === EG.ring && rg.isEnabled()) rg.scaling.setAll(1 + Math.sin(t * 5) * .06); }); } });
+}
 function buildFar() {
   LV.hub2 = true; LV.swim = true; LV.swimBox = [-110, 110, -100, 120]; LV.climb = true; LV.glide = true; LV.startSeason = 1; LV.noSeasonTurn = true; LV.startHour = 11;
   const H = farH, rnd = (a, b) => a + Math.random() * (b - a), wy = LV.waterY, spot = (x, z, face) => ({ x, y:H(x, z) + .1, z, face });
@@ -11579,7 +11736,7 @@ function climbGlidePose(dt, t) {
     S.arms.forEach((a, i) => { a.rotation.x = lerp(a.rotation.x, -Math.PI + .1, k); a.rotation.z = lerp(a.rotation.z, (i ? 1 : -1) * -.5, k); elbow(a, .12); a.scaling.setAll(1 + .25 * k); });
     S.legs.forEach((l, i) => { l.rotation.x = lerp(l.rotation.x, .45 + Math.sin(t * 3 + i * 2) * .12, k); knee(l, .35 + Math.sin(t * 3 + i * 2 + 1) * .15); });
   }
-  P.jetK = lerp(P.jetK || 0, P.jetting && on ? 1 : 0, Math.min(1, dt * 8));
+  P.jetK = lerp(P.jetK || 0, P.jetting && on && !P.eagle ? 1 : 0, Math.min(1, dt * 8));
   if (P.jetK > .05) {   // jet pack: standing on the flames when he hovers; on the move he lies out flat, head up, one fist leading and the other arm swept back
     const k = P.jetK, L = (P.jetLean = lerp(P.jetLean || 0, P.burn ? 1 : clamp((Math.hypot(P.vx, P.vz) - 1.5) / 7, 0, 1), Math.min(1, dt * (P.burn ? 9 : 4)))) * k, turn = clamp(angDiff(S.root.rotation.y, P.face) * 4, -.5, .5), a0 = S.arms[0], a1 = S.arms[1];
     PIVOT.rotation.x += 1.18 * L + Math.sin(t * 2.1) * .03 * k + clamp(-(P.jetVy || 0) * .035, -.3, .3) * L; PIVOT.rotation.z += -turn * .7 * L; S.head.rotation.x = -.8 * L;   // nose up when he climbs, down when he drops
@@ -12338,7 +12495,7 @@ function renderQuest() {
   if (LV.hub) {
     title = 'Keep the Secret';
     rows = [{ text:mainObjective(), done:false }, { text:`Penny's valley cameras: ${Object.keys(SAVE.hub.cams).length} / ${LV.hubCams}`, done:Object.keys(SAVE.hub.cams).length >= LV.hubCams, side:true }, { text:`Golden pinecones: ${Object.keys(SAVE.hub.cones).length} / ${LV.hubCones}`, done:Object.keys(SAVE.hub.cones).length >= LV.hubCones, side:true }];
-  } else if (LV.hub2 && LV.hubRows) { title = LV.place.name; rows = [{ text:mainObjective(), done:false }, ...LV.hubRows()]; }
+  } else if (LV.hub2 && LV.hubRows) { title = LV.place.name; rows = [...(LV.hubOwnJobs ? [] : [{ text:mainObjective(), done:false }]), ...LV.hubRows()]; }
   else if (LV.hub2) { title = 'The High Country'; rows = [{ text:mainObjective(), done:false }, { text:SAVE.done.xmas ? 'Jingle Village: star on the tree ★' : 'Santa\'s sleigh is parked east of the village', done:!!SAVE.done.xmas, side:true }]; }
   else if (LV.quest) { title = LV.place.name; rows = LV.quest.map(t => ({ text:t.text + (t.need > 1 ? ` (${t.n}/${t.need})` : ''), done:t.done })); if (LV.ret) rows.push({ text:retLine(), done:LV.ret.done, side:true }); }
   else { $('quest').style.display = 'none'; return; }
@@ -12979,6 +13136,7 @@ function fillCard() {
   const act = actOf(n.id), lk = isWorld(sel) && !open ? tripLock(n) : null;
   $('pcWhere').textContent = ch ? (act ? act.n + ' · ' : '') + ch.t : n.where; $('pcName').textContent = isWorld(sel) && !open && !n.hub ? 'A far-off world' : n.name; $('pcBlurb').textContent = open ? (ch ? ch.s : n.blurb) : lk ? `${lk}. Keep following Penny's trail!` : n.hint || `Locked. Finish ${PLACES[i - 1].name} first.`;
   if (i >= 0 && n.chal && !n.hub) { const st = starsOf(n.id); $('pcGoals').innerHTML = goalLines(n, st).map(s => `${s}`).join('') + (SAVE.best[n.id] ? `<span class="no">Best time ${fmt(SAVE.best[n.id])}</span>` : '') + (SAVE.done[n.id] ? `<span class="ok">🎁 A new bonus is waiting${SAVE.ret && SAVE.ret[n.id] && SAVE.ret[n.id].won ? ' · ' + SAVE.ret[n.id].won + ' done so far' : ''}</span>` : ''); }
+  else if (n.goals) $('pcGoals').innerHTML = n.goals().map(g => `<span class="${g.done ? 'ok' : 'no'}">${g.done ? '★' : '☆'} ${g.text}</span>`).join('');
   else { const k = chapter(); $('pcGoals').innerHTML = `<span class="${k === 8 ? 'ok' : 'no'}">🤫 Places kept secret: ${k} of 8</span><span class="no">${mainObjective()}</span>`; }
   $('pcGo').disabled = !open; $('pcGo').textContent = i < 0 ? 'Go home' : n.hub ? 'Go!' : SAVE.done[n.id] ? 'Play again' : 'Go!';
 }
