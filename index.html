@@ -7567,9 +7567,29 @@ function buildCanyon() {
   scene.fogStart = 420; scene.fogEnd = 1700; camera.maxZ = 1900; sky.scaling.setAll(3.6);   // the far canyon fades into haze before the camera's far clip, so the ground never just stops
   // a real Idaho sky: no fantasy planet. The far mountains (the South Hills and the Sawtooth foothills) ride with the camera, out near the far clip,
   // since the canyon is far longer than the ring they make round a small level
-  { const ridges = scene.meshes.filter(m => m.name === 'ridge'); scene.meshes.forEach(m => { if (m.name === 'planet' || (m.parent && m.parent.name === 'planet')) m.setEnabled(false); });
-    ridges.forEach((m, i) => { const k = i ? 1.52 : 1.88; m.scaling.set(k, .62, k); m.position.y = -6; });   // low and far, like the hills round Twin Falls
-    LV.anims.push(() => ridges.forEach((m, i) => { const k = i ? 1.52 : 1.88; m.position.x = camera.position.x; m.position.z = camera.position.z - 4 * k; })); }
+  // the horizon: the valley's bright blue fantasy ridges are wrong for Idaho, so they go, and a painted panorama of far hills stands in their place.
+  // Three ranges, each paler than the one in front, melting into the haze at their feet; the tall snowy one sits to the north, like the Sawtooths seen from the rim
+  { scene.meshes.filter(m => m.name === 'ridge').forEach(m => m.dispose()); scene.meshes.forEach(m => { if (m.name === 'planet' || (m.parent && m.parent.name === 'planet')) m.setEnabled(false); });
+    const W = LOW_END ? 2048 : 4096, H = 256, tex = new BABYLON.DynamicTexture('farHillsT', { width:W, height:H }, scene, true), c = tex.getContext(), f0 = scene.fogColor.clone();
+    const css = (a, b, t) => `rgb(${[0, 1, 2].map(k => Math.round(255 * Math.pow(clamp(lerp(a[k], b[k], t), 0, 1), 1 / 2.2))).join(',')})`, hz = [f0.r, f0.g, f0.b], slate = [.07, .13, .2], white = [1, 1, 1];   // fog colour is linear; paint in sRGB
+    const rr = rng(4471), ridge = (fs, ph) => u => { let v = 0, w = 0; fs.forEach((fq, k) => { const a = 1 / Math.pow(fq, .75); v += a * (1 - Math.abs(Math.sin(Math.PI * fq * u + ph[k]))); w += a; }); return v / w; };   // whole-number frequencies, so the two ends of the panorama meet
+    const layers = [   // [ridge line, how far up the picture, how tall, how dark against the haze, where it stands tallest (+1 north, -1 south), snow line]
+      [ridge([2, 5, 9, 17, 31, 57, 103], [0, 1, 2, 3, 4, 5, 6].map(() => rr() * 6.283)), .36, .6, .36, 1, .55],
+      [ridge([3, 7, 12, 23, 41, 77], [0, 1, 2, 3, 4, 5].map(() => rr() * 6.283)), .33, .36, .5, -1, 9],
+      [ridge([4, 6, 15, 27, 49, 91], [0, 1, 2, 3, 4, 5].map(() => rr() * 6.283)), .3, .2, .62, 0, 9]];
+    c.clearRect(0, 0, W, H);
+    for (const [fn, base, amp, dark, side, snow] of layers) { const hs = new Float32Array(W + 1); let top = 1;
+      for (let x = 0; x <= W; x++) { const u = x / W, sn = Math.sin(u * 6.283), env = side ? .45 + .55 * Math.pow(Math.max(0, side * sn), 1.4) : .75 + .25 * Math.cos(u * 6.283 * 2); hs[x] = base + amp * env * Math.pow(clamp((fn(u) - .16) / .5, 0, 1), 1.25); top = Math.min(top, 1 - hs[x]); }
+      const g = c.createLinearGradient(0, top * H, 0, H * (1 - base * .55)); g.addColorStop(0, css(hz, slate, dark)); g.addColorStop(1, css(hz, slate, dark * .45)); c.fillStyle = g;
+      c.beginPath(); c.moveTo(0, H); for (let x = 0; x <= W; x++) c.lineTo(x, (1 - hs[x]) * H); c.lineTo(W, H); c.closePath(); c.fill();
+      if (snow < 1) { c.fillStyle = css(hz, white, .86); for (let x = 0; x < W; x++) { const over = hs[x] - (base + amp * snow * .42); if (over > 0) { const jag = .45 + .55 * Math.abs(Math.sin(x * .37) * Math.sin(x * .113 + 1.7)); c.fillRect(x, (1 - hs[x]) * H, 1, Math.max(1, over * H * jag)); } } } }
+    { c.globalCompositeOperation = 'source-atop'; const g = c.createLinearGradient(0, H * .66, 0, H * .8); g.addColorStop(0, css(hz, hz, 0).replace('rgb', 'rgba').replace(')', ',0)')); g.addColorStop(1, css(hz, hz, 0)); c.fillStyle = g; c.fillRect(0, H * .66, W, H * .34); c.globalCompositeOperation = 'source-over'; }   // haze swallows their feet, so they meet the fogged ground without a line
+    tex.update(); tex.hasAlpha = true; tex.wrapU = BABYLON.Texture.WRAP_ADDRESSMODE; tex.wrapV = BABYLON.Texture.CLAMP_ADDRESSMODE;
+    const hm = new BABYLON.StandardMaterial('farHillsM', scene); hm.diffuseTexture = tex; hm.disableLighting = true; hm.diffuseColor = C3.Black(); hm.emissiveColor = C3.White(); hm.specularColor = C3.Black(); hm.backFaceCulling = false; hm.fogEnabled = false; hm.lookOff = true;
+    const R0 = 1500, Y0 = -105, Y1 = 245, n = 96, pos = [], uv = [], idx = []; for (let i = 0; i <= n; i++) { const a = i / n * 6.283; pos.push(Math.cos(a) * R0, Y0, Math.sin(a) * R0, Math.cos(a) * R0, Y1, Math.sin(a) * R0); uv.push(i / n, 0, i / n, 1); if (i < n) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } }
+    const hills = new BABYLON.Mesh('ridge', scene), vd = new BABYLON.VertexData(); vd.positions = pos; vd.indices = idx; vd.uvs = uv; vd.applyToMesh(hills); hills.material = hm; hills.isPickable = false; hills.applyFog = false; hills.curveSkip = true; hills.alwaysSelectAsActiveMesh = true; markDyn(hills);
+    { const gl = scene.getGlowLayerByName('glow'); gl && gl.addExcludedMesh(hills); } LV.disposables.push(hills, hm, tex);
+    LV.anims.push(() => { hills.position.x = camera.position.x; hills.position.z = camera.position.z; const fc = scene.fogColor; hm.emissiveColor.set(clamp(fc.r / Math.max(.02, f0.r), 0, 1.5), clamp(fc.g / Math.max(.02, f0.g), 0, 1.5), clamp(fc.b / Math.max(.02, f0.b), 0, 1.5)); }); }   // it goes where he goes, and takes the colour of the hour
   // past the edge of the map the high desert carries on: the edge of the ground, stretched far out flat (and a touch lower, so it never pokes up)
   { const pos = [], idx = [], col = [], c1 = hex('#a8a066').toLinearSpace(), c2 = hex('#9a9562').toLinearSpace(), F = 900, edge = [];
     for (let x = CN_X0; x < CN_X1; x += 8) edge.push([x, CN_Z0, 0, -1]); for (let z = CN_Z0; z < CN_Z1; z += 8) edge.push([CN_X1, z, 1, 0]);
