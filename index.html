@@ -555,8 +555,11 @@ const TOON = new URLSearchParams(location.search).get('look2') === 'toon' || (()
 // what Squatchy owns. On ?test every disguise and the jet pack is his from the start (nothing is written to the save), so anything can be tried
 const TEST_GEAR = new URLSearchParams(location.search).has('test'), ownKit = () => { const k = (SAVE && SAVE.sneak && SAVE.sneak.kit) || {}; return TEST_GEAR ? { coat:1, bush:1, box:1, jet:1, ...k } : k; };
 // Gear he can put on from the satchel, in any level: [key, icon, name, what it does, where it comes from]
-const SAT_GEAR = [['suit', '🧑‍🚀', 'Space suit', 'Wear it with the jet pack and you can fly right out into space: air to breathe, and nothing ices up.', 'Ride the rocket from Secret Island to Squatch Moon and the space suit is yours to keep.']];
-const gearOwn = k => TEST_GEAR || !!((SAVE.sneak && SAVE.sneak.kit && SAVE.sneak.kit[k]) || (k === 'suit' && ((SAVE.secrets && SAVE.secrets.space) || (SAVE.done && SAVE.done.space))));
+const SAT_GEAR = [['suit', '🧑‍🚀', 'Space suit', 'Wear it with the jet pack and you can fly right out into space: air to breathe, and nothing ices up.', 'Ride the rocket from Secret Island to Squatch Moon and the space suit is yours to keep.'],
+  ['boots', '🥾', 'Spring boots', 'Every jump springs him more than twice as high.', 'Win the gold stunt medal at Knievel Hill and the spring boots are yours to keep.'],
+  ['magnet', '🧲', 'Berry magnet', 'Berries fly to him from right across the path.', 'Bring the crystal out of Glowcap Cave and the berry magnet is yours to keep.']];
+const GEAR_FROM = { suit:() => (SAVE.secrets && SAVE.secrets.space) || (SAVE.done && SAVE.done.space), boots:() => SAVE.done && SAVE.done.knievel, magnet:() => SAVE.done && SAVE.done.cave };
+const gearOwn = k => TEST_GEAR || !!((SAVE.sneak && SAVE.sneak.kit && SAVE.sneak.kit[k]) || (GEAR_FROM[k] && GEAR_FROM[k]()));
 const gearOn = k => !!(SAVE.sneak && SAVE.sneak.gear && SAVE.sneak.gear[k]) && gearOwn(k);
 function gearToggle(k) { const SV = SAVE.sneak = SAVE.sneak || {}, g = SAT_GEAR.find(q => q[0] === k); SV.gear = SV.gear || {}; SV.gear[k] = SV.gear[k] ? 0 : 1; persist(); LV.satUI && LV.satUI(); sfx.present && sfx.present(); squatchy.cheer = .6; toast(SV.gear[k] ? `${g[2]} on! ${g[3]}` : `${g[2]} off, and back in your satchel 🎒.`, 5); }
 const gearHTML = () => SAT_GEAR.map(([k, ic, nm, how, where]) => { const own = gearOwn(k), on = gearOn(k), h = (own ? (on ? 'Tap to take it off. ' : 'Tap to put it on. ') + how : where).replace(/"/g, '&quot;'); return `<button class="st ${own ? (on ? 'on' : '') : 'no'}" ${own ? `data-k="g:${k}" ` : ''}data-h="${h}"><i>${ic}</i>${own ? nm : '???'}${on ? '<em>ON</em>' : ''}</button>`; }).join('');
@@ -10728,6 +10731,19 @@ const SPACESUIT = (() => { const k = .0102, wh = mat('#f4f5f8', { spec:.25, emit
   put(ball(32), squatchy.model, 0, 1.79, .02, glass, 1.36, 1.3, 1.36);   // the bubble helmet
   put(ball(10), squatchy.model, -.34, 2.24, .28, mat('#ffffff', { unlit:true, emit:'#ffffff', alpha:.5 }), .16, .1, .06);   // a shine on the glass
   return out; })();
+// The rest of the satchel gear, as he wears it: coil springs and red cuffs for the spring boots, a horseshoe magnet on his hip
+const GEARM = (() => { const out = { boots:[], magnet:[] }, MB = BABYLON.MeshBuilder, add = (k, m, par, x, y, z, mt) => { m.parent = par; m.position.set(x, y, z); if (mt) m.material = mt; m.isPickable = false; m.setEnabled(false); out[k].push(m); return m; };
+  const red = mat('#d8342c', { spec:.45, emit:'#3a0a08' }), gold = mat('#f0c040', { spec:.9, emit:'#3a2a00' }), steel = mat('#cfd3da', { spec:.9, emit:'#24262a' });
+  squatchy.legs.forEach(hip => { const kn = hip.knee; if (!kn) return;
+    const coil = []; for (let i = 0; i <= 44; i++) { const u = i / 44, a2 = u * Math.PI * 2 * 3.5; coil.push(new BABYLON.Vector3(Math.cos(a2) * .2, -.05 - u * .22, Math.sin(a2) * .2)); }
+    add('boots', MB.CreateTube('gb', { path:coil, radius:.028, tessellation:8, cap:BABYLON.Mesh.CAP_ALL }, scene), kn, 0, 0, 0, steel);   // three and a half turns of spring round the shin
+    add('boots', MB.CreateCylinder('gb', { diameterTop:.44, diameterBottom:.5, height:.1, tessellation:22 }, scene), kn, 0, -.32, 0, red); add('boots', MB.CreateTorus('gb', { diameter:.45, thickness:.05, tessellation:22 }, scene), kn, 0, -.27, 0, gold); add('boots', MB.CreateSphere('gb', { diameter:.1, segments:8 }, scene), kn, 0, -.32, .25, gold); });
+  const mg = new BABYLON.TransformNode('gearMagnet', scene); mg.parent = squatchy.model; mg.position.set(.52, .74, .1); mg.rotation.set(.1, 0, -.3); mg.scaling.setAll(1.55);
+  { const arc = []; for (let i = 0; i <= 18; i++) { const a2 = i / 18 * Math.PI; arc.push(new BABYLON.Vector3(Math.cos(a2) * .12, Math.sin(a2) * .12, 0)); }
+    add('magnet', MB.CreateTube('gm', { path:arc, radius:.045, tessellation:10 }, scene), mg, 0, 0, 0, red);
+    for (const sx of [-1, 1]) { add('magnet', MB.CreateCylinder('gm', { diameter:.09, height:.13, tessellation:10 }, scene), mg, sx * .12, -.065, 0, red); add('magnet', MB.CreateCylinder('gm', { diameter:.095, height:.06, tessellation:10 }, scene), mg, sx * .12, -.16, 0, steel); }
+    const strap = add('magnet', MB.CreateTorus('gm', { diameter:.1, thickness:.02, tessellation:12 }, scene), mg, 0, .17, 0, gold); strap.rotation.x = Math.PI / 2; }
+  return out; })();
 const INNER = new BABYLON.TransformNode('inner', scene); INNER.parent = PIVOT; INNER.position.y = -1;
 squatchy.model.parent = INNER; GEAR.all.forEach(n => { n.parent = INNER; });
 // the giant leaf Squatchy glides on: he holds the stem in both hands and hangs underneath
@@ -11210,7 +11226,7 @@ function step(dt, gp) {
   }
   // jump, rocket boost, or pop the parachute
   if (P.jumpBuf > 0) {
-    if (P.coyote > 0 && P.mode !== 'chute' && !(P.mode === 'rocket' && !P.grounded && P.fuel > 0)) { P.vy = ride ? Math.max(P.vy, 9.5) : P.mode === 'deer' ? Math.max(P.vy + 6, 10.5) : JUMP_V; P.grounded = false; P.onC = null; P.coyote = 0; P.jumpBuf = 0; P.bouncing = false; sfx.jump(); }
+    if (P.coyote > 0 && P.mode !== 'chute' && !(P.mode === 'rocket' && !P.grounded && P.fuel > 0)) { P.vy = ride ? Math.max(P.vy, 9.5) : P.mode === 'deer' ? Math.max(P.vy + 6, 10.5) : JUMP_V * (gearOn('boots') ? 1.48 : 1); P.grounded = false; P.onC = null; P.coyote = 0; P.jumpBuf = 0; P.bouncing = false; sfx.jump(); if (P.mode === 'walk' && gearOn('boots')) sfx.boing(); }
     else if (P.mode === 'rocket' && !P.grounded && P.fuel > 0) { P.fuel--; P.vy = Math.max(P.vy, 0) + 8.5; P.spd += 3; P.boosted = 1.5; P.jumpBuf = 0; P.boostT = .6; sfx.boost(); }
     else if (P.mode === 'fall') { openChute(); P.jumpBuf = 0; }
     else if (LV.jet && LV.jet.ok() && LV.jet.fuel > .04 && P.mode === 'walk' && !P.grounded && !P.swimming && !P.climbing && !P.jetting && !P.airDive && P.airT > .1) { P.jetting = true; P.jetVy = P.vy; P.gliding = false; P.jumpBuf = 0; LV.jet.lit(); }   // a second press in the air lights the jet pack, and it stays lit until he lands
@@ -12102,7 +12118,7 @@ engine.runRenderLoop(() => {
 function render(dt) {
   const t = LV.t, ride = riding();
   // Squatchy
-  { const on = !!(LV && LV.place && LV.place.id === 'space'); { const suit = on || gearOn('suit'); if (SPACESUIT[0].isEnabled() !== suit) SPACESUIT.forEach(m => m.setEnabled(suit)); } setCurve((on && !!LV.round) || !!(LV && LV.curveUp)); { const sk = CURVE.on && !(LV && LV.curveUp); if (scene.skipFrustumClipping !== sk) scene.skipFrustumClipping = sk; } setLook(!!(LV && LV.look)); LK.t += dt; FUR.wind.set(clamp(-P.vx * .0035, -.045, .045), clamp(-P.vy * .003, -.03, .04), clamp(-P.vz * .0035, -.045, .045)); if (LK.on && LK.sun && BABYLON.Vector3.Dot(LK.sun, SUN_DIR) < .9985) lookShade(); if (CURVE.on) { CURVE.x = camTgt.x; CURVE.z = camTgt.z; if (!(LV && LV.curveUp)) { if (motes.isStarted()) { motes.stop(); motes.reset(); } if (flies.isStarted()) { flies.stop(); flies.reset(); } } } }   // no air on the Moon: no floating dust or fireflies
+  { const on = !!(LV && LV.place && LV.place.id === 'space'); { const suit = on || gearOn('suit'); if (SPACESUIT[0].isEnabled() !== suit) SPACESUIT.forEach(m => m.setEnabled(suit)); for (const k in GEARM) { const g = gearOn(k); if (GEARM[k][0].isEnabled() !== g) GEARM[k].forEach(m => m.setEnabled(g)); } } setCurve((on && !!LV.round) || !!(LV && LV.curveUp)); { const sk = CURVE.on && !(LV && LV.curveUp); if (scene.skipFrustumClipping !== sk) scene.skipFrustumClipping = sk; } setLook(!!(LV && LV.look)); LK.t += dt; FUR.wind.set(clamp(-P.vx * .0035, -.045, .045), clamp(-P.vy * .003, -.03, .04), clamp(-P.vz * .0035, -.045, .045)); if (LK.on && LK.sun && BABYLON.Vector3.Dot(LK.sun, SUN_DIR) < .9985) lookShade(); if (CURVE.on) { CURVE.x = camTgt.x; CURVE.z = camTgt.z; if (!(LV && LV.curveUp)) { if (motes.isStarted()) { motes.stop(); motes.reset(); } if (flies.isStarted()) { flies.stop(); flies.reset(); } } } }   // no air on the Moon: no floating dust or fireflies
   { const on = !!(LV && LV.scuba); if (SCUBA[0].isEnabled() !== on) { SCUBA.forEach(m => m.setEnabled(on)); document.body.classList.toggle('scuba', on); $('scubaHint').innerHTML = isTouch ? 'Hold <b>Dive</b> ↓ to go down · hold <b>Jump</b> ↑ to come up' : '<b>Shift</b> ↓ down · <b>Space</b> ↑ up · or look down / up and swim'; } }
   squatchy.root.position.set(P.x, P.y + (ride ? .12 : 0) + (P.mode === 'chute' ? Math.sin(t * 2) * .05 : 0), P.z);
   squatchy.root.rotation.y += angDiff(squatchy.root.rotation.y, P.face) * Math.min(1, dt * (ride ? 20 : 14));
@@ -12228,8 +12244,10 @@ function render(dt) {
     if (c.t == null || c.t > 1) { c.n.setEnabled(false); return; }
     c.t += dt; c.n.position.y += dt * 3; c.n.rotation.y += dt * 12; c.n.scaling.setAll(Math.max(.01, 1 - c.t));
   });
+  const MAG = state === 'play' && gearOn('magnet');
   LV.berries.forEach(b => {
-    if (!b.got) { b.m.position.y = b.y + Math.sin(t * 3 + b.ph) * .1; return; }
+    if (!b.got) { if (MAG) { const dx = P.x - b.x, dy = P.y + 1 - b.y, dz = P.z - b.z, d = Math.hypot(dx, dy, dz); if (d < 8 && d > .05) { const sp = Math.min(d, (2.5 + (8 - d) * 2.4) * dt); b.x += dx / d * sp; b.y += dy / d * sp; b.z += dz / d * sp; b.m.position.x = b.x; b.m.position.z = b.z; } }   // the berry magnet: the nearer a berry is, the faster it comes
+      b.m.position.y = b.y + Math.sin(t * 3 + b.ph) * .1; return; }
     if (b.t > .3) { if (b.m.isEnabled()) b.m.setEnabled(false); return; }
     b.t += dt; b.m.position.y += dt * 4; b.m.scaling.setAll(Math.max(.01, 1 - b.t * 3));
   });
