@@ -8303,7 +8303,9 @@ function canyonHideout(door) {
     const iceS = [-1, 1].map(sx => { const c = pt(cylT(.37, .37, .74, 12, iceM), sx * .2, 0, 0); c.material = iceM; return c; });
     const hiOff = () => { LV.curveUp = false; scene.fogStart = HI.fog[0]; scene.fogEnd = HI.fog[1]; camera.maxZ = HI.maxZ; camera.minZ = HI.minZ; sky.scaling.setAll(HI.sky); skyMat.emissiveTexture.level = 1; starD.setEnabled(false); earth.setEnabled(false); };
     LV.disposables.push({ dispose() { hiOff(); CURVE.R = 100; CURVE.P = 480; starD.dispose(); earth.dispose(); } });
-    const hiTick = dt => { const alt = P.y, want = alt > (LV.curveUp ? 380 : 430) && !LV.inHide && !LV.inSnug;
+    let ridges = null;
+    const hiTick = dt => { const alt = P.y; { ridges = ridges || scene.meshes.filter(m => m.name === 'ridge'); const v = 1 - sstep(70, 150, camera.position.y); for (const m of ridges) { if (m.visibility !== v) m.visibility = v; const on = v > .01; if (m.isEnabled(false) !== on) m.setEnabled(on); } }   // the painted mountains on the horizon are a ring of scenery: from the air they would show as a hoop, so they fade out as he climbs
+      const want = alt > (LV.curveUp ? 380 : 430) && !LV.inHide && !LV.inSnug;
       if (want !== !!LV.curveUp) { if (want) { LV.curveUp = true; CURVE.R = ER; CURVE.P = 1e7; if (!SV.hiTold && state === 'play') { SV.hiTold = 1; persist(); toast('So high the world starts to curve! Keep climbing if you dare: the air gets thin up there. 🌍', 6); } } else hiOff(); }
       if (!LV.curveUp && !CURVE.on && CURVE.R !== 100) { CURVE.R = 100; CURVE.P = 480; }
       if (LV.curveUp) { const k = HI.k = sstep(900, 2600, alt), mz = HI.maxZ + clamp(alt - 300, 0, 4000) * 3.4; camera.maxZ = mz; camera.minZ = alt > 800 ? 1 : HI.minZ; scene.fogStart = HI.fog[0] + alt * 2.5; scene.fogEnd = HI.fog[1] + alt * 7; sky.scaling.setAll(HI.sky * mz / HI.maxZ); skyMat.emissiveTexture.level = 1 - k * .97;
