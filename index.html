@@ -8246,7 +8246,7 @@ function canyonHideout(door) {
     const bst = document.createElement('style'); bst.textContent = '@media (max-width:560px){#jetBar{top:132px}} body.touch.jet #trickBtn{display:flex;right:calc(36px + env(safe-area-inset-right));bottom:calc(172px + env(safe-area-inset-bottom))}'; document.head.appendChild(bst);   // under the satchel button on a phone
     const jobs = () => (LV.quest || []).filter(q => q.done).length, have = () => !!ownKit().jet;
     const jet = LV.jet = { fuel:1, o2:1, ice:0, lock:false, ok:() => !!SV.jetOn && !jet.lock && have() && !LV.inHide && !LV.inSnug && !(LV.heat && (LV.heat.caged || LV.heat.inStore || LV.heat.wear === 'bush' || LV.heat.wear === 'box')),
-      lit() { sfx.whoosh && sfx.whoosh(); if (!SV.jetFlown) { SV.jetFlown = 1; persist(); toast(isTouch ? 'Whoosh! It stays lit. Hold Jump to climb, Down to come down, let go to hover. Hold Boost for the afterburner. Land to switch off.' : 'Whoosh! It stays lit. Hold Space to climb, Shift to come down, let go to hover. Double-tap ← or → for a barrel roll. Double-tap ↑ and hold for the AFTERBURNER. Land, or press Z, to switch off.', 9); } },
+      lit() { sfx.whoosh && sfx.whoosh(); if (!SV.jetFlown) { SV.jetFlown = 1; persist(); toast(isTouch ? 'Whoosh! It stays lit. Hold Jump to climb, Down to come down, let go to hover. Hold Boost for the afterburner. Land to switch off.' : 'Whoosh! It stays lit. Hold Space to climb, Shift to come down, let go to hover. Double-tap ← or → for a barrel roll, ↓ flips you round. Double-tap ↑ and hold for the AFTERBURNER. Land, or press Z, to switch off.', 9); } },
       toggle() { if (!have()) return; if (!SV.jetOn && (P.mode !== 'walk' || P.swimming || P.climbing)) { toast('Get your feet on the ground first.', 2.5); return; } SV.jetOn = SV.jetOn ? 0 : 1; persist(); satUI(); sfx.present && sfx.present();
         toast(SV.jetOn ? `Jet pack on! Jump, then tap ${isTouch ? 'Jump' : 'Space'} again in the air to light it.` : 'Jet pack off, and back in your satchel 🎒.', 4); } };
     let told = !!SV.jetTold, snd = 0, shown = 1, fsnd = 0;
@@ -11010,15 +11010,20 @@ function step(dt, gp) {
   else if (P.sliding) stepSlide(dt, m);
   else {
     const ice = P.grounded && P.onC && P.onC.ice;
-    let acc = P.swimming ? 16 : P.grounded ? (ice ? 6 : 48) : P.jetting ? 24 : P.gliding ? 14 : (P.mode === 'fall' ? 10 : 22), vmax = P.swimming ? MAXV * (P.burstT > 0 ? 1.05 : .62) : P.jetting ? (P.burn ? 48 : 19) + clamp(P.y - 660, 0, 1500) * .03 : P.gliding ? 10 : MAXV;
+    let acc = P.swimming ? 16 : P.grounded ? (ice ? 6 : 48) : P.jetting ? (keys.f || P.burn ? 20 : 8) : P.gliding ? 14 : (P.mode === 'fall' ? 10 : 22), vmax = P.swimming ? MAXV * (P.burstT > 0 ? 1.05 : .62) : P.jetting ? (P.burn ? 48 : 19) + clamp(P.y - 660, 0, 1500) * .03 : P.gliding ? 10 : MAXV;
     if (P.flingT > 0 && !P.gliding) { acc = 5; vmax = Math.max(vmax, Math.hypot(P.vx, P.vz)); }   // flung off a vine: keep the speed
     // keyboard steers: left/right turn Squatchy smoothly, up/down walk where he's facing
     // (a touch or gamepad stick still points him straight at any angle)
     const stickOn = (input.stick && Math.hypot(input.stick.x, input.stick.y) > .1) || (gp && Math.hypot(gp.mx, gp.my) > .1);
-    const kTurn = (keys.r ? 1 : 0) - (keys.l ? 1 : 0), kFwd = (keys.f ? 1 : 0) - (keys.b ? .6 : 0);
+    const kTurn = (keys.r ? 1 : 0) - (keys.l ? 1 : 0), kFwd = (keys.f ? 1 : 0) - (keys.b ? (P.jetting ? 0 : .6) : 0);
     P.kbTurn = !stickOn && kTurn !== 0;
     let tx = m.x, tz = m.z;
-    if (!stickOn && (kTurn || kFwd)) {
+    if (P.jetting && !stickOn) {   // flying: the turn eases in and out and he carves round, carrying his speed; Back flips him round to fly the other way
+      if (keys.b && !P.bWas && !P.flip) { P.flip = { t:0, f0:P.face, v:Math.max(Math.hypot(P.vx, P.vz), 8) }; sfx.whoosh && sfx.whoosh(); } P.bWas = !!keys.b;
+      if (P.flip) { P.flip.t += dt; const u = Math.min(1, P.flip.t / .75), e = u * u * (3 - 2 * u); P.face = P.flip.f0 + Math.PI * e; const v = P.flip.v * Math.cos(Math.PI * e); P.vx = Math.sin(P.flip.f0) * v; P.vz = Math.cos(P.flip.f0) * v; P.jetVy = (P.jetVy || 0) + Math.sin(Math.PI * u) * 14 * dt; P.flipE = e; P.yawV = 0; tx = P.vx / vmax; tz = P.vz / vmax; if (u >= 1) { P.flip = null; P.flipE = 0; } }
+      else { P.yawV = lerp(P.yawV || 0, kTurn * 2.5, Math.min(1, dt * 4.5)); const da = P.yawV * dt, c = Math.cos(da), sn = Math.sin(da), vx = P.vx; P.face += da; P.vx = vx * c + P.vz * sn; P.vz = -vx * sn + P.vz * c; tx = Math.sin(P.face) * kFwd; tz = Math.cos(P.face) * kFwd; }
+    } else if (!stickOn && (kTurn || kFwd)) {
+      P.yawV = 0; P.flip = null; P.flipE = 0;
       P.face += kTurn * (kFwd ? 2.1 : 2.6) * dt;
       tx = Math.sin(P.face) * kFwd; tz = Math.cos(P.face) * kFwd;
     }
@@ -11052,7 +11057,7 @@ function step(dt, gp) {
     if (burn) { if (!TEST_GEAR && !LV.jet.free) LV.jet.fuel = Math.max(0, LV.jet.fuel - dt / (7 * (LV.jet.cap || 1))); }
     if (input.cutPressed) { P.jetting = false; P.roll = null; }   // engines off: he drops, and can glide or relight
   }
-  if (!P.jetting) P.burn = false; input.rollDir = 0; input.cutPressed = false;
+  if (!P.jetting) { P.burn = false; P.flip = null; P.flipE = 0; P.yawV = 0; } input.rollDir = 0; input.cutPressed = false;
   if (P.roll) { P.roll.t += dt; if (P.roll.t >= .6) P.roll = null; }
   if (P.trick) { P.trick.t += dt; if (P.trick.t >= P.trick.dur && !(P.trick.kind === 'grab' && (input.trickHeld || input.gpTrick) && P.trick.t < 2)) { P.airTricks.push(P.trick); P.trick = null; sfx.berry(); } }
   if (!P.grounded && P.mode !== 'chute') {
@@ -11371,8 +11376,9 @@ function climbGlidePose(dt, t) {
   if (P.jetK > .05) {   // jet pack: standing on the flames when he hovers; on the move he lies out flat, head up, one fist leading and the other arm swept back
     const k = P.jetK, L = (P.jetLean = lerp(P.jetLean || 0, P.burn ? 1 : clamp((Math.hypot(P.vx, P.vz) - 1.5) / 7, 0, 1), Math.min(1, dt * (P.burn ? 9 : 4)))) * k, turn = clamp(angDiff(S.root.rotation.y, P.face) * 4, -.5, .5), a0 = S.arms[0], a1 = S.arms[1];
     PIVOT.rotation.x += 1.18 * L + Math.sin(t * 2.1) * .03 * k + clamp(-(P.jetVy || 0) * .035, -.3, .3) * L; PIVOT.rotation.z += -turn * .7 * L; S.head.rotation.x = -.8 * L;   // nose up when he climbs, down when he drops
+    if (P.flip) PIVOT.rotation.x -= (P.flipE || 0) * Math.PI * 2;   // a backward somersault as he turns about
     if (P.roll) { const u = clamp(P.roll.t / .6, 0, 1), e = u * u * (3 - 2 * u), a = -P.roll.dir * e * Math.PI * 2; if (P.roll.flat) S.model.rotation.y = a; else { PIVOT.rotation.z += a; S.model.rotation.y = 0; } P.rolled = true; }
-    else if (k > .05) { P.bank = lerp(P.bank || 0, clamp(angDiff(S.root.rotation.y, P.face) * 7, -1.15, 1.15), Math.min(1, dt * 5)); S.model.rotation.y = -P.bank * L; a0.rotation.z -= P.bank * .5 * L; a1.rotation.z -= P.bank * .5 * L; P.rolled = true; }   // he banks hard into a turn, like a plane, arms tipping with him   // flying flat he spins about his own length; hovering upright he tumbles sideways, head over heels, towards the key
+    else if (k > .05) { P.bank = lerp(P.bank || 0, clamp((P.yawV || 0) * .5 + angDiff(S.root.rotation.y, P.face) * 3, -1.25, 1.25), Math.min(1, dt * 5)); S.model.rotation.y = -P.bank * L; a0.rotation.z -= P.bank * .5 * L; a1.rotation.z -= P.bank * .5 * L; P.rolled = true; }   // he banks hard into a turn, like a plane, arms tipping with him   // flying flat he spins about his own length; hovering upright he tumbles sideways, head over heels, towards the key
     else if (P.rolled) { S.model.rotation.y = 0; P.rolled = false; }
     a1.rotation.x = lerp(a1.rotation.x, lerp(-.35, -Math.PI + .12, L), k); a1.rotation.z = lerp(a1.rotation.z, lerp(.55, .08, L), k); elbow(a1, lerp(.45, .04, L));
     a0.rotation.x = lerp(a0.rotation.x, lerp(-.35, .5, L), k); a0.rotation.z = lerp(a0.rotation.z, lerp(-.55, -.28, L), k); elbow(a0, lerp(.45, .12, L));
