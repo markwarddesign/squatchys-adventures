@@ -7902,6 +7902,76 @@ function buildCanyon() {
 function caveDark(ms, lamps) { ms.forEach(m => { sun.excludedMeshes.push(m); hemi.excludedMeshes.push(m); });
   LV.disposables.push({ dispose() { const s = new Set(ms); sun.excludedMeshes = sun.excludedMeshes.filter(m => !s.has(m)); hemi.excludedMeshes = hemi.excludedMeshes.filter(m => !s.has(m)); } });
   return (lamps || []).slice(0, LOW_END ? 2 : 4).map(([x, y, z, c, k, rg], i) => { const l = new BABYLON.PointLight('caveL' + i, new V3(x, y, z), scene); l.diffuse = hex(c); l.specular = C3.Black(); l.intensity = k; l.range = rg; l.includedOnlyMeshes = ms; LV.disposables.push(l); return l; }); }
+// ---- the jet pack itself: the tanks and flight jacket on him, the flames, the fuel gauge, the afterburner and the engine note. It works in every place he goes.
+// The canyon adds the crate it comes in, the fuel drums, Cloud City and the open sky. Anywhere else (o.groundFill, o.ceil) the tank fills itself on the ground and there is a ceiling.
+function jetGear(o) { o = o || {}; const SV = SAVE.sneak = SAVE.sneak || {};
+    const jp = new BABYLON.TransformNode('jetpack', scene); jp.parent = squatchy.torso; jp.position.set(0, .06, -.47); jp.setEnabled(false);
+    const steel = mat('#c9ced6', { spec:.9 }), red = mat('#c8342e', { spec:.5 }), dark = mat('#2b2e34'), brass = mat('#e0b040', { spec:.9 }), fire = mat('#ffb02e', { unlit:true, emit:'#ffb02e' }), core = mat('#fff3c0', { unlit:true, emit:'#fff3c0' });
+    const pt = (m, x, y, z, par) => { m.parent = par || jp; m.position.set(x, y, z); m.isPickable = false; return m; }, flames = [], flameM = new BABYLON.StandardMaterial('jetFlameM', scene); flameM.disableLighting = true; flameM.emissiveColor = hex('#ffb02e'); LV.disposables.push(flameM);
+    const build = par => { for (const sx of [-1, 1]) { const x = sx * .2;
+        pt(cylT(.3, .3, .56, 14, steel), x, 0, 0, par); const cap = pt(sphere(.3, 12), x, .28, 0, par); cap.material = red; cap.scaling.y = .8; const bot = pt(sphere(.3, 12), x, -.28, 0, par); bot.material = steel; bot.scaling.y = .55;
+        pt(cylT(.315, .315, .05, 14, red), x, .12, 0, par); pt(cylT(.315, .315, .05, 14, red), x, -.12, 0, par);   // two painted bands
+        pt(cylT(.1, .2, .16, 12, dark), x, -.42, 0, par); }   // the nozzle, flared
+      pt(box(.2, .34, .16, dark), 0, .02, .04, par); pt(cylT(.09, .09, .05, 10, brass), 0, .08, -.06, par).rotation.x = Math.PI / 2;   // the block between the tanks, and its dial
+      pt(cylT(.05, .05, .5, 8, dark), 0, .3, .02, par).rotation.z = Math.PI / 2; };   // the bar across the top
+    build(jp);
+    for (const sx of [-1, 1]) { const f = new BABYLON.TransformNode('jetFlame', scene); f.parent = jp; f.position.set(sx * .2, -.5, 0); const o = pt(cylT(.17, .01, .62, 10, fire), 0, -.31, 0, f); o.material = flameM; const i = pt(cylT(.09, .01, .4, 8, core), 0, -.2, 0, f); f.setEnabled(false); flames.push(f); }
+    for (const sx of [-1, 1]) { const st = BABYLON.MeshBuilder.CreateTorus('jetStrap', { diameter:.86, thickness:.06, tessellation:20 }, scene); st.material = dark; pt(st, sx * .3, .06, .45); st.rotation.set(0, 0, Math.PI / 2); st.scaling.set(1.12, 1, .78); }   // a strap round each shoulder
+    // a little brown flight jacket goes on with it: short, double-breasted, brass buttons, a woolly collar
+    const jk = []; { const lea = mat('#7a4a26', { spec:.35 }), leaD = mat('#5a3418', { spec:.3 }), wool = mat('#efe2c4'), jn = new BABYLON.TransformNode('jetJacket', scene); jn.parent = squatchy.torso; jk.push(jn);
+      const e = (par, x, y, z, sx, sy, sz, m) => { const q = pt(sphere(1, 16), x, y, z, par); q.scaling.set(sx, sy, sz); q.material = m; return q; }, tor = (par, d, th, x, y, z, m, sz) => { const q = BABYLON.MeshBuilder.CreateTorus('jk', { diameter:d, thickness:th, tessellation:24 }, scene); q.material = m; pt(q, x, y, z, par); q.scaling.z = sz || 1; return q; };
+      e(jn, 0, .1, 0, .9, .78, .84, lea); tor(jn, .76, .1, 0, -.2, 0, leaD, .9); tor(jn, .4, .12, 0, .47, -.01, wool, .95);   // body, waistband, collar
+      e(jn, 0, .12, .3, .5, .52, .3, leaD);   // the buttoned front panel
+      for (const sx of [-1, 1]) for (const y of [.27, .12, -.03]) { const x = sx * .14, z = .42 * Math.sqrt(Math.max(.05, 1 - (x / .45) ** 2 - ((y - .1) / .39) ** 2)) + .035; const b = pt(sphere(.06, 8), x, y, z, jn); b.material = brass; }
+      squatchy.arms.forEach(a => { const up = new BABYLON.TransformNode('jetSleeve', scene); up.parent = a; jk.push(up); e(up, 0, 0, 0, .42, .42, .42, lea); e(up, 0, -.16, 0, .39, .58, .39, lea);
+        if (a.elbow) { const lo = new BABYLON.TransformNode('jetSleeve', scene); lo.parent = a.elbow; jk.push(lo); e(lo, 0, 0, 0, .38, .38, .38, lea); e(lo, 0, -.14, 0, .37, .5, .37, lea); const c = tor(lo, .3, .09, 0, -.31, 0, leaD); } }); jk.forEach(n => n.setEnabled(false)); }
+    const bar = document.createElement('div'); bar.id = 'jetBar'; bar.style.cssText = 'position:fixed;right:14px;top:122px;width:64px;height:10px;border-radius:6px;background:rgba(24,18,12,.7);border:2px solid #e8c36a;overflow:hidden;z-index:5;display:none;pointer-events:none';
+    bar.innerHTML = '<div style="height:100%;width:100%;background:#ffb02e;transform-origin:left"></div>'; document.body.appendChild(bar);
+    const bst = document.createElement('style'); bst.textContent = '@media (max-width:560px){#jetBar{top:132px}} body.touch.jet #trickBtn{display:flex;right:calc(36px + env(safe-area-inset-right));bottom:calc(172px + env(safe-area-inset-bottom))}'; document.head.appendChild(bst);   // under the satchel button on a phone
+    const have = () => !!ownKit().jet;
+    const jet = LV.jet = { fuel:1, o2:1, ice:0, lock:false, ok:() => !!SV.jetOn && !jet.lock && have() && P.mode === 'walk' && !LV.inHide && !LV.inSnug && !(LV.heat && (LV.heat.caged || LV.heat.inStore || LV.heat.wear === 'bush' || LV.heat.wear === 'box')),
+      lit() { sfx.whoosh && sfx.whoosh(); if (!SV.jetFlown) { SV.jetFlown = 1; persist(); toast(isTouch ? 'Whoosh! It stays lit. Hold Jump to climb, Down to come down, let go to hover. Hold Boost for the afterburner. Land to switch off.' : 'Whoosh! It stays lit. Hold Space to climb, Shift to come down, let go to hover. Double-tap ← or → for a barrel roll, ↓ flips you round. Double-tap ↑ and hold for the AFTERBURNER. Land, or press Z, to switch off.', 9); } },
+      toggle() { if (!have()) return; if (!SV.jetOn && (P.mode !== 'walk' || P.swimming || P.climbing)) { toast('Get your feet on the ground first.', 2.5); return; } SV.jetOn = SV.jetOn ? 0 : 1; persist(); LV.satUI && LV.satUI(); sfx.present && sfx.present();
+        toast(SV.jetOn ? `Jet pack on! Jump, then tap ${isTouch ? 'Jump' : 'Space'} again in the air to light it.` : 'Jet pack off, and back in your satchel 🎒.', 4); } };
+    let shown = 1, top = -1e9, ceilTold = false, wallTold = false, clean = true, walked = 0, px = P.x, pz = P.z, fbox;
+    jet.cap = SV.bigTank ? 2 : 1;
+    const BLUE = hex('#9fdcff'), ORANGE = hex('#ffb02e'); let FOVK = 0, fov0 = camera.fov, fovOn = false, wasBurn = false, ringT = 0;
+    const ringM2 = new BABYLON.StandardMaterial('jetRingM', scene); ringM2.disableLighting = true; ringM2.emissiveColor = hex('#ffffff'); ringM2.alpha = 0; ringM2.fogEnabled = false; ringM2.lookOff = true;
+    const ring = BABYLON.MeshBuilder.CreateTorus('jetShock', { diameter:2.4, thickness:.16, tessellation:36 }, scene); ring.material = ringM2; ring.isPickable = false; ring.parent = LV.root; ring.setEnabled(false); markDyn(ring);
+    const trail = new BABYLON.ParticleSystem('jetTrail', 500, scene); trail.particleTexture = dotTex; trail.emitter = new V3(0, 0, 0); trail.minEmitBox = new V3(-.25, -.25, -.25); trail.maxEmitBox = new V3(.25, .25, .25);
+    trail.color1 = new BABYLON.Color4(.75, .92, 1, .9); trail.color2 = new BABYLON.Color4(1, .8, .4, .8); trail.colorDead = new BABYLON.Color4(1, .5, .2, 0); trail.minSize = .12; trail.maxSize = .34; trail.minLifeTime = .3; trail.maxLifeTime = .7; trail.emitRate = 0;
+    trail.direction1 = new V3(-.6, -.6, -.6); trail.direction2 = new V3(.6, .6, .6); trail.minEmitPower = .3; trail.maxEmitPower = 1.2; trail.blendMode = BABYLON.ParticleSystem.BLENDMODE_ADD; trail.start();
+    LV.disposables.push(ringM2, { dispose() { ring.dispose(); trail.dispose(); if (fovOn) camera.fov = fov0; } });
+    // the engine note: one soft, steady rumble that fades in and out (no repeating blasts)
+    let hum = null; const humSet = (on, kill, burn) => { if (!actx) return; if (!hum && on) { const n = actx.sampleRate * 2, b = actx.createBuffer(1, n, actx.sampleRate), d = b.getChannelData(0); let l = 0; for (let i = 0; i < n; i++) { l = l * .985 + (Math.random() * 2 - 1) * .015; d[i] = l * 9 * Math.min(1, i / 2000, (n - i) / 2000); }
+        const src = actx.createBufferSource(), lp = actx.createBiquadFilter(), g = actx.createGain(); src.buffer = b; src.loop = true; lp.type = 'lowpass'; lp.frequency.value = 520; g.gain.value = 0; src.connect(lp).connect(g).connect(actx.destination); src.start(); hum = { src, g, lp }; }
+      if (hum) { hum.g.gain.setTargetAtTime(on && !muted && state === 'play' ? (burn ? .2 : .09) : 0, actx.currentTime, .15); hum.lp.frequency.setTargetAtTime(burn ? 1500 : 520, actx.currentTime, .2); if (kill) { try { hum.src.stop(actx.currentTime + .4); } catch (e) {} hum = null; } } };
+    // every frame: what shows on him, the flames, the gauge, the engine note. `near` is true beside a fuel drum
+    const tick = (dt, near) => { dt = dt || .016;
+      const worn = jet.ok() && !(LV.heat && LV.heat.pow && LV.heat.pow.k === 'ghost'); jp.setEnabled(worn); { const jOn = worn && !(LV.heat && LV.heat.wear === 'coat'); if (jk[0].isEnabled(false) !== jOn) jk.forEach(n => n.setEnabled(jOn)); }
+      { const full = o.groundFill ? 1 : .18; if ((P.grounded || P.climbing) && jet.fuel < full) jet.fuel = Math.min(full, jet.fuel + dt / (o.groundFill ? 5 : 14)); }   // in the canyon a little comes back on the ground, enough for a hop, and a fuel drum fills it; anywhere else the tank fills itself once his feet are down
+      if (o.ceil && (top > -1e8 || state === 'play')) {   // away from the canyon the places are small: a ceiling a little above the highest ground he has stood on, and no flying off the edge of the map
+        // `top` is the highest ground he has reached on his own feet. Landing somewhere with the jet does not count until he has walked on from there
+        if (top < -1e8) top = P.y;
+        if (P.jetting) { clean = false; walked = 0; } else if (P.grounded || P.climbing) { if (P.y <= top + 3) clean = true; else if (!clean) { walked += Math.hypot(P.x - px, P.z - pz); if (walked > 25) clean = true; } if (clean) top = Math.max(top, P.y); }
+        jet.ceil = top + o.ceil;
+        if (P.jetting && LV.hf) { const lim = Math.max(top + 8, LV.hf(px, pz));   // no flying over ground much higher than he has climbed: the cliffs round a place stay cliffs, and a mountain still has to be climbed
+          if (LV.hf(P.x, P.z) > lim) { if (LV.hf(px, P.z) <= lim) { P.x = px; P.vx = 0; } else if (LV.hf(P.x, pz) <= lim) { P.z = pz; P.vz = 0; } else { P.x = px; P.z = pz; P.vx = P.vz = 0; }
+            if (!wallTold) { wallTold = true; toast('Too tall to fly over! Climb it on foot first, then the jet pack can follow.', 4.5); } } }
+        if (P.jetting && P.y > jet.ceil - .5 && !ceilTold) { ceilTold = true; toast('That is as high as it goes here. The open sky is over Snake River Canyon.', 4.5); }
+        if (fbox === undefined) { fbox = LV.swimBox || null; if (!fbox) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const c of COL) { if (c.off) continue; const rx = c.r ?? c.hw, rz = c.r ?? c.hd; x0 = Math.min(x0, c.x - rx); x1 = Math.max(x1, c.x + rx); z0 = Math.min(z0, c.z - rz); z1 = Math.max(z1, c.z + rz); } if (x1 > x0) fbox = [x0 - 12, x1 + 12, z0 - 12, z1 + 12]; } }
+        if (P.jetting && fbox) { P.x = clamp(P.x, fbox[0] + 2, fbox[1] - 2); P.z = clamp(P.z, fbox[2] + 2, fbox[3] - 2); } px = P.x; pz = P.z; }
+      const on = !!P.jetting, burn = on && !!P.burn; for (const f of flames) { f.setEnabled(on); if (on) { const k = (.8 + Math.random() * .5) * (burn ? 3.4 : 1); f.scaling.set((.9 + Math.random() * .25) * (burn ? 1.5 : 1), k, (.9 + Math.random() * .25) * (burn ? 1.5 : 1)); } }
+      flameM.emissiveColor = SV.blAll ? BABYLON.Color3.FromHSV((LV.t * 140) % 360, .75, 1) : burn ? BLUE : ORANGE; FOVK = lerp(FOVK, burn ? 1 : 0, Math.min(1, dt * 5)); if (FOVK > .002 || fovOn) { if (!fovOn) { fov0 = camera.fov; fovOn = true; } camera.fov = fov0 + FOVK * .34; if (FOVK <= .002 && !burn) { camera.fov = fov0; fovOn = false; } }
+      trail.emitRate = burn ? 150 : 0; trail.emitter.set(P.x - Math.sin(P.face) * 1.7, P.y + .9, P.z - Math.cos(P.face) * 1.7);
+      if (burn && !wasBurn) { ring.setEnabled(true); ring.position.set(P.x, P.y + 1, P.z); ring.rotation.set(Math.PI / 2, P.face, 0); ringT = 0; } wasBurn = burn;
+      if (ring.isEnabled()) { ringT += dt; const u = ringT / .55; ring.scaling.setAll(1 + u * 16); ringM2.alpha = Math.max(0, .85 * (1 - u)); if (u >= 1) ring.setEnabled(false); }
+      humSet(on, false, burn);
+      if (document.body.classList.contains('jet') !== on) { document.body.classList.toggle('jet', on); const tb = $('trickBtn'), dv = $('diveBtn'); if (tb) tb.textContent = on ? 'Boost' : 'Trick'; }
+      const vis = worn && (jet.fuel < .995 || on || near); shown = vis ? 1 : Math.max(0, shown - dt * 1.5); bar.style.display = worn && shown > 0 ? '' : 'none'; if (worn) { bar.firstChild.style.transform = `scaleX(${jet.fuel.toFixed(3)})`; bar.firstChild.style.background = jet.fuel < .25 ? '#e0523a' : '#ffb02e'; bar.style.opacity = vis ? 1 : shown; } };
+    const dispose = () => { jp.dispose(); jk.forEach(n => n.dispose()); document.body.classList.remove('jet'); { const tb = $('trickBtn'), dv = $('diveBtn'); if (tb) tb.textContent = 'Trick'; if (dv) dv.textContent = 'Dive'; } humSet(false, true); bar.remove(); bst.remove(); };
+    return { jp, jk, pt, build, flames, flameM, steel, red, dark, brass, fire, core, bar, bst, have, jet, humSet, tick, dispose };
+}
 // the satchel: the bag on his hip, its button and its window. It goes with him to every place
 function satchelKit() {
   const sat = new BABYLON.TransformNode('satchel', scene); sat.parent = squatchy.torso; sat.setEnabled(false);   // on his body, so it sits, leans and breathes with him
@@ -7952,14 +8022,14 @@ function travelSatchel() {
     sbtn.innerHTML = '🎒' + (n ? `<span style="position:absolute;top:-5px;right:-5px;background:#c8342e;color:#fff;border-radius:10px;font-size:11px;min-width:18px;height:18px;line-height:18px;font-weight:800">${n}</span>` : '');
     sp.querySelector('#satMap').style.display = 'none'; sp.querySelector('#satSub').textContent = `${kit + (own.jet ? 1 : 0)} things to use · ${n} ${n === 1 ? 'trophy' : 'trophies'} to take home`;
     sp.querySelector('#satList').innerHTML = `<h4>Disguises<span>${kit} of ${KIT.length}</span></h4><div class="sg">` + KIT.map(([k, ic, nm]) => own[k] ? tile('', ic, nm, '', 'Packed away. Nobody is hunting you here: disguises are for sneaking round Twin Falls.') : tile('no', ic, '???', '', 'Not found yet. They turn up in Twin Falls, in Snake River Canyon.')).join('')
-      + '</div><h4>Gear</h4><div class="sg">' + (own.jet ? tile('', '🚀', 'Jet pack', '', 'Packed away. Its fuel drums are in Snake River Canyon, so that is where it flies for now.') : tile('no', '🚀', '???', '', 'Something for getting about. Finish four jobs in Snake River Canyon and listen out.'))
+      + '</div><h4>Gear</h4><div class="sg">' + (own.jet ? `<button class="st ${SV.jetOn ? 'on' : ''}" data-k="jet" data-h="${SV.jetOn ? 'Tap to take it off.' : 'Tap to strap it on. Jump, then tap Jump again in the air to light it.'}"><i>🚀</i>Jet pack${SV.jetOn ? '<em>ON</em>' : ''}</button>` : tile('no', '🚀', '???', '', `The hardest thing in the whole adventure to earn. Finish every job in Twin Falls and put every trophy on your shelf (${done} of ${SAT_TR.length}), over in Snake River Canyon.`))
       + `</div><h4>Trophies<span>${done} of ${SAT_TR.length} on the shelf</span></h4><div class="sg">` + SAT_TR.map(([id, nm]) => SV.tr[id] ? tile('done', TRI[id], nm, '✓', nm + ' is on your trophy shelf.') : bag.includes(id) ? tile('on', TRI[id], nm, 'HERE', nm + ' is in the satchel. It goes on the shelf in your hideout behind Shoshone Falls.') : tile('no', TRI[id], '???', '', 'Not found yet. The trophies are out in Snake River Canyon.')).join('') + '</div>';
     sp.querySelector('#satHint').textContent = 'Your satchel goes everywhere with you. Tap anything to see what it is.'; };
   const open = on => { ui(); sp.style.display = on ? 'flex' : 'none'; if (on) sp.querySelector('#satClose').focus(); };
-  const hint = e => { const el = e.target.closest && e.target.closest('.st'); if (el && el.dataset.h) sp.querySelector('#satHint').textContent = el.dataset.h; }; sp.addEventListener('click', hint); sp.addEventListener('pointerover', hint);
+  const hint = e => { const el = e.target.closest && e.target.closest('.st'); if (el && el.dataset.h) sp.querySelector('#satHint').textContent = el.dataset.h; }; sp.addEventListener('click', e => { const el = e.target.closest && e.target.closest('.st'); if (el && el.dataset.k === 'jet' && LV.jet) { open(false); LV.jet.toggle(); return; } hint(e); }); sp.addEventListener('pointerover', hint);
   const key = e => { if (e.key === 'Escape' && sp.style.display !== 'none') { e.stopPropagation(); e.preventDefault(); open(false); } }; addEventListener('keydown', key, true);
   sbtn.onclick = () => open(sp.style.display === 'none'); sp.onclick = e => { if (e.target === sp) open(false); }; sp.querySelector('#satClose').onclick = () => open(false);
-  LV.anims.push(() => { const on = has() && !(LV.place && LV.place.id === 'space'); if (sat.isEnabled(false) !== on) sat.setEnabled(on); });   // his spacesuit covers it on the Moon
+  LV.anims.push(() => { const on = has() && !(LV.place && LV.place.id === 'space') && !(LV.jet && LV.jet.ok()); if (sat.isEnabled(false) !== on) sat.setEnabled(on); });   // his spacesuit covers it on the Moon
   LV.disposables.push({ dispose() { removeEventListener('keydown', key, true); sat.dispose(); sbtn.remove(); sp.remove(); sst.remove(); } }); LV.satUI = ui; ui();
 }
 function canyonHideout(door) {
@@ -8130,7 +8200,7 @@ function canyonHideout(door) {
   const satUI = () => { const n = bag.length, own = ownKit(), kit = Object.keys(KITN).filter(k => own[k]), wear = LV.heat && LV.heat.wear, hasJet = !!own.jet; sbtn.style.display = n || kit.length || hasJet ? '' : 'none'; sbtn.innerHTML = '🎒' + (n ? `<span style="position:absolute;top:-5px;right:-5px;background:#c8342e;color:#fff;border-radius:10px;font-size:11px;min-width:18px;height:18px;line-height:18px;font-weight:800">${n}</span>` : '');
     const done = TR.filter(q => SV.tr[q.id]).length; sp.querySelector('#satMap').style.display = n ? '' : 'none'; sp.querySelector('#satSub').textContent = `${kit.length + (hasJet ? 1 : 0)} things to use · ${n} ${n === 1 ? 'trophy' : 'trophies'} to take home`;
     sp.querySelector('#satList').innerHTML = `<h4>Disguises<span>${kit.length} of ${KIT.length}</span></h4><div class="sg">` + KIT.map(([k, ic, nm, how]) => own[k] ? tile(wear === k ? 'on' : '', ic, nm, wear === k ? 'ON' : '', `data-k="${k}" data-h="${esc(wear === k ? 'Tap to take it off.' : 'Tap to put it on. ' + how)}"`) : tile('no', ic, '???', '', 'data-h="Not found yet. Walk into one in town and it is yours to keep."')).join('')
-      + '</div><h4>Gear</h4><div class="sg">' + (hasJet ? tile(SV.jetOn ? 'on' : '', '🚀', 'Jet pack', SV.jetOn ? 'ON' : '', `data-k="jet" data-h="${SV.jetOn ? 'Tap to take it off.' : 'Tap to strap it on. Jump, then tap Jump again in the air to light it.'}"`) : tile('no', '🚀', '???', '', 'data-h="Something for getting about. Finish four jobs in town and listen out."'))
+      + '</div><h4>Gear</h4><div class="sg">' + (hasJet ? tile(SV.jetOn ? 'on' : '', '🚀', 'Jet pack', SV.jetOn ? 'ON' : '', `data-k="jet" data-h="${SV.jetOn ? 'Tap to take it off.' : 'Tap to strap it on. Jump, then tap Jump again in the air to light it.'}"`) : tile('no', '🚀', '???', '', `data-h="The hardest thing in the canyon to earn. Finish every job in town (${(LV.quest || []).filter(q => q.done).length} of ${(LV.quest || []).length}) and put every trophy on your shelf (${done} of ${TR.length})."`))
       + `</div><h4>Trophies<span>${done} of ${TR.length} on the shelf</span></h4><div class="sg">` + TR.map(t => SV.tr[t.id] ? tile('done', TRI[t.id] || '🏆', cap(t.n), '✓', `data-h="${esc(cap(t.n))} is on your trophy shelf."`) : bag.includes(t) ? tile('on', TRI[t.id] || '🏆', cap(t.n), 'HERE', `data-h="${esc(cap(t.n))} is in the satchel. It goes on the shelf in your hideout behind Shoshone Falls."`) : tile('no', TRI[t.id] || '🏆', '???', '', 'data-h="Not found yet. The tall golden beams out in the canyon mark the trophies."')).join('') + '</div>';
     sp.querySelector('#satHint').textContent = n ? 'Walk into your hideout behind Shoshone Falls with the satchel and the trophies shelve themselves.' : 'Tap anything to see what it does.'; };
   LV.satUI = satUI;
@@ -8144,29 +8214,10 @@ function canyonHideout(door) {
   sbtn.onclick = () => satOpen(sp.style.display === 'none'); sp.onclick = e => { if (e.target === sp) satOpen(false); }; sp.querySelector('#satClose').onclick = () => satOpen(false);
   sp.querySelector('#satMap').onclick = () => { satOpen(false); const H2 = LV.heat || {}; if (H2.state === 'hunt' || H2.caged || H2.inStore) { toast('Not now: lose them first!', 2.5); return; } if (LV.inHide) { toast('You are home already! The shelf is under the loft.', 3); return; } if (P.mode !== 'walk' || P.climbing) { toast('Hop out first.', 2.5); return; } respawnFade(() => LV.hideGo()); };
   LV.disposables.push({ dispose() { sat.dispose(); sbtn.remove(); sp.remove(); sst.remove(); } }); satUI();
-  // ---- the jet pack. Four jobs done and the old stunt crew's crate turns up at the Knievel ramp; after that it lives in the satchel.
+  // ---- the jet pack. Every job done and every trophy shelved, and the old stunt crew's crate turns up at the Knievel ramp; after that it lives in the satchel and goes everywhere.
   // Jump, then press and hold Jump again in the air: about three seconds of lift, and the tank refills once his feet are down
-  { const NEED = 4, kx = CN_KNIEVEL[0] - 17, kz = CN_KNIEVEL[1] - 15, ky = canyonH(kx, kz);
-    const jp = new BABYLON.TransformNode('jetpack', scene); jp.parent = squatchy.torso; jp.position.set(0, .06, -.47); jp.setEnabled(false);
-    const steel = mat('#c9ced6', { spec:.9 }), red = mat('#c8342e', { spec:.5 }), dark = mat('#2b2e34'), brass = mat('#e0b040', { spec:.9 }), fire = mat('#ffb02e', { unlit:true, emit:'#ffb02e' }), core = mat('#fff3c0', { unlit:true, emit:'#fff3c0' });
-    const pt = (m, x, y, z, par) => { m.parent = par || jp; m.position.set(x, y, z); m.isPickable = false; return m; }, flames = [], flameM = new BABYLON.StandardMaterial('jetFlameM', scene); flameM.disableLighting = true; flameM.emissiveColor = hex('#ffb02e'); LV.disposables.push(flameM);
-    const build = par => { for (const sx of [-1, 1]) { const x = sx * .2;
-        pt(cylT(.3, .3, .56, 14, steel), x, 0, 0, par); const cap = pt(sphere(.3, 12), x, .28, 0, par); cap.material = red; cap.scaling.y = .8; const bot = pt(sphere(.3, 12), x, -.28, 0, par); bot.material = steel; bot.scaling.y = .55;
-        pt(cylT(.315, .315, .05, 14, red), x, .12, 0, par); pt(cylT(.315, .315, .05, 14, red), x, -.12, 0, par);   // two painted bands
-        pt(cylT(.1, .2, .16, 12, dark), x, -.42, 0, par); }   // the nozzle, flared
-      pt(box(.2, .34, .16, dark), 0, .02, .04, par); pt(cylT(.09, .09, .05, 10, brass), 0, .08, -.06, par).rotation.x = Math.PI / 2;   // the block between the tanks, and its dial
-      pt(cylT(.05, .05, .5, 8, dark), 0, .3, .02, par).rotation.z = Math.PI / 2; };   // the bar across the top
-    build(jp);
-    for (const sx of [-1, 1]) { const f = new BABYLON.TransformNode('jetFlame', scene); f.parent = jp; f.position.set(sx * .2, -.5, 0); const o = pt(cylT(.17, .01, .62, 10, fire), 0, -.31, 0, f); o.material = flameM; const i = pt(cylT(.09, .01, .4, 8, core), 0, -.2, 0, f); f.setEnabled(false); flames.push(f); }
-    for (const sx of [-1, 1]) { const st = BABYLON.MeshBuilder.CreateTorus('jetStrap', { diameter:.86, thickness:.06, tessellation:20 }, scene); st.material = dark; pt(st, sx * .3, .06, .45); st.rotation.set(0, 0, Math.PI / 2); st.scaling.set(1.12, 1, .78); }   // a strap round each shoulder
-    // a little brown flight jacket goes on with it: short, double-breasted, brass buttons, a woolly collar
-    const jk = []; { const lea = mat('#7a4a26', { spec:.35 }), leaD = mat('#5a3418', { spec:.3 }), wool = mat('#efe2c4'), jn = new BABYLON.TransformNode('jetJacket', scene); jn.parent = squatchy.torso; jk.push(jn);
-      const e = (par, x, y, z, sx, sy, sz, m) => { const q = pt(sphere(1, 16), x, y, z, par); q.scaling.set(sx, sy, sz); q.material = m; return q; }, tor = (par, d, th, x, y, z, m, sz) => { const q = BABYLON.MeshBuilder.CreateTorus('jk', { diameter:d, thickness:th, tessellation:24 }, scene); q.material = m; pt(q, x, y, z, par); q.scaling.z = sz || 1; return q; };
-      e(jn, 0, .1, 0, .9, .78, .84, lea); tor(jn, .76, .1, 0, -.2, 0, leaD, .9); tor(jn, .4, .12, 0, .47, -.01, wool, .95);   // body, waistband, collar
-      e(jn, 0, .12, .3, .5, .52, .3, leaD);   // the buttoned front panel
-      for (const sx of [-1, 1]) for (const y of [.27, .12, -.03]) { const x = sx * .14, z = .42 * Math.sqrt(Math.max(.05, 1 - (x / .45) ** 2 - ((y - .1) / .39) ** 2)) + .035; const b = pt(sphere(.06, 8), x, y, z, jn); b.material = brass; }
-      squatchy.arms.forEach(a => { const up = new BABYLON.TransformNode('jetSleeve', scene); up.parent = a; jk.push(up); e(up, 0, 0, 0, .42, .42, .42, lea); e(up, 0, -.16, 0, .39, .58, .39, lea);
-        if (a.elbow) { const lo = new BABYLON.TransformNode('jetSleeve', scene); lo.parent = a.elbow; jk.push(lo); e(lo, 0, 0, 0, .38, .38, .38, lea); e(lo, 0, -.14, 0, .37, .5, .37, lea); const c = tor(lo, .3, .09, 0, -.31, 0, leaD); } }); jk.forEach(n => n.setEnabled(false)); }
+  { const kx = CN_KNIEVEL[0] - 17, kz = CN_KNIEVEL[1] - 15, ky = canyonH(kx, kz);
+    const JG = jetGear(), { jp, jk, pt, build, flames, flameM, steel, red, dark, brass, fire, core, bar, bst, have, jet, humSet } = JG;
     // fuel stops: a red drum with a hand pump, under an orange beam. Standing by one fills the tank
     const stops = [], signM = new BABYLON.StandardMaterial('fuelSignM', scene); { const t = new BABYLON.DynamicTexture('fuelSignT', { width:384, height:108 }, scene, true), c = t.getContext(); c.fillStyle = '#f2e2b8'; c.fillRect(0, 0, 384, 108); c.strokeStyle = '#c8342e'; c.lineWidth = 8; c.strokeRect(5, 5, 374, 98); c.fillStyle = '#3b2a1e'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 50px Fredoka, sans-serif'; c.fillText('ROCKET FUEL', 192, 58); t.update(); signM.emissiveTexture = t; signM.disableLighting = true; LV.disposables.push(signM, t); }
     const drumM = mat('#c8342e', { spec:.5 }), bandM = mat('#f2e2b8'), beamF = mat('#ff9a2e', { unlit:true, emit:'#ff9a2e', alpha:.2 });
@@ -8267,27 +8318,8 @@ function canyonHideout(door) {
       const lid = pt(box(1.74, .1, 1.34, woodD), 1.18, .62, .1, crate); lid.rotation.set(0, .12, -1.28);   // the lid, prised off and leaning
       const show = new BABYLON.TransformNode('jetShow', scene); show.parent = crate; show.position.set(0, 1.55, 0); show.scaling.setAll(1.25); build(show); crate.show = show;
       crate.beam = pt(cylT(.5, .5, 22, 8, mat('#ffd24a', { unlit:true, emit:'#ffd24a', alpha:.18 })), 0, 12, 0, crate); }
-    const bar = document.createElement('div'); bar.id = 'jetBar'; bar.style.cssText = 'position:fixed;right:14px;top:122px;width:64px;height:10px;border-radius:6px;background:rgba(24,18,12,.7);border:2px solid #e8c36a;overflow:hidden;z-index:5;display:none;pointer-events:none';
-    bar.innerHTML = '<div style="height:100%;width:100%;background:#ffb02e;transform-origin:left"></div>'; document.body.appendChild(bar);
-    const bst = document.createElement('style'); bst.textContent = '@media (max-width:560px){#jetBar{top:132px}} body.touch.jet #trickBtn{display:flex;right:calc(36px + env(safe-area-inset-right));bottom:calc(172px + env(safe-area-inset-bottom))}'; document.head.appendChild(bst);   // under the satchel button on a phone
-    const jobs = () => (LV.quest || []).filter(q => q.done).length, have = () => !!ownKit().jet;
-    const jet = LV.jet = { fuel:1, o2:1, ice:0, lock:false, ok:() => !!SV.jetOn && !jet.lock && have() && !LV.inHide && !LV.inSnug && !(LV.heat && (LV.heat.caged || LV.heat.inStore || LV.heat.wear === 'bush' || LV.heat.wear === 'box')),
-      lit() { sfx.whoosh && sfx.whoosh(); if (!SV.jetFlown) { SV.jetFlown = 1; persist(); toast(isTouch ? 'Whoosh! It stays lit. Hold Jump to climb, Down to come down, let go to hover. Hold Boost for the afterburner. Land to switch off.' : 'Whoosh! It stays lit. Hold Space to climb, Shift to come down, let go to hover. Double-tap ← or → for a barrel roll, ↓ flips you round. Double-tap ↑ and hold for the AFTERBURNER. Land, or press Z, to switch off.', 9); } },
-      toggle() { if (!have()) return; if (!SV.jetOn && (P.mode !== 'walk' || P.swimming || P.climbing)) { toast('Get your feet on the ground first.', 2.5); return; } SV.jetOn = SV.jetOn ? 0 : 1; persist(); satUI(); sfx.present && sfx.present();
-        toast(SV.jetOn ? `Jet pack on! Jump, then tap ${isTouch ? 'Jump' : 'Space'} again in the air to light it.` : 'Jet pack off, and back in your satchel 🎒.', 4); } };
-    let told = !!SV.jetTold, snd = 0, shown = 1, fsnd = 0;
-    jet.cap = SV.bigTank ? 2 : 1;
-    const BLUE = hex('#9fdcff'), ORANGE = hex('#ffb02e'); let FOVK = 0, fov0 = camera.fov, fovOn = false, wasBurn = false, ringT = 0;
-    const ringM2 = new BABYLON.StandardMaterial('jetRingM', scene); ringM2.disableLighting = true; ringM2.emissiveColor = hex('#ffffff'); ringM2.alpha = 0; ringM2.fogEnabled = false; ringM2.lookOff = true;
-    const ring = BABYLON.MeshBuilder.CreateTorus('jetShock', { diameter:2.4, thickness:.16, tessellation:36 }, scene); ring.material = ringM2; ring.isPickable = false; ring.parent = LV.root; ring.setEnabled(false); markDyn(ring);
-    const trail = new BABYLON.ParticleSystem('jetTrail', 500, scene); trail.particleTexture = dotTex; trail.emitter = new V3(0, 0, 0); trail.minEmitBox = new V3(-.25, -.25, -.25); trail.maxEmitBox = new V3(.25, .25, .25);
-    trail.color1 = new BABYLON.Color4(.75, .92, 1, .9); trail.color2 = new BABYLON.Color4(1, .8, .4, .8); trail.colorDead = new BABYLON.Color4(1, .5, .2, 0); trail.minSize = .12; trail.maxSize = .34; trail.minLifeTime = .3; trail.maxLifeTime = .7; trail.emitRate = 0;
-    trail.direction1 = new V3(-.6, -.6, -.6); trail.direction2 = new V3(.6, .6, .6); trail.minEmitPower = .3; trail.maxEmitPower = 1.2; trail.blendMode = BABYLON.ParticleSystem.BLENDMODE_ADD; trail.start();
-    LV.disposables.push(ringM2, { dispose() { ring.dispose(); trail.dispose(); if (fovOn) camera.fov = fov0; } });
-    // the engine note: one soft, steady rumble that fades in and out (no repeating blasts)
-    let hum = null; const humSet = (on, kill, burn) => { if (!actx) return; if (!hum && on) { const n = actx.sampleRate * 2, b = actx.createBuffer(1, n, actx.sampleRate), d = b.getChannelData(0); let l = 0; for (let i = 0; i < n; i++) { l = l * .985 + (Math.random() * 2 - 1) * .015; d[i] = l * 9 * Math.min(1, i / 2000, (n - i) / 2000); }
-        const src = actx.createBufferSource(), lp = actx.createBiquadFilter(), g = actx.createGain(); src.buffer = b; src.loop = true; lp.type = 'lowpass'; lp.frequency.value = 520; g.gain.value = 0; src.connect(lp).connect(g).connect(actx.destination); src.start(); hum = { src, g, lp }; }
-      if (hum) { hum.g.gain.setTargetAtTime(on && !muted && state === 'play' ? (burn ? .2 : .09) : 0, actx.currentTime, .15); hum.lp.frequency.setTargetAtTime(burn ? 1500 : 520, actx.currentTime, .2); if (kill) { try { hum.src.stop(actx.currentTime + .4); } catch (e) {} hum = null; } } };
+    const jobs = () => (LV.quest || []).filter(q => q.done).length, earned = () => !!(LV.quest && LV.quest.length) && jobs() >= LV.quest.length && TR.every(t => SV.tr[t.id]);   // every job in town and every trophy on the shelf: it is the hardest thing to earn
+    let told = !!SV.jetTold2, fsnd = 0;
     // ---- up and up: past 400 m the world starts to curve away, the sky goes dark and the stars come out. The air runs out and the jet pack ices over, so nobody stays up there for long
     const HI = { fog:[scene.fogStart, scene.fogEnd], maxZ:camera.maxZ, minZ:camera.minZ, sky:sky.scaling.x, k:0, warn:0 };
     const starM = new BABYLON.StandardMaterial('hiStarM', scene), earthM = new BABYLON.StandardMaterial('hiEarthM', scene), iceM = new BABYLON.StandardMaterial('hiIceM', scene);
@@ -8318,25 +8350,16 @@ function canyonHideout(door) {
         if (show) { const o = Math.round(jet.o2 * 100), ic = Math.round(jet.ice * 100), bad = (thin && o < 55) || ic > 45 || jet.lock; skyHud.textContent = `${alt > 2300 ? '🌌' : '🚀'} ${Math.round(alt).toLocaleString()} m` + (thin ? ` · ${o < 35 ? '⚠️ LOW OXYGEN' : 'Oxygen'} ${o}%` : '') + (ic > 3 ? ` · ${ic > 60 ? '⚠️ ICING' : '🧊 Ice'} ${ic}%` : '') + (jet.lock ? ' · falling!' : '');
           skyHud.style.borderColor = bad ? '#ff5a4a' : 'rgba(246,184,28,.8)'; skyHud.style.color = bad && Math.sin(LV.t * 9) > 0 ? '#ffb4a8' : '#fff6e0';
           if (bad && !jet.lock) { HI.warn -= dt; if (HI.warn <= 0) { HI.warn = 1.1; sfx.locked && sfx.locked(); } } } } };
-    LV.disposables.push({ dispose() { jp.dispose(); jk.forEach(n => n.dispose()); crate.dispose(); document.body.classList.remove('jet'); { const tb = $('trickBtn'), dv = $('diveBtn'); if (tb) tb.textContent = 'Trick'; if (dv) dv.textContent = 'Dive'; } stops.forEach(q => q.g.dispose()); skyN.dispose(); cityN.dispose(); humSet(false, true); skyHud && skyHud.remove(); bar.remove(); bst.remove(); } });
-    LV.anims.push(dt => { dt = dt || .016; const got = have(), ready = got || jobs() >= NEED;
+    LV.disposables.push({ dispose() { JG.dispose(); crate.dispose(); stops.forEach(q => q.g.dispose()); skyN.dispose(); cityN.dispose(); skyHud && skyHud.remove(); } });
+    LV.anims.push(dt => { dt = dt || .016; const got = have(), ready = got || earned();
       crate.setEnabled(ready && !LV.inHide); if (crate.show) crate.show.setEnabled(!got); crate.beam.setEnabled(!got);
       if (ready && !got) { crate.show.rotation.y += dt * 1.3; crate.show.position.y = 1.55 + Math.sin(LV.t * 2) * .12;
-        if (!told && state === 'play') { told = true; SV.jetTold = 1; persist(); toast('Four jobs done! Word is the old stunt crew left a crate at the Knievel ramp, east along the rim. Go and see what is in it. 🚀', 7); sfx.present && sfx.present(); }
+        if (!told && state === 'play') { told = true; SV.jetTold2 = 1; persist(); toast('Every job done and every trophy on the shelf! Word is the old stunt crew left a crate for a legend like you at the Knievel ramp, east along the rim. Go and see what is in it. 🚀', 9); sfx.present && sfx.present(); }
         if (state === 'play' && P.mode === 'walk' && Math.hypot(P.x - kx, P.z - kz) < 2.6 && Math.abs(P.y - ky) < 4) { SV.kit = SV.kit || {}; SV.kit.jet = 1; SV.jetOn = 1; persist(); satUI(); squatchy.cheer = 2; sfx.present && sfx.present();
-          toast(`A JET PACK, and a flight jacket to go with it! 🚀 Jump, then tap ${isTouch ? 'Jump' : 'Space'} again in the air to light it. There is a fuel drum right here. And look up: what are those little clouds doing over the canyon?`, 9); } }
-      const worn = jet.ok() && !(LV.heat && LV.heat.pow && LV.heat.pow.k === 'ghost'); jp.setEnabled(worn); { const jOn = worn && !(LV.heat && LV.heat.wear === 'coat'); if (jk[0].isEnabled(false) !== jOn) jk.forEach(n => n.setEnabled(jOn)); }
-      if ((P.grounded || P.climbing) && jet.fuel < .18) jet.fuel = Math.min(.18, jet.fuel + dt / 14);   // on the ground a little comes back, enough for a hop; a fuel stop fills it
+          toast(`A JET PACK, and a flight jacket to go with it! 🚀 Jump, then tap ${isTouch ? 'Jump' : 'Space'} again in the air to light it. It goes everywhere with you now. There is a fuel drum right here. And look up: what are those little clouds doing over the canyon?`, 9); } }
       let near = false; skyTick(dt); hiTick(dt); skyN.setEnabled(!LV.inHide && !LV.inSnug); for (const st of stops) { st.g.setEnabled((have() || st.sky) && !LV.inHide && (!st.city || cityN.isEnabled())); if (have() && state === 'play' && Math.hypot(P.x - st.x, P.z - st.z) < 3 && Math.abs(P.y - st.y) < 4) near = true; }
       if (near && jet.fuel < 1) { jet.fuel = Math.min(1, jet.fuel + dt / 1.6); fsnd -= dt; if (fsnd <= 0) { fsnd = .3; sfx.berry && sfx.berry(); } if (jet.fuel >= 1) { sfx.check && sfx.check(); toast('Full tank! 🚀', 2); } if (!SV.fuelTold) { SV.fuelTold = 1; persist(); toast('A fuel stop! Stand by a red drum to fill the tank. The orange beams mark them.', 4.5); } }
-      const on = !!P.jetting, burn = on && !!P.burn; for (const f of flames) { f.setEnabled(on); if (on) { const k = (.8 + Math.random() * .5) * (burn ? 3.4 : 1); f.scaling.set((.9 + Math.random() * .25) * (burn ? 1.5 : 1), k, (.9 + Math.random() * .25) * (burn ? 1.5 : 1)); } }
-      if (!SV.blAll) flameM.emissiveColor = burn ? BLUE : ORANGE; FOVK = lerp(FOVK, burn ? 1 : 0, Math.min(1, dt * 5)); if (FOVK > .002 || fovOn) { if (!fovOn) { fov0 = camera.fov; fovOn = true; } camera.fov = fov0 + FOVK * .34; if (FOVK <= .002 && !burn) { camera.fov = fov0; fovOn = false; } }
-      trail.emitRate = burn ? 150 : 0; trail.emitter.set(P.x - Math.sin(P.face) * 1.7, P.y + .9, P.z - Math.cos(P.face) * 1.7);
-      if (burn && !wasBurn) { ring.setEnabled(true); ring.position.set(P.x, P.y + 1, P.z); ring.rotation.set(Math.PI / 2, P.face, 0); ringT = 0; } wasBurn = burn;
-      if (ring.isEnabled()) { ringT += dt; const u = ringT / .55; ring.scaling.setAll(1 + u * 16); ringM2.alpha = Math.max(0, .85 * (1 - u)); if (u >= 1) ring.setEnabled(false); }
-      humSet(on, false, burn);
-      if (document.body.classList.contains('jet') !== on) { document.body.classList.toggle('jet', on); const tb = $('trickBtn'), dv = $('diveBtn'); if (tb) tb.textContent = on ? 'Boost' : 'Trick'; }
-      const vis = worn && (jet.fuel < .995 || on || near); shown = vis ? 1 : Math.max(0, shown - dt * 1.5); bar.style.display = worn && shown > 0 ? '' : 'none'; if (worn) { bar.firstChild.style.transform = `scaleX(${jet.fuel.toFixed(3)})`; bar.firstChild.style.background = jet.fuel < .25 ? '#e0523a' : '#ffb02e'; bar.style.opacity = vis ? 1 : shown; } }); }
+      JG.tick(dt, near); }); }
   LV.anims.push(dt => { dt = dt || .016; tcool = Math.max(0, tcool - dt);
     for (const t of TR) { const placed = !!SV.tr[t.id]; if (placed) { t.g.setEnabled(!!LV.inHide); if (LV.inHide) t.g.rotation.y += dt * .6; continue; }
       if (bag.includes(t)) { t.g.setEnabled(false); t.beam.setEnabled(false); continue; }
@@ -11093,7 +11116,7 @@ function step(dt, gp) {
     P.vy = Math.max(P.vy - g * (LV.lowG || 1) * dt, P.mode === 'fall' ? -24 : -30 - (LV.jet ? Math.max(0, P.y - 660) * .12 : 0));   // the moon has low gravity; a fall from the edge of space is a fast one
     if (P.vy <= 0) P.bouncing = false;
     if (P.gliding && P.vy < -2.3) P.vy = lerp(P.vy, -2.3, Math.min(1, dt * 7));   // the leaf catches the air
-    if (P.jetting) { const up = input.jumpHeld || input.gpJump, dn = keys.dive || input.diveHeld || input.gpDive; P.vy = P.jetVy = lerp(P.jetVy || 0, (up && !dn ? (P.y > 6000 ? 0 : 10) : dn && !up ? -11 : 0) * (P.burn ? 2.2 : 1) * (1 + clamp(P.y - 660, 0, 1300) * .011) + (up || dn ? 0 : Math.sin(LV.t * 2.2) * .35), Math.min(1, dt * 4.5));   // the thinner the air, the faster he goes   // no gravity with the jet lit: hold Jump to climb, Dive to drop, neither to hover
+    if (P.jetting) { const up = input.jumpHeld || input.gpJump, dn = keys.dive || input.diveHeld || input.gpDive; P.vy = P.jetVy = lerp(P.jetVy || 0, (up && !dn ? (P.y > (LV.jet.ceil || 6000) ? 0 : 10) : dn && !up ? -11 : 0) * (P.burn ? 2.2 : 1) * (1 + clamp(P.y - 660, 0, 1300) * .011) + (up || dn ? 0 : Math.sin(LV.t * 2.2) * .35), Math.min(1, dt * 4.5));   // the thinner the air, the faster he goes   // no gravity with the jet lit: hold Jump to climb, Dive to drop, neither to hover
       if (!TEST_GEAR && !LV.jet.free) LV.jet.fuel = Math.max(0, LV.jet.fuel - dt / (20 * (LV.jet.cap || 1))); }   // twenty seconds of burn on a full tank
   }
   // wind gusts
@@ -11765,7 +11788,7 @@ function loadPlace(p) {
     berries:[], cones:[], shrooms:[], camps:[], tips:[], movers:[], crumbles:[], sinks:[], blinks:[], reveals:[], crystals:[], hazards:[], winds:[], watchers:[], bushes:[],
     keep:[], disposables:[], anims:[], grassAreas:[], flutter:[], npcs:[], items:[], talks:[], trailheads:[], paths:[], rings2:[], quest:null, pads:[], rings:[], flags:[], yetis:[], shelf:[], balloons:[], falls:0, caught:0, hits:0, stings:0, berriesGot:0, conesGot:0, cp:null, goal:null, won:false };
   applyTheme(th, env);
-  camera.maxZ = 700; sky.scaling.setAll(1); p.build(); if (!LV.satUI) travelSatchel();   // a level can see farther (the canyon does)
+  camera.maxZ = 700; sky.scaling.setAll(1); p.build(); if (!LV.satUI) travelSatchel(); if (!LV.jet) { const JG = jetGear({ groundFill:true, ceil:35 }); LV.anims.push(dt => JG.tick(dt, false)); LV.disposables.push({ dispose:JG.dispose }); }   // a level can see farther (the canyon does)
   santaSuit(squatchy, !!p.xmas);   // a little Santa suit at the North Pole
   if (!LV.swim && th.water && !th.lantern && LV.waterY > -3) {   // Squatchy can swim anywhere there's water at ground level, not just at home
     LV.swim = true; LV.levelSwim = true;
